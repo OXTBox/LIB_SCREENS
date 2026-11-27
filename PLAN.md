@@ -44,11 +44,26 @@ Rules: template colours before every create; popups from mouseUp; open placement
 
 1. Measure in LiveCode: `the fullScreen`, `the fullScreenMode`, window resize while scaled; write LIVECODE_FACTS.
 2. Harvest the keepsake fully; lift the two groups' look (sizes, colours, glow) into a script that builds them.
-3. Pause screen: Escape shows MAIN / OPTIONS / RESUME / EXIT (replaces the bare pause), in the game player.
+3. Pause screen: Escape shows MAIN / OPTIONS / RESUME / EXIT (replaces the bare pause), in the game player;
+   MAIN goes to the title card (made on demand, `default/title`).
 4. Options GENERAL: screen size, full screen, music + effects volume (LIB_AUDIO), Apply; saved per user.
 5. Options HIDING + the engine toggles (anti-alias, effects, mountains), as the old card had them.
 6. Python: fullScreen in the play window and stack runtime; check every game opens and pauses (survey).
 7. Install on V: (after the test-subject notes, as with every V: refresh).
 
-Open questions for the owner: MAIN on the pause screen = back to the Library? Keep the glow look, or the
-current flat player style? Screen size list: the old fixed sizes, or sizes from the screen?
+## The owner's answers (27 Nov)
+
+1. **Title card in every game, to fall back to.** MAIN on the pause screen goes to the game's title card.
+   It need not be card 1; it only has to exist when MAIN is clicked: the player makes it on demand if the
+   game has none (`default/title`). Source: the keepsake's card "Title" (group "Title": field TITLE = the
+   game's name, button PLAY, field Instructions; plus its PauseMenuGroup with OPTIONS and EXIT).
+   Title text from game.txt (name) and the script header (keys line) where the game has them.
+2. **Flat style for now** (the game player's current look). A glow review comes after shaders (x1-09).
+3. **Screen sizes: my choice** (his old menu: the screen divided by 1, 1.2, 1.4 ... 3, i.e. 1536x864,
+   1280x720, 1097x617, 960x540 ... 511x287 on his 1536x864 screen). Chosen:
+   - same list, worked out from the screen the window is on (not fixed numbers), largest first;
+   - a size changes the WINDOW's scale, not the game's view: the game keeps drawing its 900x600 units, so
+     nothing is cropped (the g1-03 lesson); sizes that would not fit the screen are left out;
+   - "Match the Library" at the top = the default (his rule); Full screen = the largest scale that fills
+     the screen, black bars on the long side (the 3:2 view is kept);
+   - the pick is saved per user and used by every game until changed.
