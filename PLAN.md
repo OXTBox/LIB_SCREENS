@@ -1,0 +1,54 @@
+# LIB_SCREENS: plan (27 Nov 2026, nothing built yet)
+
+Screens every game gets for free, through the game player (as LIB_LOADING_SCREEN's loading screen did),
+so no game script changes. First set: `default/pause` and `default/options`. A title screen can come later.
+
+Owner, 27 Nov: the old Vibecode3D player's options group (window size, full screen, music volume, effects
+volume, sliders and scripts) "should be standard in our games". Rule: a game window matches the Library's
+scale unless a fullscreen option is used (tube x1-10 folds in here).
+
+## Source: the owner's keepsake stack
+
+`LIB_LLMIN/Pause_Menu_Group_and_OptionsMenuGroup/OLD_VIBECODE3D_GUI_v1_11152026_keepsake.livecode`
+(stack VIBECODE3D_LIB_MCP). Harvest: `~/projects/XTJSON/OLD_VIBECODE3D_GUI_v1` (PARTIAL: the main stack's
+JSON + scripts were written, then the LiveCode standalone stopped; no manifest. Harvest again before step 2).
+
+| Card | Group | What is in it |
+|---|---|---|
+| Edit_Pause | TemplatePause (id 3979) | backdrop; buttons MAIN (GoTitleButton), OPTIONS (OptionsOfPlay), RESUME, EXIT |
+| Edit_Options | TemplateOptions (id 3905) | tabs GENERAL / HIDING; ScreenSizesMenu; FullScreen, AntiAlias, UseEffects, BackMountains (+FX) toggles; Music + FX volume sliders (0-100); HidingPageGroup (CullToggle0-3 + notes); Apply |
+| Play.Canyon / Play.Hunter / Title | PauseMenuGroup, OptionsGroup | copies of the templates (the older form, no HIDING tab) |
+
+How the old one works (keep this, it is good):
+- every control only writes a pending custom property of the main stack: `OptionsNewFullScreen`,
+  `newResolution`, `OptionsNewVolume`, `OptionsNewFXVolume`, `OptionsNewCullMode`...;
+- Apply hides the group and calls `OptionsApplied`, which makes them real; RESUME sends `ResumeGame`;
+- sliders: a rectangle dragged along a track (mouseDown + `send dragMove in 2 ms` while the mouse is down);
+- buttons glow on enter / press (outerGlow).
+
+## Where things go
+
+| Piece | Home | Why |
+|---|---|---|
+| pause + options panels, built by script | `LIB_SCREENS/default/` (lib_screens.livecodescript) | screens, not menus |
+| "Options..." item in the player's "..." menu | game player, LIB_MENU style | the one place menus and screens meet |
+| music / effects volume | LIB_AUDIO (pool + kit already there) | one sound owner |
+| window size, full screen | game player (and the Library for its own window) | it owns the window; Library scale unless fullscreen |
+| anti-alias, effects, back mountains, hiding (gCullDefault) | engine settings the player already passes | as in the old OptionsApplied |
+| saved choices | per user, Data folder (LIB_DATA / LIB_USERS) | survives reinstall |
+
+Rules: template colours before every create; popups from mouseUp; open placement and close-and-free rules
+(LIB_ALPHA 12b); both engines (Engine 1 XT player and the xt3d bench); Python runtime too.
+
+## Steps (each its own branch, his look before merge)
+
+1. Measure in LiveCode: `the fullScreen`, `the fullScreenMode`, window resize while scaled; write LIVECODE_FACTS.
+2. Harvest the keepsake fully; lift the two groups' look (sizes, colours, glow) into a script that builds them.
+3. Pause screen: Escape shows MAIN / OPTIONS / RESUME / EXIT (replaces the bare pause), in the game player.
+4. Options GENERAL: screen size, full screen, music + effects volume (LIB_AUDIO), Apply; saved per user.
+5. Options HIDING + the engine toggles (anti-alias, effects, mountains), as the old card had them.
+6. Python: fullScreen in the play window and stack runtime; check every game opens and pauses (survey).
+7. Install on V: (after the test-subject notes, as with every V: refresh).
+
+Open questions for the owner: MAIN on the pause screen = back to the Library? Keep the glow look, or the
+current flat player style? Screen size list: the old fixed sizes, or sizes from the screen?
