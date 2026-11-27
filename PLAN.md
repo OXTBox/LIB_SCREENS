@@ -44,12 +44,14 @@ Rules: template colours before every create; popups from mouseUp; open placement
 
 1. Measure in LiveCode: `the fullScreen`, `the fullScreenMode`, window resize while scaled; write LIVECODE_FACTS.
 2. Harvest the keepsake fully; lift the two groups' look (sizes, colours, glow) into a script that builds them.
-3. Pause screen: Escape shows MAIN / OPTIONS / RESUME / EXIT (replaces the bare pause), in the game player;
-   MAIN goes to the title card (made on demand, `default/title`).
+3. Pause screen: Escape shows OPTIONS / RESUME / EXIT (replaces the bare pause), in the game player.
+   MAIN (to the title card) comes later with step 8: owner 27 Nov, title cards go behind other work
+   ("we will rarely use it during development").
 4. Options GENERAL: screen size, full screen, music + effects volume (LIB_AUDIO), Apply; saved per user.
 5. Options HIDING + the engine toggles (anti-alias, effects, mountains), as the old card had them.
 6. Python: fullScreen in the play window and stack runtime; check every game opens and pauses (survey).
 7. Install on V: (after the test-subject notes, as with every V: refresh).
+8. LATER (tube s1-02, behind other work): title card on demand + MAIN on the pause screen.
 
 ## The owner's answers (27 Nov)
 
