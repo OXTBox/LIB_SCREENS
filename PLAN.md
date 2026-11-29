@@ -1,4 +1,4 @@
-# LIB_SCREENS: plan (27 Nov 2026, nothing built yet)
+# LIB_SCREENS: plan (27 Nov 2026; step 3 built 29 Nov, see Progress at the bottom)
 
 Screens every game gets for free, through the game player (as LIB_LOADING_SCREEN's loading screen did),
 so no game script changes. First set: `default/pause` and `default/options`. A title screen can come later.
@@ -69,3 +69,23 @@ Rules: template colours before every create; popups from mouseUp; open placement
    - "Match the Library" at the top = the default (his rule); Full screen = the largest scale that fills
      the screen, black bars on the long side (the 3:2 view is kept);
    - the pick is saved per user and used by every game until changed.
+
+## Progress
+
+| Step | State |
+|---|---|
+| 1 measure fullScreen | open: needs a shown window (headless has no screen); asked of the owner before taking his screen. Needed by steps 4 and 6 only |
+| 2 harvest | DONE 29 Nov without a new run: the 27 Nov harvest (`XTJSON/OLD_VIBECODE3D_GUI_v1/stack_VIBECODE3D_LIB_MCP.json`, cards Edit_Pause and Edit_Options) holds both groups whole: every control, its props and its script (HidingPageGroup 15 controls incl. CullToggle0-3). The keepsake stays in LIB_LLMIN until step 5 has used it |
+| 3 pause screen | BUILT 29 Nov, branches `pause-screen` here and in LIB_DEV (waits for his look). Test `tests/t83_pause_screen.txt` 31/31 on OXT-Beyond and 9.6.3 |
+| 3b the xt3d bench (xRay) | open: the library calls its host back by dispatch (`Screens.Host card, target, message`), so the bench can use it as the Game Player does |
+| 4-8 | not started |
+
+Step 3 as built:
+- `default/lib_screens.livecodescript` (stack LIB_SCREENS): `Screens.Host`, `Screens.ShowPause "RESUME,EXIT"`, `Screens.HidePause`,
+  `Screens.PauseShown()`, `Screens.Key(code)`; the old TemplatePause look made flat: green 128,255,128 words, the game
+  seen through a black veil (blendLevel 45 on the veil graphic only, ISSUES 0034), the chosen item bright.
+- Game Player: Escape and ... > Pause show it; Up / Down / Return or a click; the ... menu stays above it (Reset, Levels,
+  Quit while paused). Pauses the player makes itself (in the background, Sounds..., Controls...) keep the plain message.
+  The screen goes with the pause however it ends (each tick checks bPaused), and on Reset, Levels, Halt, game over, close.
+- OPTIONS is not shown until step 4 builds the options screen (no dead button). MAIN waits for step 8.
+- No LIB_SCREENS beside the game (the copies on V: until step 7): the plain PAUSED message, exactly as before.

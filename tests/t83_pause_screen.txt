@@ -1,0 +1,136 @@
+-- LIB_SCREENS s1-01 step 3 (29 Nov 2026): the pause screen in the Game Player (LIB_DEV game_player, XT engine).
+-- Run: python3 -I ~/projects/OXT-BEYOND/tests/oxt_headless.py --engine both ~/projects/LIB_SCREENS/tests/t83_pause_screen.txt
+-- A tiny game (prefix T83). Checks: Escape and ... > Pause show RESUME / EXIT (no OPTIONS yet) over the game, the
+-- ... menu stays on top, Up / Down / Return and clicks pick, the screen goes with the pause however it ends, pauses
+-- the player makes itself keep the plain message, no library = the plain message as before, a small window keeps
+-- the panel inside, EXIT closes the window.
+local tP, tS, tC, tG, tGame, tB, tR, tS2
+global gNoMouse, bPaused
+put true into gNoMouse
+put "/home/igame3d/projects/" into tP
+start using stack (tP & "xt3D_Raylib_Livecode_Bridge/testbench/vibe_engine_xt3d.livecodescript")
+put "on Game.OnStart" & cr & "end Game.OnStart" & cr & "on Game.OnUpdate" & cr & "end Game.OnUpdate" into tGame
+create invisible stack "Play T83"
+set the script of stack "Play T83" to textDecode(url ("binfile:" & tP & "LIB_DEV/livecode/game_player.livecodescript"), "UTF-8")
+put ck("player: compiles", the result, empty) & return after tLog
+set the name of card 1 of stack "Play T83" to "Play.T83"
+set the script of card 1 of stack "Play T83" to tGame
+set the uScriptFile of stack "Play T83" to tP & "LIB_GAMES/Vibecode3D_Games/Vibecode3D_Play_T83.livecodescript"
+set the uGame of stack "Play T83" to "T83"
+set the uLevels of stack "Play T83" to 0
+set the rect of stack "Play T83" to "0,0,900,600"
+set the destroyStack of stack "Play T83" to true
+put the long id of stack "Play T83" into tS
+put the long id of card 1 of stack "Play T83" into tC
+set the defaultStack to "Play T83"
+try
+   start using stack (tP & "LIB_LOADING_SCREEN/livecode/lib_loading.livecodescript")
+   Loading.SetFolder tP & "LIB_SCREENS/tests/_out_t83"
+   dispatch "Player.Start" to tS
+   dispatch "Player.StopTimer" to tS
+   put ck("library found beside the game", "LIB_SCREENS" is among the lines of the stacksInUse, true) & return after tLog
+   ---------------------------------------------------------------- Escape
+   dispatch "rawKeyDown" to tC with 65307
+   dispatch "Player.StopTimer" to tS
+   put ck("Escape: paused", bPaused, true) & return after tLog
+   put ck("Escape: the pause screen", there is a group "ScreensPause" of tC, true) & return after tLog
+   put the long id of group "ScreensPause" of tC into tG
+   put ck("items: RESUME, EXIT, no OPTIONS yet", (there is a button "ScreensPause_RESUME" of tG) & (there is a button "ScreensPause_EXIT" of tG) & \
+         (there is a button "ScreensPause_OPTIONS" of tG), "truetruefalse") & return after tLog
+   put ck("no plain PAUSED message", there is a field "PlayerMessage" of tC, false) & return after tLog
+   put ck("the ... menu above the screen", the layer of button "PlayerMenu" of tC > the layer of tG, true) & return after tLog
+   put ck("veil covers the card", the rect of graphic "ScreensPauseVeil" of tG, "0,0,900,600") & return after tLog
+   put ck("veil: the game seen through", the blendLevel of graphic "ScreensPauseVeil" of tG, 45) & return after tLog
+   put ck("group itself not blended (ISSUES 0034)", the blendLevel of tG, 0) & return after tLog
+   put ck("nothing takes the keyboard", the traversalOn of button "ScreensPause_RESUME" of tG & the traversalOn of button "ScreensPause_EXIT" of tG, "falsefalse") & return after tLog
+   put ck("RESUME lit first", the backgroundColor of button "ScreensPause_RESUME" of tG & "/" & the backgroundColor of button "ScreensPause_EXIT" of tG, "128,255,128/0,40,0") & return after tLog
+   put ck("templates reset after", the backgroundColor of the templateButton, empty) & return after tLog
+   ---------------------------------------------------------------- keys
+   dispatch "rawKeyDown" to tC with 65364
+   put ck("Down: EXIT lit", the backgroundColor of button "ScreensPause_EXIT" of tG, "128,255,128") & return after tLog
+   dispatch "rawKeyDown" to tC with 65364
+   put ck("Down at the end stays", the backgroundColor of button "ScreensPause_EXIT" of tG, "128,255,128") & return after tLog
+   dispatch "rawKeyDown" to tC with 65362
+   put ck("Up: RESUME lit", the backgroundColor of button "ScreensPause_RESUME" of tG, "128,255,128") & return after tLog
+   dispatch "rawKeyDown" to tC with 65293
+   dispatch "Player.StopTimer" to tS
+   put ck("Return on RESUME: goes on, screen gone", bPaused & "/" & (there is a group "ScreensPause" of tC), "false/false") & return after tLog
+   ---------------------------------------------------------------- Escape twice, the menu, a click
+   dispatch "rawKeyDown" to tC with 65307
+   dispatch "rawKeyDown" to tC with 65307
+   dispatch "Player.StopTimer" to tS
+   put ck("Escape again: goes on, screen gone", bPaused & "/" & (there is a group "ScreensPause" of tC), "false/false") & return after tLog
+   dispatch "Player.MenuPick" to tS with "Pause"
+   dispatch "Player.StopTimer" to tS
+   put ck("... > Pause: the screen", there is a group "ScreensPause" of tC, true) & return after tLog
+   dispatch "mouseEnter" to button "ScreensPause_EXIT" of group "ScreensPause" of tC
+   put ck("mouse over EXIT lights it", the backgroundColor of button "ScreensPause_EXIT" of group "ScreensPause" of tC, "128,255,128") & return after tLog
+   dispatch "mouseUp" to button "ScreensPause_RESUME" of group "ScreensPause" of tC with 1
+   wait 20 milliseconds with messages
+   dispatch "Player.StopTimer" to tS
+   put ck("click RESUME: goes on, screen gone", bPaused & "/" & (there is a group "ScreensPause" of tC) & "/" & Screens.Picked(), "false/false/RESUME") & return after tLog
+   ---------------------------------------------------------------- the pause ended elsewhere
+   dispatch "rawKeyDown" to tC with 65307
+   put false into bPaused
+   dispatch "Player.Tick" to tS
+   dispatch "Player.StopTimer" to tS
+   put ck("bPaused false elsewhere: next tick takes the screen down", there is a group "ScreensPause" of tC, false) & return after tLog
+   dispatch "rawKeyDown" to tC with 65307
+   dispatch "Player.MenuPick" to tS with "Reset"
+   dispatch "Player.StopTimer" to tS
+   put ck("Reset while paused: screen gone", there is a group "ScreensPause" of tC, false) & return after tLog
+   put false into bPaused
+   ---------------------------------------------------------------- pauses the player makes itself
+   dispatch "suspend" to tC
+   dispatch "Player.StopTimer" to tS
+   put ck("in the background: plain message, no screen", bPaused & "/" & (there is a group "ScreensPause" of tC) & "/" & \
+         (there is a field "PlayerMessage" of tC), "true/false/true") & return after tLog
+   dispatch "resume" to tC
+   dispatch "Player.StopTimer" to tS
+   put ck("back in front: goes on", bPaused, false) & return after tLog
+   ---------------------------------------------------------------- Halt
+   dispatch "rawKeyDown" to tC with 65307
+   dispatch "Player.Halt" to tS with "stopped"
+   put ck("Halt: screen gone", there is a group "ScreensPause" of tC, false) & return after tLog
+   put false into bPaused
+   ---------------------------------------------------------------- a small window
+   set the rect of tS to "0,0,480,300"
+   dispatch "Player.Start" to tS
+   dispatch "Player.StopTimer" to tS
+   dispatch "rawKeyDown" to tC with 65307
+   dispatch "Player.StopTimer" to tS
+   put the rect of graphic "ScreensPausePanel" of group "ScreensPause" of tC into tR
+   put ck("small window: panel inside", item 1 of tR >= 0 and item 2 of tR >= 0 and item 3 of tR <= 480 and item 4 of tR <= 300, true) & return after tLog
+   put ck("small window: veil fits", the rect of graphic "ScreensPauseVeil" of group "ScreensPause" of tC, "0,0,480,300") & return after tLog
+   ---------------------------------------------------------------- EXIT closes the window
+   dispatch "rawKeyDown" to tC with 65364
+   dispatch "rawKeyDown" to tC with 65293
+   wait 20 milliseconds with messages
+   put ck("EXIT: the window closed", "Play T83" is among the lines of the openStacks, false) & return after tLog
+   put false into bPaused
+   ---------------------------------------------------------------- no library: as before
+   stop using stack "LIB_SCREENS"
+   create invisible stack "Play T83b"
+   set the script of stack "Play T83b" to textDecode(url ("binfile:" & tP & "LIB_DEV/livecode/game_player.livecodescript"), "UTF-8")
+   set the name of card 1 of stack "Play T83b" to "Play.T83b"
+   set the script of card 1 of stack "Play T83b" to tGame
+   set the uScriptFile of stack "Play T83b" to "/tmp/no_libs_here/Vibecode3D_Play_T83b.livecodescript"
+   set the uGame of stack "Play T83b" to "T83b"
+   set the rect of stack "Play T83b" to "0,0,900,600"
+   put the long id of stack "Play T83b" into tS2
+   set the defaultStack to "Play T83b"
+   dispatch "Player.Start" to tS2
+   dispatch "Player.StopTimer" to tS2
+   dispatch "rawKeyDown" to card 1 of tS2 with 65307
+   dispatch "Player.StopTimer" to tS2
+   put ck("no library: plain PAUSED message, no screen", bPaused & "/" & (there is a group "ScreensPause" of card 1 of tS2) & "/" & \
+         (word 1 of field "PlayerMessage" of card 1 of tS2), "true/false/PAUSED") & return after tLog
+   dispatch "rawKeyDown" to card 1 of tS2 with 65307
+   dispatch "Player.StopTimer" to tS2
+   put ck("no library: Escape goes on", bPaused, false) & return after tLog
+   dispatch "Player.Halt" to tS2 with "done"
+   delete stack "Play T83b"
+catch tErr
+   put "FAIL threw: " & line 1 to 4 of tErr & return after tLog
+end try
+return tLog
