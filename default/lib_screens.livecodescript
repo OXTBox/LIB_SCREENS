@@ -8,8 +8,10 @@ script "LIB_SCREENS"
 ## OPTIONS / RESUME / EXIT stacked in the middle. The owner, 29 Nov: no OPTIONS on the pause screen; the
 ## options live in the host's ... menu instead (an Options line, below).
 ##
-##   Screens.Host pCard, pTarget, pMessage   where the screens go (the long id of a card) and who
-##                                           hears a pick: dispatch pMessage to pTarget with the item
+##   Screens.Host pCard, pTarget, pMessage [, pRect]   where the screens go (the long id of a card), who
+##                                           hears a pick (dispatch pMessage to pTarget with the item), and
+##                                           the part of the card they cover (empty: all of it; the xt3d
+##                                           bench gives its 3D view)
 ##   Screens.ShowPause pItems                the pause screen; pItems: comma list, top to bottom
 ##                                           (default "RESUME,EXIT"); kept above everything on the card
 ##   Screens.HidePause                       gone (deleted, nothing left on the card)
@@ -42,12 +44,13 @@ constant kItemW = 220
 constant kItemH = 52
 constant kGap = 6
 
-local sCard, sTarget, sMsg, sItems, sOn, sPicked
+local sCard, sTarget, sMsg, sItems, sOn, sPicked, sRect
 
-command Screens.Host pCard, pTarget, pMessage
+command Screens.Host pCard, pTarget, pMessage, pRect
    put pCard into sCard
    put pTarget into sTarget
    put pMessage into sMsg
+   put pRect into sRect
 end Screens.Host
 
 function Screens.PauseShown
@@ -67,13 +70,17 @@ command Screens.ShowPause pItems
    put pItems into sItems
    put 1 into sOn
    put empty into sPicked
-   put the rect of sCard into tRect
-   put the width of sCard into tW
-   put the height of sCard into tH
+   if the number of items of sRect is 4 then
+      put sRect into tRect
+   else
+      put 0, 0, the width of sCard, the height of sCard into tRect
+   end if
+   put item 3 of tRect - item 1 of tRect into tW
+   put item 4 of tRect - item 2 of tRect into tH
    put the number of items of pItems into tN
    put 70 + tN * (kItemH + kGap) + 34 into tPanelH
-   put (tW - kItemW - 60) div 2 into tL
-   put max(4, (tH - tPanelH) div 2) into tT
+   put item 1 of tRect + (tW - kItemW - 60) div 2 into tL
+   put item 2 of tRect + max(4, (tH - tPanelH) div 2) into tT
    lock screen
    lock messages
    -- the group first, then everything made inside it
@@ -84,7 +91,7 @@ command Screens.ShowPause pItems
    Screens.Template "graphic", "0,0,0", "0,0,0"
    set the blendLevel of the templateGraphic to 45
    create graphic "ScreensPauseVeil" in tB
-   set the rect of graphic "ScreensPauseVeil" of tB to 0, 0, tW, tH
+   set the rect of graphic "ScreensPauseVeil" of tB to tRect
    -- the panel (the old PauseBackDrop: a dark box, here with a green edge)
    Screens.Template "graphic", kGreen, "0,16,0"
    set the blendLevel of the templateGraphic to 10
