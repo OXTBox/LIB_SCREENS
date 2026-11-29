@@ -24,7 +24,9 @@ script "LIB_SCREENS"
 ##   Screens.Sizes(pStack)                   the window sizes offered: "label<tab>scale" lines, largest first
 ## Full screen keeps the game's 3:2 picture (fullScreenMode letterbox: scaled, bars on the long side).
 ## A window size is the window's scaleFactor; the game keeps drawing its own units (nothing cropped).
-## Nothing is saved yet: the owner sees them work first.
+## A pick is remembered for every game when LIB_CONFIG is in use (section "screens": fullscreen, scale);
+## the host calls Screens.ApplySaved once a window. No LIB_CONFIG: nothing is kept, as before.
+##   Screens.ApplySaved pStack               the saved size (if this screen offers it), then full screen
 ##
 ## The host keeps its own meaning for each item (the Game Player: RESUME goes on, EXIT closes).
 ## Every control's name begins with "Screens"; none takes the keyboard (traversalOn false), so
@@ -316,7 +318,32 @@ command Screens.OptionPick pStack, pPick
          end repeat
          break
    end switch
+   Screens.Remember pStack
 end Screens.OptionPick
+
+-- the user's pick, kept for every game (LIB_CONFIG); only a pick is saved, never what a script sets
+command Screens.Remember pStack
+   if not ("LIB_CONFIG" is among the lines of the stacksInUse) then exit Screens.Remember
+   Config.Set "screens", "fullscreen", (the fullScreen of pStack is true)
+   Config.Set "screens", "scale", Screens.Scale(pStack)
+end Screens.Remember
+
+-- once a window: the saved size when this screen offers it (else Normal stays), then full screen
+command Screens.ApplySaved pStack
+   local tScale, tLine
+   if not ("LIB_CONFIG" is among the lines of the stacksInUse) then exit Screens.ApplySaved
+   put Config.Get("screens", "scale", 1) into tScale
+   if tScale is a number and abs(tScale - 1) > 0.001 then
+      set the itemDelimiter to tab
+      repeat for each line tLine in Screens.Sizes(pStack)
+         if abs(item 2 of tLine - tScale) < 0.001 then
+            Screens.WindowScale pStack, item 2 of tLine
+            exit repeat
+         end if
+      end repeat
+   end if
+   if Config.Get("screens", "fullscreen") is true then Screens.FullScreen pStack, true
+end Screens.ApplySaved
 
 command Screens.FullScreen pStack, pOn
    set the fullScreenMode of pStack to "letterbox"
@@ -324,11 +351,14 @@ command Screens.FullScreen pStack, pOn
 end Screens.FullScreen
 
 command Screens.WindowScale pStack, pScale
-   local tLoc
+   local tScreen
    if the fullScreen of pStack is true then Screens.FullScreen pStack, false
-   put the loc of pStack into tLoc
+   put Screens.ScreenOf(pStack) into tScreen
    set the scaleFactor of pStack to pScale
-   set the loc of pStack to tLoc
+   -- the middle of its screen, a little low for the title bar: every offered size fits there
+   if item 3 of tScreen > item 1 of tScreen then
+      set the loc of pStack to (item 1 of tScreen + item 3 of tScreen) div 2, (item 2 of tScreen + item 4 of tScreen) div 2 + 15
+   end if
 end Screens.WindowScale
 
 function Screens.Scale pStack

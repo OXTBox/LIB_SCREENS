@@ -1,0 +1,81 @@
+-- LIB_SCREENS + LIB_CONFIG (29 Nov 2026, the owner: "full screen and window size memory... yes"): a pick under
+-- ... > Options is kept for every game; each new window takes it once (not on Reset); a saved size this screen
+-- does not offer falls back to Normal; without LIB_CONFIG nothing is kept; nothing is written to the user's own
+-- settings. Run: python3 -I ~/projects/OXT-BEYOND/tests/oxt_headless.py --engine both ~/projects/LIB_SCREENS/tests/t85_options_memory.txt
+local tP, tGame, tCfg, tReal, tRealWas, tS
+global gNoMouse, bPaused
+put true into gNoMouse
+put $HOME & "/projects/" into tP
+put tP & "LIB_SCREENS/tests/_out_t85/config" into tCfg
+start using stack (tP & "xt3D_Raylib_Livecode_Bridge/testbench/vibe_engine_xt3d.livecodescript")
+start using stack (tP & "LIB_LOADING_SCREEN/livecode/lib_loading.livecodescript")
+start using stack (tP & "LIB_CONFIG/livecode/lib_config.livecodescript")
+Loading.SetFolder tP & "LIB_SCREENS/tests/_out_t85"
+put Config.File("screens") into tReal
+put there is a file tReal into tRealWas
+if tRealWas then put url ("binfile:" & tReal) into tRealWas
+Config.UseFolder tCfg
+if there is a file (Config.File("screens")) then delete file Config.File("screens")
+Config.UseFolder tCfg
+put "on Game.OnStart" & cr & "end Game.OnStart" & cr & "on Game.OnUpdate" & cr & "end Game.OnUpdate" into tGame
+try
+   ---------------------------------------------------------------- a pick is kept
+   put MakeWindow("Play T85a", tGame, tP) into tS
+   put ck("first window: nothing saved, not full screen", the fullScreen of tS & "/" & the scaleFactor of tS, "false/1") & return after tLog
+   dispatch "Player.MenuPick" to tS with "Options|Full screen"
+   put ck("pick Full screen: saved", Config.Get("screens", "fullscreen") & "/" & Config.Get("screens", "scale"), "true/1") & return after tLog
+   put ck("saved in the test folder", there is a file (tCfg & "/screens.txt"), true) & return after tLog
+   dispatch "Player.Halt" to tS with "done"
+   delete stack "Play T85a"
+   ---------------------------------------------------------------- the next window takes it, once
+   put MakeWindow("Play T85b", tGame, tP) into tS
+   put ck("next window starts full screen", the fullScreen of tS & "/" & the fullScreenMode of tS, "true/letterbox") & return after tLog
+   set the fullScreen of tS to false        -- a script, not a pick: not saved
+   dispatch "Player.MenuPick" to tS with "Reset"
+   dispatch "Player.StopTimer" to tS
+   put ck("Reset does not take the saved options again", the fullScreen of tS, false) & return after tLog
+   put ck("a script's change is not saved", Config.Get("screens", "fullscreen"), true) & return after tLog
+   dispatch "Player.MenuPick" to tS with "Options|Full screen"
+   dispatch "Player.MenuPick" to tS with "Options|!cFull screen"
+   put ck("pick it off: saved off", Config.Get("screens", "fullscreen"), false) & return after tLog
+   dispatch "Player.Halt" to tS with "done"
+   delete stack "Play T85b"
+   ---------------------------------------------------------------- a size this screen does not offer
+   Config.Set "screens", "scale", 1.15
+   put MakeWindow("Play T85c", tGame, tP) into tS
+   put ck("saved size not offered here (no screen): Normal", the scaleFactor of tS & "/" & the fullScreen of tS, "1/false") & return after tLog
+   dispatch "Player.Halt" to tS with "done"
+   delete stack "Play T85c"
+   ---------------------------------------------------------------- no LIB_CONFIG: nothing kept
+   stop using stack "LIB_CONFIG"
+   Screens.OptionPick the long id of stack "LIB_SCREENS", "Options|Window size|Normal (0 x 0)"
+   start using stack (tP & "LIB_CONFIG/livecode/lib_config.livecodescript")
+   put ck("without LIB_CONFIG a pick saves nothing", Config.Get("screens", "scale"), 1.15) & return after tLog
+   ---------------------------------------------------------------- the user's own settings untouched
+   Config.UseFolder empty
+   if tRealWas is false then
+      put ck("user's own settings: not written", there is a file tReal, false) & return after tLog
+   else
+      put ck("user's own settings: unchanged", url ("binfile:" & tReal) is tRealWas, true) & return after tLog
+   end if
+   Config.UseFolder tCfg
+catch tErr
+   put "FAIL threw: " & line 1 to 4 of tErr & return after tLog
+end try
+return tLog
+--HANDLERS--
+function MakeWindow pName, pGame, pP
+   local tS
+   create invisible stack pName
+   set the script of stack pName to textDecode(url ("binfile:" & pP & "LIB_DEV/livecode/game_player.livecodescript"), "UTF-8")
+   set the name of card 1 of stack pName to "Play.T85"
+   set the script of card 1 of stack pName to pGame
+   set the uScriptFile of stack pName to pP & "LIB_GAMES/Vibecode3D_Games/Vibecode3D_Play_T85.livecodescript"
+   set the uGame of stack pName to "T85"
+   set the rect of stack pName to "100,100,1000,700"
+   put the long id of stack pName into tS
+   set the defaultStack to pName
+   dispatch "Player.Start" to tS
+   dispatch "Player.StopTimer" to tS
+   return tS
+end MakeWindow
