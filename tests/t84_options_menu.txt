@@ -29,8 +29,11 @@ try
    dispatch "Player.StopTimer" to tS
    ---------------------------------------------------------------- the trigger and the real menu
    put ck("trigger graphic shows ...", (there is a graphic "PlayerMenuDots" of tC) & "/" & the label of graphic "PlayerMenuDots" of tC & "/" & the visible of graphic "PlayerMenuDots" of tC, "true/.../true") & return after tLog
-   put ck("trigger takes clicks: filled with the game's background", the filled of graphic "PlayerMenuDots" of tC & "/" & the opaque of graphic "PlayerMenuDots" of tC & "/" & the backgroundColor of graphic "PlayerMenuDots" of tC, "true/true/0,0,0") & return after tLog
-   put ck("the click reaches the menu (mouseUp -> Player.MenuOpen)", "Player.MenuOpen" is in the script of graphic "PlayerMenuDots" of tC, true) & return after tLog
+   put ck("trigger see-through (words only)", the filled of graphic "PlayerMenuDots" of tC & "/" & the opaque of graphic "PlayerMenuDots" of tC, "false/false") & return after tLog
+   put ck("trigger names its menu", the uPopupMenu of graphic "PlayerMenuDots" of tC, "PlayerMenu") & return after tLog
+   put ck("a click inside the ... finds it (window level, by rect)", value("Player.MenuLabelAt(" & quote & "880,12" & quote & ")", tC), the long id of graphic "PlayerMenuDots" of tC) & return after tLog
+   put ck("a click on the game finds no menu", value("Player.MenuLabelAt(" & quote & "450,300" & quote & ")", tC), empty) & return after tLog
+   put ck("the hidden real menu is never found as a label", the uPopupMenu of button "PlayerMenu" of tC, empty) & return after tLog
    put ck("trigger white on a black game", the foregroundColor of graphic "PlayerMenuDots" of tC, "255,255,255") & return after tLog
    put ck("real menu: hidden popup, black words", the visible of button "PlayerMenu" of tC & "/" & the menuMode of button "PlayerMenu" of tC & "/" & the foregroundColor of button "PlayerMenu" of tC, "false/popup/0,0,0") & return after tLog
    put ck("real menu: theme look (no colours of its own)", the backgroundColor of button "PlayerMenu" of tC, empty) & return after tLog
