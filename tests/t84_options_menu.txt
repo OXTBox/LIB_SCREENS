@@ -1,0 +1,74 @@
+-- LIB_SCREENS s1-01 (29 Nov 2026, the owner's word): the options live in the Game Player's ... menu, and the ... is a
+-- trigger graphic (a colour that stands out from the game) over a hidden real menu button (theme look, black words).
+-- Run: python3 -I ~/projects/OXT-BEYOND/tests/oxt_headless.py --engine both ~/projects/LIB_SCREENS/tests/t84_options_menu.txt
+-- No screen here (screenRects empty): only "Normal" is offered and full screen only sets its flags; how they look
+-- needs a shown window.
+local tP, tS, tC, tGame, tText, tSizes
+global gNoMouse, bPaused
+put true into gNoMouse
+put $HOME & "/projects/" into tP
+start using stack (tP & "xt3D_Raylib_Livecode_Bridge/testbench/vibe_engine_xt3d.livecodescript")
+put "on Game.OnStart" & cr & "end Game.OnStart" & cr & "on Game.OnUpdate" & cr & "end Game.OnUpdate" into tGame
+create invisible stack "Play T84"
+set the script of stack "Play T84" to textDecode(url ("binfile:" & tP & "LIB_DEV/livecode/game_player.livecodescript"), "UTF-8")
+put ck("player: compiles", the result, empty) & return after tLog
+set the name of card 1 of stack "Play T84" to "Play.T84"
+set the script of card 1 of stack "Play T84" to tGame
+set the uScriptFile of stack "Play T84" to tP & "LIB_GAMES/Vibecode3D_Games/Vibecode3D_Play_T84.livecodescript"
+set the uGame of stack "Play T84" to "T84"
+set the uLevels of stack "Play T84" to 2
+set the rect of stack "Play T84" to "100,100,1000,700"
+set the backgroundColor of stack "Play T84" to "0,0,0"
+put the long id of stack "Play T84" into tS
+put the long id of card 1 of stack "Play T84" into tC
+set the defaultStack to "Play T84"
+try
+   start using stack (tP & "LIB_LOADING_SCREEN/livecode/lib_loading.livecodescript")
+   Loading.SetFolder tP & "LIB_SCREENS/tests/_out_t84"
+   dispatch "Player.Start" to tS
+   dispatch "Player.StopTimer" to tS
+   ---------------------------------------------------------------- the trigger and the real menu
+   put ck("trigger graphic shows ...", (there is a graphic "PlayerMenuDots" of tC) & "/" & the label of graphic "PlayerMenuDots" of tC & "/" & the visible of graphic "PlayerMenuDots" of tC, "true/.../true") & return after tLog
+   put ck("trigger white on a black game", the foregroundColor of graphic "PlayerMenuDots" of tC, "255,255,255") & return after tLog
+   put ck("real menu: hidden popup, black words", the visible of button "PlayerMenu" of tC & "/" & the menuMode of button "PlayerMenu" of tC & "/" & the foregroundColor of button "PlayerMenu" of tC, "false/popup/0,0,0") & return after tLog
+   put ck("real menu: theme look (no colours of its own)", the backgroundColor of button "PlayerMenu" of tC, empty) & return after tLog
+   put ck("templates left clean", the foregroundColor of the templateButton & "/" & the foregroundColor of the templateGraphic, "/") & return after tLog
+   set the backgroundColor of tS to "255,255,255"
+   put ck("contrast: black on a white game (raylib examples)", value("Player.Contrast()", tC), "0,0,0") & return after tLog
+   set the backgroundColor of tS to "30,30,60"
+   put ck("contrast: white on a dark blue game", value("Player.Contrast()", tC), "255,255,255") & return after tLog
+   set the backgroundColor of tS to "0,0,0"
+   ---------------------------------------------------------------- the Options lines
+   put the text of button "PlayerMenu" of tC into tText
+   put ck("menu: Options after Levels, before Console", lineOffset("Options", tText) > lineOffset("Levels", tText) and lineOffset("Options", tText) < lineOffset("Console", tText), true) & return after tLog
+   put ck("menu: Full screen under Options, unchecked", (tab & "!nFull screen") is among the lines of tText, true) & return after tLog
+   put ck("menu: Window size with Normal checked", (tab & "Window size") is among the lines of tText and (tab & tab & "!cNormal (900 x 600)") is among the lines of tText, true) & return after tLog
+   put ck("menu: the old lines still there", ("Reset" is among the lines of tText) & ("Console" is among the lines of tText) & ("Quit" is among the lines of tText), "truetruetrue") & return after tLog
+   ---------------------------------------------------------------- sizes from a screen (the owner's 1536 x 864)
+   put Screens.SizesFor(900, 600, "0,0,1536,864") into tSizes
+   put ck("sizes on 1536 x 864: largest first, all fit", line 1 of tSizes & "|" & the number of lines of tSizes, "1236 x 824" & tab & "1.373333|8") & return after tLog
+   ---------------------------------------------------------------- picks
+   dispatch "Player.MenuPick" to tS with "Options|Window size|!nNormal (900 x 600)"
+   put ck("pick Normal: scale 1", the scaleFactor of tS, 1) & return after tLog
+   dispatch "Screens.WindowScale" to tS with tS, 1.5
+   put ck("scale 1.5: the game keeps its 900 x 600 units", the width of tS & "," & the height of tS & "/" & the scaleFactor of tS, "900,600/1.5") & return after tLog
+   dispatch "Player.MenuPick" to tS with "Options|Window size|Normal (900 x 600)"
+   put ck("back to Normal", the scaleFactor of tS, 1) & return after tLog
+   dispatch "Player.MenuPick" to tS with "Options|Full screen"
+   put ck("Full screen: on, letterbox", the fullScreen of tS & "/" & the fullScreenMode of tS, "true/letterbox") & return after tLog
+   put ck("menu shows it checked", (tab & "!cFull screen") is among the lines of the text of button "PlayerMenu" of tC, true) & return after tLog
+   put ck("the game keeps its units in full screen", the width of tS & "," & the height of tS, "900,600") & return after tLog
+   dispatch "Player.MenuPick" to tS with "Options|!cFull screen"
+   put ck("Full screen again: off", the fullScreen of tS, false) & return after tLog
+   ---------------------------------------------------------------- the pause screen keeps the ... on top
+   dispatch "rawKeyDown" to tC with 65307
+   dispatch "Player.StopTimer" to tS
+   put ck("paused: ... above the pause screen", the layer of graphic "PlayerMenuDots" of tC > the layer of group "ScreensPause" of tC, true) & return after tLog
+   put ck("paused: no OPTIONS on the pause screen", there is a button "ScreensPause_OPTIONS" of group "ScreensPause" of tC, false) & return after tLog
+   dispatch "rawKeyDown" to tC with 65307
+   dispatch "Player.Halt" to tS with "done"
+   delete stack "Play T84"
+catch tErr
+   put "FAIL threw: " & line 1 to 4 of tErr & return after tLog
+end try
+return tLog

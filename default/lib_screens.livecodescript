@@ -5,7 +5,8 @@ script "LIB_SCREENS"
 ## first the pause screen. Built by script on the host's card, flat style (the owner, 27 Nov:
 ## glow review after shaders), its look lifted from his old Vibecode3D player's TemplatePause
 ## (OLD_VIBECODE3D_GUI_v1 keepsake): green 128,255,128 words on a dimmed backdrop, MAIN /
-## OPTIONS / RESUME / EXIT stacked in the middle.
+## OPTIONS / RESUME / EXIT stacked in the middle. The owner, 29 Nov: no OPTIONS on the pause screen; the
+## options live in the host's ... menu instead (an Options line, below).
 ##
 ##   Screens.Host pCard, pTarget, pMessage   where the screens go (the long id of a card) and who
 ##                                           hears a pick: dispatch pMessage to pTarget with the item
@@ -16,6 +17,14 @@ script "LIB_SCREENS"
 ##   Screens.Key(pKey)                       a rawKeyDown code while it is up: Up / Down move, Return or
 ##                                           Enter picks; true when the key was used
 ##   Screens.Picked()                        the item picked last (for tests)
+##
+## The options (29 Nov 2026): lines for the host's ... menu, and what a pick does to the window
+##   Screens.OptionsMenu(pStack)             "Options" and its lines, tab-indented for a menu button's text
+##   Screens.OptionPick pStack, pPick        a menuPick from those lines ("Options|Full screen"...)
+##   Screens.Sizes(pStack)                   the window sizes offered: "label<tab>scale" lines, largest first
+## Full screen keeps the game's 3:2 picture (fullScreenMode letterbox: scaled, bars on the long side).
+## A window size is the window's scaleFactor; the game keeps drawing its own units (nothing cropped).
+## Nothing is saved yet: the owner sees them work first.
 ##
 ## The host keeps its own meaning for each item (the Game Player: RESUME goes on, EXIT closes).
 ## Every control's name begins with "Screens"; none takes the keyboard (traversalOn false), so
@@ -230,3 +239,123 @@ command Screens.ResetTemplates
    reset the templateButton
    reset the templateGroup
 end Screens.ResetTemplates
+
+-------------------------------------------------------------------- options (the ... menu's Options line)
+
+constant kSizeSteps = "1,1.2,1.4,1.6,1.8,2,2.5,3"
+
+-- "Options" with its lines under it (one tab = a submenu line), ready to go into a menu button's text
+function Screens.OptionsMenu pStack
+   local tOut, tLine, tScale, tNow
+   put "Options" into tOut
+   if the fullScreen of pStack is true then
+      put return & tab & "!cFull screen" after tOut
+   else
+      put return & tab & "!nFull screen" after tOut
+   end if
+   put return & tab & "Window size" after tOut
+   put Screens.Scale(pStack) into tNow
+   set the itemDelimiter to tab
+   repeat for each line tLine in Screens.Sizes(pStack)
+      put item 2 of tLine into tScale
+      if abs(tScale - tNow) < 0.001 then
+         put return & tab & tab & "!c" & item 1 of tLine after tOut
+      else
+         put return & tab & tab & "!n" & item 1 of tLine after tOut
+      end if
+   end repeat
+   return tOut
+end Screens.OptionsMenu
+
+-- the sizes that fit the screen the window is on: the screen divided by 1, 1.2 ... 3 (the owner's old list),
+-- each as the scale of the window's own size; "Normal" (scale 1) always offered. "label<tab>scale" lines.
+function Screens.Sizes pStack
+   local tWH
+   put Screens.BaseSize(pStack) into tWH
+   return Screens.SizesFor(item 1 of tWH, item 2 of tWH, Screens.ScreenOf(pStack))
+end Screens.Sizes
+
+-- the same for a window of pW x pH on a screen of rect pScreen
+function Screens.SizesFor pW, pH, pScreen
+   local tSW, tSH, tD, tScale, tOut, tSeen
+   put item 3 of pScreen - item 1 of pScreen into tSW
+   put item 4 of pScreen - item 2 of pScreen - 40 into tSH      -- room for the title bar
+   put "Normal (" & pW & " x " & pH & ")" & tab & 1 into tOut
+   put "1" into tSeen
+   if tSW <= 0 or tSH <= 0 or pW <= 0 or pH <= 0 then return tOut
+   repeat for each item tD in kSizeSteps
+      put min(tSW / tD / pW, tSH / tD / pH) into tScale
+      if tD > 1 then put round(tScale * 20) / 20 into tScale    -- steps of 0.05; the largest fills the screen
+      if tScale < 0.4 or tScale is among the items of tSeen then next repeat
+      if pW * tScale > tSW or pH * tScale > tSH then next repeat
+      put comma & tScale after tSeen
+      put return & round(pW * tScale) & " x " & round(pH * tScale) & tab & tScale after tOut
+   end repeat
+   set the itemDelimiter to tab
+   sort lines of tOut descending numeric by item 2 of each
+   return tOut
+end Screens.SizesFor
+
+command Screens.OptionPick pStack, pPick
+   local tWhat, tLine
+   set the itemDelimiter to "|"
+   if item 1 of pPick is not "Options" then exit Screens.OptionPick
+   put Screens.Plain(item 2 of pPick) into tWhat
+   switch tWhat
+      case "Full screen"
+         Screens.FullScreen pStack, not (the fullScreen of pStack is true)
+         break
+      case "Window size"
+         put Screens.Plain(item 3 of pPick) into tWhat
+         set the itemDelimiter to tab
+         repeat for each line tLine in Screens.Sizes(pStack)
+            if item 1 of tLine is tWhat then
+               Screens.WindowScale pStack, item 2 of tLine
+               exit repeat
+            end if
+         end repeat
+         break
+   end switch
+end Screens.OptionPick
+
+command Screens.FullScreen pStack, pOn
+   set the fullScreenMode of pStack to "letterbox"
+   set the fullScreen of pStack to (pOn is true)
+end Screens.FullScreen
+
+command Screens.WindowScale pStack, pScale
+   local tLoc
+   if the fullScreen of pStack is true then Screens.FullScreen pStack, false
+   put the loc of pStack into tLoc
+   set the scaleFactor of pStack to pScale
+   set the loc of pStack to tLoc
+end Screens.WindowScale
+
+function Screens.Scale pStack
+   local tS
+   put the scaleFactor of pStack into tS
+   if tS is not a number or tS <= 0 then return 1
+   return tS
+end Screens.Scale
+
+-- the window's own size, before any scale (the game's units)
+function Screens.BaseSize pStack
+   return the width of pStack & comma & the height of pStack
+end Screens.BaseSize
+
+-- the screen the window is on (its middle), else the main screen
+function Screens.ScreenOf pStack
+   local tLoc, tR
+   put the loc of pStack into tLoc
+   repeat for each line tR in the screenRects
+      if item 1 of tLoc >= item 1 of tR and item 1 of tLoc < item 3 of tR and item 2 of tLoc >= item 2 of tR and item 2 of tLoc < item 4 of tR then return tR
+   end repeat
+   return the screenRect
+end Screens.ScreenOf
+
+-- a menu line without its check mark (!c / !n) and spaces
+function Screens.Plain pText
+   put word 1 to -1 of pText into pText
+   if char 1 of pText is "!" then delete char 1 to 2 of pText
+   return pText
+end Screens.Plain

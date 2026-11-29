@@ -76,9 +76,12 @@ Rules: template colours before every create; popups from mouseUp; open placement
 |---|---|
 | 1 measure fullScreen | open: needs a shown window (headless has no screen); asked of the owner before taking his screen. Needed by steps 4 and 6 only |
 | 2 harvest | DONE 29 Nov without a new run: the 27 Nov harvest (`XTJSON/OLD_VIBECODE3D_GUI_v1/stack_VIBECODE3D_LIB_MCP.json`, cards Edit_Pause and Edit_Options) holds both groups whole: every control, its props and its script (HidingPageGroup 15 controls incl. CullToggle0-3). The keepsake stays in LIB_LLMIN until step 5 has used it |
-| 3 pause screen | BUILT 29 Nov, branches `pause-screen` here and in LIB_DEV (waits for his look). Test `tests/t83_pause_screen.txt` 32/32 on both headless engines (OXT-Beyond and the 9.6.3 server). A picture from the Python window looked right (centred after the xtalk_py `field-align` fix) |
+| 3 pause screen | MERGED + pushed 29 Nov (his look: "pause and exit work clean", tried in 3 games; "looks good, not amazing" -> tube s1-03, a GUI for quick on-screen menus, bottom of the tube). Tests `tests/t83_pause_screen.txt` 32/32 both headless engines |
 | 3b the xt3d bench (xRay) | open: the library calls its host back by dispatch (`Screens.Host card, target, message`), so the bench can use it as the Game Player does |
-| 4-8 | not started |
+| 4 options, CHANGED by the owner 29 Nov | no OPTIONS button and no options panel: the options are an **Options** line in the ... menu. Built on branches `options-menu` (here + LIB_DEV): Full screen (letterbox) and Window size (the screen / 1 .. 3 list, Normal = 900 x 600). The ... is now a trigger graphic (white on dark, black on light) over a hidden real menu (theme look, black words), his rule. Test `tests/t84_options_menu.txt` 22/22 both engines. Not seen in a shown window yet; nothing saved yet (after he has seen them work) |
+| 4b volumes | open: hosted LIB_AUDIO has only per-sound volumes; a music / effects master volume is its own small step |
+| 5 old Options card's HIDING + toggles | follows the same way: lines under Options, if he wants them |
+| 6-8 | not started |
 
 Step 3 as built:
 - `default/lib_screens.livecodescript` (stack LIB_SCREENS): `Screens.Host`, `Screens.ShowPause "RESUME,EXIT"`, `Screens.HidePause`,

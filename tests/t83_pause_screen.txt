@@ -38,7 +38,7 @@ try
    put ck("items: RESUME, EXIT, no OPTIONS yet", (there is a button "ScreensPause_RESUME" of tG) & (there is a button "ScreensPause_EXIT" of tG) & \
          (there is a button "ScreensPause_OPTIONS" of tG), "truetruefalse") & return after tLog
    put ck("no plain PAUSED message", there is a field "PlayerMessage" of tC, false) & return after tLog
-   put ck("the ... menu above the screen", the layer of button "PlayerMenu" of tC > the layer of tG, true) & return after tLog
+   put ck("the ... above the screen", the layer of graphic "PlayerMenuDots" of tC > the layer of tG, true) & return after tLog
    put ck("veil covers the card", the rect of graphic "ScreensPauseVeil" of tG, "0,0,900,600") & return after tLog
    put ck("veil: the game seen through", the blendLevel of graphic "ScreensPauseVeil" of tG, 45) & return after tLog
    put ck("group itself not blended (ISSUES 0034)", the blendLevel of tG, 0) & return after tLog
