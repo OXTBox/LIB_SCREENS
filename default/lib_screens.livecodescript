@@ -26,7 +26,10 @@ script "LIB_SCREENS"
 ## A window size is the window's scaleFactor; the game keeps drawing its own units (nothing cropped).
 ## A pick is remembered for every game when LIB_CONFIG is in use (section "screens": fullscreen, scale);
 ## the host calls Screens.ApplySaved once a window. No LIB_CONFIG: nothing is kept, as before.
-##   Screens.ApplySaved pStack               the saved size (if this screen offers it), then full screen
+##   Screens.ApplySaved pStack               the saved size (if this screen offers it), full screen, volumes
+## Music / effects volume (100, 75, 50, 25, Off): kept in section "audio" (music, effects); the window hears
+## dispatch "Screens.Volumes" with music, effects (0..100) and sets its own sound (the Game Player: LIB_AUDIO
+## when it hosts the sounds, else the engine).
 ##
 ## The host keeps its own meaning for each item (the Game Player: RESUME goes on, EXIT closes).
 ## Every control's name begins with "Screens"; none takes the keyboard (traversalOn false), so
@@ -245,6 +248,9 @@ end Screens.ResetTemplates
 -------------------------------------------------------------------- options (the ... menu's Options line)
 
 constant kSizeSteps = "1,1.2,1.4,1.6,1.8,2,2.5,3"
+constant kVolumeSteps = "100,75,50,25,0"
+
+local sVolumes     -- ["music"] / ["effects"] when LIB_CONFIG is not there (this run only)
 
 -- "Options" with its lines under it (one tab = a submenu line), ready to go into a menu button's text
 function Screens.OptionsMenu pStack
@@ -266,8 +272,42 @@ function Screens.OptionsMenu pStack
          put return & tab & tab & "!n" & item 1 of tLine after tOut
       end if
    end repeat
+   put Screens.VolumeLines("Music volume", Screens.Volume("music")) after tOut
+   put Screens.VolumeLines("Effects volume", Screens.Volume("effects")) after tOut
    return tOut
 end Screens.OptionsMenu
+
+function Screens.VolumeLines pTitle, pNow
+   local tOut, tV, tLabel
+   put return & tab & pTitle into tOut
+   repeat for each item tV in kVolumeSteps
+      if tV is 0 then put "Off" into tLabel
+      else put tV into tLabel
+      if tV = pNow then put return & tab & tab & "!c" & tLabel after tOut
+      else put return & tab & tab & "!n" & tLabel after tOut
+   end repeat
+   return tOut
+end Screens.VolumeLines
+
+-- "music" or "effects": 0..100 (saved, else 100)
+function Screens.Volume pKind
+   local tV
+   if "LIB_CONFIG" is among the lines of the stacksInUse then
+      put Config.Get("audio", pKind, 100) into tV
+   else
+      put sVolumes[pKind] into tV
+   end if
+   if tV is not a number then return 100
+   return max(0, min(100, tV))
+end Screens.Volume
+
+command Screens.SetVolume pStack, pKind, pValue
+   if pValue is "Off" then put 0 into pValue
+   if pValue is not a number then exit Screens.SetVolume
+   put pValue into sVolumes[pKind]
+   if "LIB_CONFIG" is among the lines of the stacksInUse then Config.Set "audio", pKind, pValue
+   dispatch "Screens.Volumes" to pStack with Screens.Volume("music"), Screens.Volume("effects")
+end Screens.SetVolume
 
 -- the sizes that fit the screen the window is on: the screen divided by 1, 1.2 ... 3 (the owner's old list),
 -- each as the scale of the window's own size; "Normal" (scale 1) always offered. "label<tab>scale" lines.
@@ -307,6 +347,12 @@ command Screens.OptionPick pStack, pPick
       case "Full screen"
          Screens.FullScreen pStack, not (the fullScreen of pStack is true)
          break
+      case "Music volume"
+         Screens.SetVolume pStack, "music", Screens.Plain(item 3 of pPick)
+         exit Screens.OptionPick
+      case "Effects volume"
+         Screens.SetVolume pStack, "effects", Screens.Plain(item 3 of pPick)
+         exit Screens.OptionPick
       case "Window size"
          put Screens.Plain(item 3 of pPick) into tWhat
          set the itemDelimiter to tab
@@ -343,6 +389,7 @@ command Screens.ApplySaved pStack
       end repeat
    end if
    if Config.Get("screens", "fullscreen") is true then Screens.FullScreen pStack, true
+   if Config.Keys("audio") is not empty then dispatch "Screens.Volumes" to pStack with Screens.Volume("music"), Screens.Volume("effects")
 end Screens.ApplySaved
 
 command Screens.FullScreen pStack, pOn
