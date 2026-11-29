@@ -21,7 +21,8 @@ script "LIB_SCREENS"
 ##   Screens.Picked()                        the item picked last (for tests)
 ##
 ## The options (29 Nov 2026): lines for the host's ... menu, and what a pick does to the window
-##   Screens.OptionsMenu(pStack)             "Options" and its lines, tab-indented for a menu button's text
+##   Screens.OptionsMenu(pStack [, "audio"])  "Options" and its lines, tab-indented for a menu button's text;
+##                                           "audio": the volumes only (the xt3d bench: its window is a tool)
 ##   Screens.OptionPick pStack, pPick        a menuPick from those lines ("Options|Full screen"...)
 ##   Screens.Sizes(pStack)                   the window sizes offered: "label<tab>scale" lines, largest first
 ## Full screen keeps the game's 3:2 picture (fullScreenMode letterbox: scaled, bars on the long side).
@@ -260,9 +261,14 @@ constant kVolumeSteps = "100,75,50,25,0"
 local sVolumes     -- ["music"] / ["effects"] when LIB_CONFIG is not there (this run only)
 
 -- "Options" with its lines under it (one tab = a submenu line), ready to go into a menu button's text
-function Screens.OptionsMenu pStack
+function Screens.OptionsMenu pStack, pOnly
    local tOut, tLine, tScale, tNow
    put "Options" into tOut
+   if pOnly is "audio" then
+      put Screens.VolumeLines("Music volume", Screens.Volume("music")) after tOut
+      put Screens.VolumeLines("Effects volume", Screens.Volume("effects")) after tOut
+      return tOut
+   end if
    if the fullScreen of pStack is true then
       put return & tab & "!cFull screen" after tOut
    else
@@ -382,9 +388,13 @@ command Screens.Remember pStack
 end Screens.Remember
 
 -- once a window: the saved size when this screen offers it (else Normal stays), then full screen
-command Screens.ApplySaved pStack
+command Screens.ApplySaved pStack, pOnly
    local tScale, tLine
    if not ("LIB_CONFIG" is among the lines of the stacksInUse) then exit Screens.ApplySaved
+   if pOnly is "audio" then
+      if Config.Keys("audio") is not empty then dispatch "Screens.Volumes" to pStack with Screens.Volume("music"), Screens.Volume("effects")
+      exit Screens.ApplySaved
+   end if
    put Config.Get("screens", "scale", 1) into tScale
    if tScale is a number and abs(tScale - 1) > 0.001 then
       set the itemDelimiter to tab
