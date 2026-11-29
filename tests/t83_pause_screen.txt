@@ -7,7 +7,7 @@
 local tP, tS, tC, tG, tGame, tB, tR, tS2
 global gNoMouse, bPaused
 put true into gNoMouse
-put "/home/igame3d/projects/" into tP
+put $HOME & "/projects/" into tP
 start using stack (tP & "xt3D_Raylib_Livecode_Bridge/testbench/vibe_engine_xt3d.livecodescript")
 put "on Game.OnStart" & cr & "end Game.OnStart" & cr & "on Game.OnUpdate" & cr & "end Game.OnUpdate" into tGame
 create invisible stack "Play T83"
@@ -44,6 +44,7 @@ try
    put ck("group itself not blended (ISSUES 0034)", the blendLevel of tG, 0) & return after tLog
    put ck("nothing takes the keyboard", the traversalOn of button "ScreensPause_RESUME" of tG & the traversalOn of button "ScreensPause_EXIT" of tG, "falsefalse") & return after tLog
    put ck("RESUME lit first", the backgroundColor of button "ScreensPause_RESUME" of tG & "/" & the backgroundColor of button "ScreensPause_EXIT" of tG, "128,255,128/0,40,0") & return after tLog
+   put ck("title and hint centred", the textAlign of field "ScreensPauseTitle" of tG & "/" & the textAlign of field "ScreensPauseHint" of tG, "center/center") & return after tLog
    put ck("templates reset after", the backgroundColor of the templateButton, empty) & return after tLog
    ---------------------------------------------------------------- keys
    dispatch "rawKeyDown" to tC with 65364
@@ -78,7 +79,7 @@ try
    dispatch "rawKeyDown" to tC with 65307
    dispatch "Player.MenuPick" to tS with "Reset"
    dispatch "Player.StopTimer" to tS
-   put ck("Reset while paused: screen gone", there is a group "ScreensPause" of tC, false) & return after tLog
+   put ck("Reset while paused: screen gone, game goes on", (there is a group "ScreensPause" of tC) & "/" & bPaused, "false/false") & return after tLog
    put false into bPaused
    ---------------------------------------------------------------- pauses the player makes itself
    dispatch "suspend" to tC

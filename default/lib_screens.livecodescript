@@ -80,6 +80,7 @@ command Screens.ShowPause pItems
    -- the title
    Screens.Template "field", kGreen, "0,0,0"
    create field "ScreensPauseTitle" in tB
+   set the textAlign of field "ScreensPauseTitle" of tB to "center"
    set the textSize of field "ScreensPauseTitle" of tB to 26
    set the rect of field "ScreensPauseTitle" of tB to tL, tT + 14, tL + kItemW + 60, tT + 54
    put "PAUSED" into field "ScreensPauseTitle" of tB
@@ -99,6 +100,7 @@ command Screens.ShowPause pItems
    -- the hint line
    Screens.Template "field", kGreen, "0,0,0"
    create field "ScreensPauseHint" in tB
+   set the textAlign of field "ScreensPauseHint" of tB to "center"
    set the textSize of field "ScreensPauseHint" of tB to 12
    set the rect of field "ScreensPauseHint" of tB to tL, tT + tPanelH - 30, tL + kItemW + 60, tT + tPanelH - 8
    put "Escape goes on   Up / Down, Return picks" into field "ScreensPauseHint" of tB

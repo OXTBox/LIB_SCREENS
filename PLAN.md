@@ -76,7 +76,7 @@ Rules: template colours before every create; popups from mouseUp; open placement
 |---|---|
 | 1 measure fullScreen | open: needs a shown window (headless has no screen); asked of the owner before taking his screen. Needed by steps 4 and 6 only |
 | 2 harvest | DONE 29 Nov without a new run: the 27 Nov harvest (`XTJSON/OLD_VIBECODE3D_GUI_v1/stack_VIBECODE3D_LIB_MCP.json`, cards Edit_Pause and Edit_Options) holds both groups whole: every control, its props and its script (HidingPageGroup 15 controls incl. CullToggle0-3). The keepsake stays in LIB_LLMIN until step 5 has used it |
-| 3 pause screen | BUILT 29 Nov, branches `pause-screen` here and in LIB_DEV (waits for his look). Test `tests/t83_pause_screen.txt` 31/31 on OXT-Beyond and 9.6.3 |
+| 3 pause screen | BUILT 29 Nov, branches `pause-screen` here and in LIB_DEV (waits for his look). Test `tests/t83_pause_screen.txt` 32/32 on both headless engines (OXT-Beyond and the 9.6.3 server). A picture from the Python window looked right (centred after the xtalk_py `field-align` fix) |
 | 3b the xt3d bench (xRay) | open: the library calls its host back by dispatch (`Screens.Host card, target, message`), so the bench can use it as the Game Player does |
 | 4-8 | not started |
 
