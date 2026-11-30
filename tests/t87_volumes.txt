@@ -1,0 +1,73 @@
+-- LIB_SCREENS + LIB_AUDIO + LIB_CONFIG (29 Nov 2026): ... > Options > Music / Effects volume, kept for every game.
+-- Run: python3 -I ~/projects/OXT-BEYOND/tests/oxt_headless.py --engine both ~/projects/LIB_SCREENS/tests/t87_volumes.txt
+local tP, tGame, tCfg, tS, tText
+global gNoMouse
+put true into gNoMouse
+put $HOME & "/projects/" into tP
+put tP & "LIB_SCREENS/tests/_out_t87/config" into tCfg
+start using stack (tP & "xt3D_Raylib_Livecode_Bridge/testbench/vibe_engine_xt3d.livecodescript")
+start using stack (tP & "LIB_LOADING_SCREEN/livecode/lib_loading.livecodescript")
+start using stack (tP & "LIB_CONFIG/livecode/lib_config.livecodescript")
+start using stack (tP & "LIB_AUDIO/livecode/lib_audio.livecodescript")
+Loading.SetFolder tP & "LIB_SCREENS/tests/_out_t87"
+Config.UseFolder tCfg
+if there is a file (Config.File("audio")) then delete file Config.File("audio")
+if there is a file (Config.File("screens")) then delete file Config.File("screens")
+Config.UseFolder tCfg
+put "on Game.OnStart" & cr & "end Game.OnStart" & cr & "on Game.OnUpdate" & cr & "end Game.OnUpdate" into tGame
+try
+   ---------------------------------------------------------------- LIB_AUDIO's master volumes
+   put ck("master: 100 until set", Audio.Master("music") & "/" & Audio.Master("effects"), "100/100") & return after tLog
+   Audio.SetMaster 50, 25
+   put ck("a word's loudness scaled by the master (own 80)", Audio.Loud("Music") & "/" & Audio.Loud("Explode"), "40/20") & return after tLog
+   Audio.SetMaster 150, -5
+   put ck("kept within 0..100", Audio.Master("music") & "/" & Audio.Master("effects"), "100/0") & return after tLog
+   Audio.SetMaster 100, 100
+   ---------------------------------------------------------------- the menu and the saving
+   create invisible stack "AUDIO"            -- stands for LIB_AUDIO's hidden stack: the player sees hosted sounds
+   put MakeWindow("Play T87a", tGame, tP) into tS
+   put the text of button "PlayerMenu" of card 1 of tS into tText
+   put ck("menu: Music volume, 100 checked", (tab & "Music volume") is among the lines of tText and (tab & tab & "!c100") is among the lines of tText, true) & return after tLog
+   put ck("menu: Effects volume with Off", (tab & "Effects volume") is among the lines of tText and (tab & tab & "!nOff") is among the lines of tText, true) & return after tLog
+   dispatch "Player.MenuPick" to tS with "Options|Music volume|!n50"
+   dispatch "Player.MenuPick" to tS with "Options|Effects volume|!nOff"
+   put ck("picks saved (section audio)", Config.Get("audio", "music") & "/" & Config.Get("audio", "effects"), "50/0") & return after tLog
+   put ck("picks reach LIB_AUDIO at once", Audio.Master("music") & "/" & Audio.Master("effects"), "50/0") & return after tLog
+   put the text of button "PlayerMenu" of card 1 of tS into tText
+   put ck("menu shows them checked", lineOffset(tab & tab & "!c50", tText) > 0 and lineOffset(tab & tab & "!cOff", tText) > 0, true) & return after tLog
+   put ck("a volume pick saves no window settings", Config.Keys("screens"), empty) & return after tLog
+   dispatch "Player.Halt" to tS with "done"
+   delete stack "Play T87a"
+   ---------------------------------------------------------------- the next window takes them
+   Audio.SetMaster 100, 100
+   put MakeWindow("Play T87b", tGame, tP) into tS
+   put ck("next window: saved volumes applied", Audio.Master("music") & "/" & Audio.Master("effects"), "50/0") & return after tLog
+   dispatch "Player.Halt" to tS with "done"
+   delete stack "Play T87b"
+   ---------------------------------------------------------------- not hosted: the engine's own players
+   delete stack "AUDIO"
+   put MakeWindow("Play T87c", tGame, tP) into tS
+   dispatch "Player.MenuPick" to tS with "Options|Music volume|75"
+   put ck("not hosted: no error, saved", Config.Get("audio", "music"), 75) & return after tLog
+   dispatch "Player.Halt" to tS with "done"
+   delete stack "Play T87c"
+catch tErr
+   put "FAIL threw: " & line 1 to 4 of tErr & return after tLog
+end try
+return tLog
+--HANDLERS--
+function MakeWindow pName, pGame, pP
+   local tS
+   create invisible stack pName
+   set the script of stack pName to textDecode(url ("binfile:" & pP & "LIB_DEV/livecode/game_player.livecodescript"), "UTF-8")
+   set the name of card 1 of stack pName to "Play.T87"
+   set the script of card 1 of stack pName to pGame
+   set the uScriptFile of stack pName to pP & "LIB_GAMES/Vibecode3D_Games/Vibecode3D_Play_T87.livecodescript"
+   set the uGame of stack pName to "T87"
+   set the rect of stack pName to "100,100,1000,700"
+   put the long id of stack pName into tS
+   set the defaultStack to pName
+   dispatch "Player.Start" to tS
+   dispatch "Player.StopTimer" to tS
+   return tS
+end MakeWindow

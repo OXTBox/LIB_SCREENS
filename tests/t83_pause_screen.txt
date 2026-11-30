@@ -25,6 +25,10 @@ put the long id of card 1 of stack "Play T83" into tC
 set the defaultStack to "Play T83"
 try
    start using stack (tP & "LIB_LOADING_SCREEN/livecode/lib_loading.livecodescript")
+   start using stack (tP & "LIB_CONFIG/livecode/lib_config.livecodescript")
+   Config.UseFolder tP & "LIB_SCREENS/tests/_out_t83/config"     -- never the user's own settings
+   if there is a file (Config.File("screens")) then delete file Config.File("screens")
+   Config.UseFolder tP & "LIB_SCREENS/tests/_out_t83/config"
    Loading.SetFolder tP & "LIB_SCREENS/tests/_out_t83"
    dispatch "Player.Start" to tS
    dispatch "Player.StopTimer" to tS

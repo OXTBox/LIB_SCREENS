@@ -8,8 +8,10 @@ script "LIB_SCREENS"
 ## OPTIONS / RESUME / EXIT stacked in the middle. The owner, 29 Nov: no OPTIONS on the pause screen; the
 ## options live in the host's ... menu instead (an Options line, below).
 ##
-##   Screens.Host pCard, pTarget, pMessage   where the screens go (the long id of a card) and who
-##                                           hears a pick: dispatch pMessage to pTarget with the item
+##   Screens.Host pCard, pTarget, pMessage [, pRect]   where the screens go (the long id of a card), who
+##                                           hears a pick (dispatch pMessage to pTarget with the item), and
+##                                           the part of the card they cover (empty: all of it; the xt3d
+##                                           bench gives its 3D view)
 ##   Screens.ShowPause pItems                the pause screen; pItems: comma list, top to bottom
 ##                                           (default "RESUME,EXIT"); kept above everything on the card
 ##   Screens.HidePause                       gone (deleted, nothing left on the card)
@@ -19,12 +21,18 @@ script "LIB_SCREENS"
 ##   Screens.Picked()                        the item picked last (for tests)
 ##
 ## The options (29 Nov 2026): lines for the host's ... menu, and what a pick does to the window
-##   Screens.OptionsMenu(pStack)             "Options" and its lines, tab-indented for a menu button's text
+##   Screens.OptionsMenu(pStack [, "audio"])  "Options" and its lines, tab-indented for a menu button's text;
+##                                           "audio": the volumes only (the xt3d bench: its window is a tool)
 ##   Screens.OptionPick pStack, pPick        a menuPick from those lines ("Options|Full screen"...)
 ##   Screens.Sizes(pStack)                   the window sizes offered: "label<tab>scale" lines, largest first
 ## Full screen keeps the game's 3:2 picture (fullScreenMode letterbox: scaled, bars on the long side).
 ## A window size is the window's scaleFactor; the game keeps drawing its own units (nothing cropped).
-## Nothing is saved yet: the owner sees them work first.
+## A pick is remembered for every game when LIB_CONFIG is in use (section "screens": fullscreen, scale);
+## the host calls Screens.ApplySaved once a window. No LIB_CONFIG: nothing is kept, as before.
+##   Screens.ApplySaved pStack               the saved size (if this screen offers it), full screen, volumes
+## Music / effects volume (100, 75, 50, 25, Off): kept in section "audio" (music, effects); the window hears
+## dispatch "Screens.Volumes" with music, effects (0..100) and sets its own sound (the Game Player: LIB_AUDIO
+## when it hosts the sounds, else the engine).
 ##
 ## The host keeps its own meaning for each item (the Game Player: RESUME goes on, EXIT closes).
 ## Every control's name begins with "Screens"; none takes the keyboard (traversalOn false), so
@@ -37,12 +45,13 @@ constant kItemW = 220
 constant kItemH = 52
 constant kGap = 6
 
-local sCard, sTarget, sMsg, sItems, sOn, sPicked
+local sCard, sTarget, sMsg, sItems, sOn, sPicked, sRect
 
-command Screens.Host pCard, pTarget, pMessage
+command Screens.Host pCard, pTarget, pMessage, pRect
    put pCard into sCard
    put pTarget into sTarget
    put pMessage into sMsg
+   put pRect into sRect
 end Screens.Host
 
 function Screens.PauseShown
@@ -62,13 +71,17 @@ command Screens.ShowPause pItems
    put pItems into sItems
    put 1 into sOn
    put empty into sPicked
-   put the rect of sCard into tRect
-   put the width of sCard into tW
-   put the height of sCard into tH
+   if the number of items of sRect is 4 then
+      put sRect into tRect
+   else
+      put 0, 0, the width of sCard, the height of sCard into tRect
+   end if
+   put item 3 of tRect - item 1 of tRect into tW
+   put item 4 of tRect - item 2 of tRect into tH
    put the number of items of pItems into tN
    put 70 + tN * (kItemH + kGap) + 34 into tPanelH
-   put (tW - kItemW - 60) div 2 into tL
-   put max(4, (tH - tPanelH) div 2) into tT
+   put item 1 of tRect + (tW - kItemW - 60) div 2 into tL
+   put item 2 of tRect + max(4, (tH - tPanelH) div 2) into tT
    lock screen
    lock messages
    -- the group first, then everything made inside it
@@ -79,7 +92,7 @@ command Screens.ShowPause pItems
    Screens.Template "graphic", "0,0,0", "0,0,0"
    set the blendLevel of the templateGraphic to 45
    create graphic "ScreensPauseVeil" in tB
-   set the rect of graphic "ScreensPauseVeil" of tB to 0, 0, tW, tH
+   set the rect of graphic "ScreensPauseVeil" of tB to tRect
    -- the panel (the old PauseBackDrop: a dark box, here with a green edge)
    Screens.Template "graphic", kGreen, "0,16,0"
    set the blendLevel of the templateGraphic to 10
@@ -243,11 +256,19 @@ end Screens.ResetTemplates
 -------------------------------------------------------------------- options (the ... menu's Options line)
 
 constant kSizeSteps = "1,1.2,1.4,1.6,1.8,2,2.5,3"
+constant kVolumeSteps = "100,75,50,25,0"
+
+local sVolumes     -- ["music"] / ["effects"] when LIB_CONFIG is not there (this run only)
 
 -- "Options" with its lines under it (one tab = a submenu line), ready to go into a menu button's text
-function Screens.OptionsMenu pStack
+function Screens.OptionsMenu pStack, pOnly
    local tOut, tLine, tScale, tNow
    put "Options" into tOut
+   if pOnly is "audio" then
+      put Screens.VolumeLines("Music volume", Screens.Volume("music")) after tOut
+      put Screens.VolumeLines("Effects volume", Screens.Volume("effects")) after tOut
+      return tOut
+   end if
    if the fullScreen of pStack is true then
       put return & tab & "!cFull screen" after tOut
    else
@@ -264,8 +285,42 @@ function Screens.OptionsMenu pStack
          put return & tab & tab & "!n" & item 1 of tLine after tOut
       end if
    end repeat
+   put Screens.VolumeLines("Music volume", Screens.Volume("music")) after tOut
+   put Screens.VolumeLines("Effects volume", Screens.Volume("effects")) after tOut
    return tOut
 end Screens.OptionsMenu
+
+function Screens.VolumeLines pTitle, pNow
+   local tOut, tV, tLabel
+   put return & tab & pTitle into tOut
+   repeat for each item tV in kVolumeSteps
+      if tV is 0 then put "Off" into tLabel
+      else put tV into tLabel
+      if tV = pNow then put return & tab & tab & "!c" & tLabel after tOut
+      else put return & tab & tab & "!n" & tLabel after tOut
+   end repeat
+   return tOut
+end Screens.VolumeLines
+
+-- "music" or "effects": 0..100 (saved, else 100)
+function Screens.Volume pKind
+   local tV
+   if "LIB_CONFIG" is among the lines of the stacksInUse then
+      put Config.Get("audio", pKind, 100) into tV
+   else
+      put sVolumes[pKind] into tV
+   end if
+   if tV is not a number then return 100
+   return max(0, min(100, tV))
+end Screens.Volume
+
+command Screens.SetVolume pStack, pKind, pValue
+   if pValue is "Off" then put 0 into pValue
+   if pValue is not a number then exit Screens.SetVolume
+   put pValue into sVolumes[pKind]
+   if "LIB_CONFIG" is among the lines of the stacksInUse then Config.Set "audio", pKind, pValue
+   dispatch "Screens.Volumes" to pStack with Screens.Volume("music"), Screens.Volume("effects")
+end Screens.SetVolume
 
 -- the sizes that fit the screen the window is on: the screen divided by 1, 1.2 ... 3 (the owner's old list),
 -- each as the scale of the window's own size; "Normal" (scale 1) always offered. "label<tab>scale" lines.
@@ -305,6 +360,12 @@ command Screens.OptionPick pStack, pPick
       case "Full screen"
          Screens.FullScreen pStack, not (the fullScreen of pStack is true)
          break
+      case "Music volume"
+         Screens.SetVolume pStack, "music", Screens.Plain(item 3 of pPick)
+         exit Screens.OptionPick
+      case "Effects volume"
+         Screens.SetVolume pStack, "effects", Screens.Plain(item 3 of pPick)
+         exit Screens.OptionPick
       case "Window size"
          put Screens.Plain(item 3 of pPick) into tWhat
          set the itemDelimiter to tab
@@ -316,7 +377,37 @@ command Screens.OptionPick pStack, pPick
          end repeat
          break
    end switch
+   Screens.Remember pStack
 end Screens.OptionPick
+
+-- the user's pick, kept for every game (LIB_CONFIG); only a pick is saved, never what a script sets
+command Screens.Remember pStack
+   if not ("LIB_CONFIG" is among the lines of the stacksInUse) then exit Screens.Remember
+   Config.Set "screens", "fullscreen", (the fullScreen of pStack is true)
+   Config.Set "screens", "scale", Screens.Scale(pStack)
+end Screens.Remember
+
+-- once a window: the saved size when this screen offers it (else Normal stays), then full screen
+command Screens.ApplySaved pStack, pOnly
+   local tScale, tLine
+   if not ("LIB_CONFIG" is among the lines of the stacksInUse) then exit Screens.ApplySaved
+   if pOnly is "audio" then
+      if Config.Keys("audio") is not empty then dispatch "Screens.Volumes" to pStack with Screens.Volume("music"), Screens.Volume("effects")
+      exit Screens.ApplySaved
+   end if
+   put Config.Get("screens", "scale", 1) into tScale
+   if tScale is a number and abs(tScale - 1) > 0.001 then
+      set the itemDelimiter to tab
+      repeat for each line tLine in Screens.Sizes(pStack)
+         if abs(item 2 of tLine - tScale) < 0.001 then
+            Screens.WindowScale pStack, item 2 of tLine
+            exit repeat
+         end if
+      end repeat
+   end if
+   if Config.Get("screens", "fullscreen") is true then Screens.FullScreen pStack, true
+   if Config.Keys("audio") is not empty then dispatch "Screens.Volumes" to pStack with Screens.Volume("music"), Screens.Volume("effects")
+end Screens.ApplySaved
 
 command Screens.FullScreen pStack, pOn
    set the fullScreenMode of pStack to "letterbox"
@@ -324,11 +415,14 @@ command Screens.FullScreen pStack, pOn
 end Screens.FullScreen
 
 command Screens.WindowScale pStack, pScale
-   local tLoc
+   local tScreen
    if the fullScreen of pStack is true then Screens.FullScreen pStack, false
-   put the loc of pStack into tLoc
+   put Screens.ScreenOf(pStack) into tScreen
    set the scaleFactor of pStack to pScale
-   set the loc of pStack to tLoc
+   -- the middle of its screen, a little low for the title bar: every offered size fits there
+   if item 3 of tScreen > item 1 of tScreen then
+      set the loc of pStack to (item 1 of tScreen + item 3 of tScreen) div 2, (item 2 of tScreen + item 4 of tScreen) div 2 + 15
+   end if
 end Screens.WindowScale
 
 function Screens.Scale pStack
