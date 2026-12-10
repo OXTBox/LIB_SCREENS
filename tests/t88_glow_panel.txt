@@ -1,0 +1,126 @@
+-- LIB_SCREENS glow panel (9 Dec 2026, the owner: "a setting in the three dot menu that shows a UI group for
+-- toggling/controlling the glow"): ... > Options > Glow... shows a panel; each step is kept (LIB_CONFIG section
+-- "neon") and told to the window (Screens.Glow); the Game Player hands it to the engine (Neon.User), whose
+-- stand-in then obeys the user's Off. Nothing is written to the user's own settings.
+-- Run: python3 -I ~/projects/OXT-BEYOND/tests/oxt_headless.py --engine both ~/projects/LIB_SCREENS/tests/t88_glow_panel.txt
+local tP, tGame, tCfg, tReal, tRealWas, tS, tR, tB, tA, i
+global gNoMouse, gT88Glow, gT88Try
+put true into gNoMouse
+put $HOME & "/projects/" into tP
+put tP & "LIB_SCREENS/tests/_out_t88/config" into tCfg
+start using stack (tP & "xt3D_Raylib_Livecode_Bridge/testbench/vibe_engine_xt3d.livecodescript")
+start using stack (tP & "LIB_LOADING_SCREEN/livecode/lib_loading.livecodescript")
+start using stack (tP & "LIB_CONFIG/livecode/lib_config.livecodescript")
+start using stack (tP & "LIB_SCREENS/default/lib_screens.livecodescript")
+Loading.SetFolder tP & "LIB_SCREENS/tests/_out_t88"
+put Config.File("neon") into tReal
+put there is a file tReal into tRealWas
+if tRealWas then put url ("binfile:" & tReal) into tRealWas
+Config.UseFolder tCfg
+if there is a file (Config.File("neon")) then delete file Config.File("neon")
+try
+   ---------------------------------------------------------------- the menu line
+   put Screens.GlowSettings() into tA
+   put ck("standard settings", tA["on"] & "," & tA["amount"] & "," & tA["size"] & "," & tA["lines"] & "," & tA["wipe"], "true,100,2,false,game") & return after tLog
+   ---------------------------------------------------------------- the panel on a window that hears it
+   create invisible stack "T88 Host"
+   set the rect of stack "T88 Host" to "100,100,1000,700"
+   set the script of stack "T88 Host" to "on Screens.Glow pOn, pAmount, pSize, pLines, pWipe" & cr & "   global gT88Glow" & cr & \
+         "   put pOn & comma & pAmount & comma & pSize & comma & pLines & comma & pWipe into gT88Glow" & cr & "end Screens.Glow" & cr & \
+         "on Screens.GlowTry" & cr & "   global gT88Try" & cr & "   add 1 to gT88Try" & cr & "end Screens.GlowTry"
+   put the long id of stack "T88 Host" into tS
+   put ck("Options menu has Glow...", tab & "Glow..." is among the lines of Screens.OptionsMenu(tS), true) & return after tLog
+   put ck("the bench's (audio) menu too", tab & "Glow..." is among the lines of Screens.OptionsMenu(tS, "audio"), true) & return after tLog
+   Screens.OptionPick tS, "Options|Glow..."
+   put ck("Options|Glow... with no GlowOpen: the panel over the card", Screens.GlowShown(), true) & return after tLog
+   put the long id of group "ScreensGlow" of card 1 of tS into tB
+   put ck("every row (all)", there is a field "ScreensGlowValue_wipe" of tB and there is a button "ScreensGlow_TRY" of tB, true) & return after tLog
+   put empty into tR
+   repeat for each item i in "on,amount,size,lines,wipe"
+      put field ("ScreensGlowValue_" & i) of tB & "|" after tR
+   end repeat
+   put ck("values shown", tR, "ON|100%|2|AS DRAWN|GAME'S|") & return after tLog
+   put the rect of graphic "ScreensGlowPanel" of tB into tR
+   put ck("inside the card", item 1 of tR >= 0 and item 2 of tR >= 0 and item 3 of tR <= 900 and item 4 of tR <= 600, true) & return after tLog
+   Screens.GlowDo "amount,1"
+   put ck("AMOUNT >: kept and told", Config.Get("neon", "amount") & "/" & gT88Glow, "150/true,150,2,false,game") & return after tLog
+   put ck("AMOUNT shown", field "ScreensGlowValue_amount" of tB, "150%") & return after tLog
+   repeat 12 times
+      Screens.GlowDo "amount,-1"
+   end repeat
+   put Screens.GlowSettings() into tA
+   put ck("AMOUNT < stops at the least", tA["amount"], 25) & return after tLog
+   Screens.GlowDo "size,1"
+   put ck("SIZE >", Config.Get("neon", "size"), 3) & return after tLog
+   Screens.GlowDo "wipe,-1"
+   put ck("WIPE < goes round", Config.Get("neon", "wipe") & "/" & field "ScreensGlowValue_wipe" of tB, "bars/BARS") & return after tLog
+   Screens.GlowDo "lines,1"
+   Screens.GlowDo "on,-1"
+   put ck("GLOW off, THIN LINES on: told", gT88Glow, "false,25,3,true,bars") & return after tLog
+   Screens.GlowDo "TRY"
+   put ck("TRY asks the window", gT88Try, 1) & return after tLog
+   Screens.GlowDo "DEFAULTS"
+   put ck("DEFAULTS: standard again, told", gT88Glow, "true,100,2,false,game") & return after tLog
+   Screens.GlowClick "CLOSE"
+   wait 20 milliseconds with messages
+   put ck("CLOSE (a click): gone", Screens.GlowShown() & "/" & (there is a group "ScreensGlow" of card 1 of tS), "false/false") & return after tLog
+   Screens.ShowGlow the long id of card 1 of tS, tS, "50,50,450,450", "xt"
+   put the long id of group "ScreensGlow" of card 1 of tS into tB
+   put ck("xt: on, amount, size only", (there is a field "ScreensGlowValue_size" of tB) & "/" & (there is a field "ScreensGlowValue_wipe" of tB) & "/" & (there is a button "ScreensGlow_TRY" of tB), "true/false/false") & return after tLog
+   Screens.HideGlow
+   delete stack "T88 Host"
+   ---------------------------------------------------------------- the Game Player: the engine obeys
+   put "on Game.OnStart" & cr & "end Game.OnStart" & cr & "on Game.OnUpdate" & cr & "end Game.OnUpdate" into tGame
+   if there is a file (Config.File("neon")) then delete file Config.File("neon")
+   put MakeWindow("Play T88a", tGame, tP) into tS
+   put Neon.StandIn() into tR
+   dispatch "Player.MenuPick" to tS with "Options|Glow..."
+   put ck("Game Player: Options|Glow... shows the xt panel", Screens.GlowShown() & "/" & (there is a field "ScreensGlowValue_wipe" of group "ScreensGlow" of card 1 of tS), "true/false") & return after tLog
+   Screens.GlowDo "on,1"
+   put ck("GLOW off: the engine's glow off", item 2 of Neon.StandIn(), false) & return after tLog
+   dispatch "Neon.Reveal" to card 1 of tS with 1, "radial", empty
+   put ck("a reveal after the user's Off: still off", item 2 of Neon.StandIn(), false) & return after tLog
+   Screens.GlowDo "on,1"
+   put item 3 of Neon.StandIn() into i
+   Screens.GlowDo "amount,1"
+   put ck("GLOW on, AMOUNT 150%: opacity x 1.5", item 2 of Neon.StandIn() & "/" & item 3 of Neon.StandIn(), "true/" & min(255, round(i * 1.5))) & return after tLog
+   Screens.GlowDo "amount,-1"
+   put ck("AMOUNT back to 100%: the same opacity (no piling up)", item 3 of Neon.StandIn(), i) & return after tLog
+   Screens.GlowDo "on,1"
+   dispatch "Player.Halt" to tS with "done"
+   delete stack "Play T88a"
+   put MakeWindow("Play T88b", tGame, tP) into tS
+   put ck("next window takes the saved Off", item 2 of Neon.StandIn(), false) & return after tLog
+   dispatch "Neon.Reveal" to card 1 of tS with 0, "radial", empty
+   dispatch "Neon.Reveal" to card 1 of tS with 1, "radial", empty
+   put ck("its reveal leaves it off", item 2 of Neon.StandIn(), false) & return after tLog
+   dispatch "Player.Halt" to tS with "done"
+   delete stack "Play T88b"
+   ---------------------------------------------------------------- the user's own settings untouched
+   Config.UseFolder empty
+   if tRealWas is false then
+      put ck("user's own settings: not written", there is a file tReal, false) & return after tLog
+   else
+      put ck("user's own settings: unchanged", url ("binfile:" & tReal) is tRealWas, true) & return after tLog
+   end if
+   Config.UseFolder tCfg
+catch tErr
+   put "FAIL threw: " & line 1 to 4 of tErr & return after tLog
+end try
+return tLog
+--HANDLERS--
+function MakeWindow pName, pGame, pP
+   local tS
+   create invisible stack pName
+   set the script of stack pName to textDecode(url ("binfile:" & pP & "LIB_DEV/livecode/game_player.livecodescript"), "UTF-8")
+   set the name of card 1 of stack pName to "Play.T88"
+   set the script of card 1 of stack pName to pGame
+   set the uScriptFile of stack pName to pP & "LIB_GAMES/Vibecode3D_Games/Vibecode3D_Play_T88.livecodescript"
+   set the uGame of stack pName to "T88"
+   set the rect of stack pName to "100,100,1000,700"
+   put the long id of stack pName into tS
+   set the defaultStack to pName
+   dispatch "Player.Start" to tS
+   dispatch "Player.StopTimer" to tS
+   return tS
+end MakeWindow

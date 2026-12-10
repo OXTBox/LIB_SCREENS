@@ -30,6 +30,17 @@ script "LIB_SCREENS"
 ## A pick is remembered for every game when LIB_CONFIG is in use (section "screens": fullscreen, scale);
 ## the host calls Screens.ApplySaved once a window. No LIB_CONFIG: nothing is kept, as before.
 ##   Screens.ApplySaved pStack               the saved size (if this screen offers it), full screen, volumes
+## Glow... (9 Dec 2026, the owner: "a setting in the three dot menu that shows a UI group for the glow"): a
+## panel on the card, flat like the pause screen, a row a setting with < and > to step it. Kept in section
+## "neon" (on, amount, size, lines, wipe); after every step the window hears
+## dispatch "Screens.Glow" with on, amount (percent), size (blur, view pixels), lines (true/false), wipe.
+##   Screens.ShowGlow pCard, pTarget, pRect, pKind   pKind "all" (xRay: every row, and TRY A REVEAL) or
+##                                           "xt" (the Game Player's LiveCode glow: GLOW, AMOUNT, SIZE)
+##   Screens.HideGlow / Screens.GlowShown()  gone / up
+##   Screens.GlowSettings()                  the saved ones (defaults filled in) as an array
+##   Screens.ApplyGlow pTarget [, true]      tells the window the saved ones (once a game, the host calls it;
+##                                           true: only when the user has set any)
+## TRY A REVEAL dispatches "Screens.GlowTry" to the window. The user's Off beats a game's own glow.
 ## Music / effects volume (100, 75, 50, 25, Off): kept in section "audio" (music, effects); the window hears
 ## dispatch "Screens.Volumes" with music, effects (0..100) and sets its own sound (the Game Player: LIB_AUDIO
 ## when it hosts the sounds, else the engine).
@@ -267,6 +278,7 @@ function Screens.OptionsMenu pStack, pOnly
    if pOnly is "audio" then
       put Screens.VolumeLines("Music volume", Screens.Volume("music")) after tOut
       put Screens.VolumeLines("Effects volume", Screens.Volume("effects")) after tOut
+      put return & tab & "Glow..." after tOut
       return tOut
    end if
    if the fullScreen of pStack is true then
@@ -287,6 +299,7 @@ function Screens.OptionsMenu pStack, pOnly
    end repeat
    put Screens.VolumeLines("Music volume", Screens.Volume("music")) after tOut
    put Screens.VolumeLines("Effects volume", Screens.Volume("effects")) after tOut
+   put return & tab & "Glow..." after tOut
    return tOut
 end Screens.OptionsMenu
 
@@ -294,10 +307,16 @@ function Screens.VolumeLines pTitle, pNow
    local tOut, tV, tLabel
    put return & tab & pTitle into tOut
    repeat for each item tV in kVolumeSteps
-      if tV is 0 then put "Off" into tLabel
-      else put tV into tLabel
-      if tV = pNow then put return & tab & tab & "!c" & tLabel after tOut
-      else put return & tab & tab & "!n" & tLabel after tOut
+      if tV is 0 then
+         put "Off" into tLabel
+      else
+         put tV into tLabel
+      end if
+      if tV = pNow then
+         put return & tab & tab & "!c" & tLabel after tOut
+      else
+         put return & tab & tab & "!n" & tLabel after tOut
+      end if
    end repeat
    return tOut
 end Screens.VolumeLines
@@ -365,6 +384,11 @@ command Screens.OptionPick pStack, pPick
          exit Screens.OptionPick
       case "Effects volume"
          Screens.SetVolume pStack, "effects", Screens.Plain(item 3 of pPick)
+         exit Screens.OptionPick
+      case "Glow..."
+         -- the window shows the glow panel where it wants it (Screens.GlowOpen); else over its whole card
+         dispatch "Screens.GlowOpen" to pStack
+         if it is not "handled" then Screens.ShowGlow the long id of this card of pStack, pStack, empty, "all"
          exit Screens.OptionPick
       case "Window size"
          put Screens.Plain(item 3 of pPick) into tWhat
@@ -453,3 +477,289 @@ function Screens.Plain pText
    if char 1 of pText is "!" then delete char 1 to 2 of pText
    return pText
 end Screens.Plain
+
+-------------------------------------------------------------------- the glow panel (... > Options > Glow...)
+
+constant kGlowRows = "on,amount,size,lines,wipe"
+constant kGlowAmounts = "25,50,75,100,150,200,300,400"
+constant kGlowSizes = "1,1.5,2,3,4,6"
+constant kGlowWipes = "game,radial,clock,diamonds,noise,bars"
+constant kGlowRowH = 34
+
+local sGlowCard, sGlowTarget, sGlowKind, sGlow    -- sGlow: the settings when LIB_CONFIG is not there
+
+-- the saved settings, each filled with its standard when missing or wrong
+function Screens.GlowSettings
+   local tA, tK, tV
+   repeat for each item tK in kGlowRows
+      if "LIB_CONFIG" is among the lines of the stacksInUse then
+         put Config.Get("neon", tK) into tV
+      else
+         put sGlow[tK] into tV
+      end if
+      put Screens.GlowCheck(tK, tV) into tA[tK]
+   end repeat
+   return tA
+end Screens.GlowSettings
+
+function Screens.GlowCheck pKey, pValue
+   switch pKey
+      case "on"
+         return (pValue is not false)
+      case "lines"
+         return (pValue is true)
+      case "amount"
+         if pValue is a number and pValue > 0 then return pValue
+         return 100
+      case "size"
+         if pValue is a number and pValue > 0 then return pValue
+         return 2
+      case "wipe"
+         if pValue is among the items of kGlowWipes then return pValue
+         return "game"
+   end switch
+   return pValue
+end Screens.GlowCheck
+
+command Screens.SetGlow pKey, pValue
+   put Screens.GlowCheck(pKey, pValue) into pValue
+   put pValue into sGlow[pKey]
+   if "LIB_CONFIG" is among the lines of the stacksInUse then Config.Set "neon", pKey, pValue
+end Screens.SetGlow
+
+-- pIfSaved true: only when the user has set the glow before (a game's own look is left alone otherwise)
+command Screens.ApplyGlow pTarget, pIfSaved
+   local tA
+   if pTarget is empty or not exists(pTarget) then exit Screens.ApplyGlow
+   if pIfSaved is true then
+      if "LIB_CONFIG" is among the lines of the stacksInUse then
+         if Config.Keys("neon") is empty then
+            exit Screens.ApplyGlow
+         end if
+      else
+         if sGlow is empty then exit Screens.ApplyGlow
+      end if
+   end if
+   put Screens.GlowSettings() into tA
+   dispatch "Screens.Glow" to pTarget with tA["on"], tA["amount"], tA["size"], tA["lines"], tA["wipe"]
+end Screens.ApplyGlow
+
+function Screens.GlowShown
+   if sGlowCard is empty or not exists(sGlowCard) then return false
+   return there is a group "ScreensGlow" of sGlowCard
+end Screens.GlowShown
+
+command Screens.HideGlow
+   if sGlowCard is empty or not exists(sGlowCard) then exit Screens.HideGlow
+   if there is a group "ScreensGlow" of sGlowCard then
+      lock messages
+      delete group "ScreensGlow" of sGlowCard
+      unlock messages
+   end if
+end Screens.HideGlow
+
+function Screens.GlowRowList
+   if sGlowKind is "xt" then return "on,amount,size"
+   return kGlowRows
+end Screens.GlowRowList
+
+command Screens.ShowGlow pCard, pTarget, pRect, pKind
+   local tRect, tW, tH, tPanelW, tPanelH, tL, tT, tB, tRow, i, tY, tButtons, tBW, tName, tX
+   if pCard is empty or not exists(pCard) then exit Screens.ShowGlow
+   Screens.HideGlow
+   put pCard into sGlowCard
+   put pTarget into sGlowTarget
+   if pKind is "xt" then
+      put "xt" into sGlowKind
+   else
+      put "all" into sGlowKind
+   end if
+   if the number of items of pRect is 4 then
+      put pRect into tRect
+   else
+      put 0, 0, the width of pCard, the height of pCard into tRect
+   end if
+   put item 3 of tRect - item 1 of tRect into tW
+   put item 4 of tRect - item 2 of tRect into tH
+   put 380 into tPanelW
+   put 60 + the number of items of Screens.GlowRowList() * kGlowRowH + 64 into tPanelH
+   -- in the bottom left corner, so the middle of the game (where the player usually is) stays in view
+   put item 1 of tRect + 8 into tL
+   put max(item 2 of tRect + 4, item 4 of tRect - tPanelH - 8) into tT
+   lock screen
+   lock messages
+   reset the templateGroup
+   create group "ScreensGlow" in pCard
+   put the long id of group "ScreensGlow" of pCard into tB
+   -- no veil: the game stays in full view, so a change is seen at once
+   Screens.Template "graphic", kGreen, "0,16,0"
+   set the blendLevel of the templateGraphic to 35
+   set the lineSize of the templateGraphic to 2
+   create graphic "ScreensGlowPanel" in tB
+   set the rect of graphic "ScreensGlowPanel" of tB to tL, tT, tL + tPanelW, tT + tPanelH
+   Screens.Template "field", kGreen, "0,0,0"
+   create field "ScreensGlowTitle" in tB
+   set the textSize of field "ScreensGlowTitle" of tB to 22
+   set the rect of field "ScreensGlowTitle" of tB to tL, tT + 10, tL + tPanelW, tT + 44
+   put "GLOW" into field "ScreensGlowTitle" of tB
+   put tT + 52 into tY
+   repeat for each item tRow in Screens.GlowRowList()
+      Screens.Template "field", kGreen, "0,0,0"
+      set the textAlign of the templateField to "left"
+      set the textSize of the templateField to 16
+      create field ("ScreensGlowLabel_" & tRow) in tB
+      set the rect of field ("ScreensGlowLabel_" & tRow) of tB to tL + 16, tY, tL + 150, tY + kGlowRowH - 6
+      put Screens.GlowLabel(tRow) into field ("ScreensGlowLabel_" & tRow) of tB
+      Screens.GlowButton tB, "ScreensGlowLess_" & tRow, "<", tRow & ",-1", tL + 156, tY, 34
+      Screens.Template "field", kGreen, "0,0,0"
+      set the textSize of the templateField to 16
+      create field ("ScreensGlowValue_" & tRow) in tB
+      set the rect of field ("ScreensGlowValue_" & tRow) of tB to tL + 194, tY, tL + 322, tY + kGlowRowH - 6
+      Screens.GlowButton tB, "ScreensGlowMore_" & tRow, ">", tRow & ",1", tL + 326, tY, 34
+      add kGlowRowH to tY
+   end repeat
+   if sGlowKind is "all" then
+      put "TRY,DEFAULTS,CLOSE" into tButtons
+   else
+      put "DEFAULTS,CLOSE" into tButtons
+   end if
+   put (tPanelW - 32 - (the number of items of tButtons - 1) * 8) div the number of items of tButtons into tBW
+   put tL + 16 into tX
+   repeat for each item tName in tButtons
+      Screens.GlowButton tB, "ScreensGlow_" & tName, tName, tName, tX, tY + 10, tBW
+      add tBW + 8 to tX
+   end repeat
+   Screens.ResetTemplates
+   set the layer of tB to top
+   unlock messages
+   Screens.GlowShowValues
+   unlock screen
+end Screens.ShowGlow
+
+command Screens.GlowButton pGroup, pName, pLabel, pWhat, pX, pY, pW
+   Screens.Template "button", kGreen, kDark
+   set the textSize of the templateButton to 16
+   create button pName in pGroup
+   set the label of button pName of pGroup to pLabel
+   set the uScreensGlow of button pName of pGroup to pWhat
+   set the rect of button pName of pGroup to pX, pY, pX + pW, pY + kGlowRowH - 6
+   set the script of button pName of pGroup to "on mouseUp" & cr & "   Screens.GlowClick the uScreensGlow of me" & cr & "end mouseUp"
+end Screens.GlowButton
+
+function Screens.GlowLabel pRow
+   switch pRow
+      case "on"
+         return "GLOW"
+      case "amount"
+         return "AMOUNT"
+      case "size"
+         return "SIZE"
+      case "lines"
+         return "THIN LINES"
+      case "wipe"
+         return "WIPE"
+   end switch
+   return toUpper(pRow)
+end Screens.GlowLabel
+
+function Screens.GlowText pRow, pValue
+   switch pRow
+      case "on"
+         if pValue then return "ON"
+         return "OFF"
+      case "lines"
+         if pValue then return "BRIGHTER"
+         return "AS DRAWN"
+      case "amount"
+         return pValue & "%"
+      case "size"
+         return pValue
+      case "wipe"
+         if pValue is "game" then return "GAME'S"
+         return toUpper(pValue)
+   end switch
+   return pValue
+end Screens.GlowText
+
+command Screens.GlowShowValues
+   local tB, tA, tRow
+   if not Screens.GlowShown() then exit Screens.GlowShowValues
+   put the long id of group "ScreensGlow" of sGlowCard into tB
+   put Screens.GlowSettings() into tA
+   repeat for each item tRow in Screens.GlowRowList()
+      if there is a field ("ScreensGlowValue_" & tRow) of tB then put Screens.GlowText(tRow, tA[tRow]) into field ("ScreensGlowValue_" & tRow) of tB
+   end repeat
+end Screens.GlowShowValues
+
+-- a click: done a moment later, when the button's own script has ended (CLOSE deletes the group)
+command Screens.GlowClick pWhat
+   send "Screens.GlowDo pWhat" to me in 0 milliseconds
+end Screens.GlowClick
+
+-- "row,step" (step -1 / 1) or TRY / DEFAULTS / CLOSE; also for tests
+command Screens.GlowDo pWhat
+   local tA, tRow, tList
+   set the itemDelimiter to comma
+   switch item 1 of pWhat
+      case "CLOSE"
+         Screens.HideGlow
+         exit Screens.GlowDo
+      case "TRY"
+         if sGlowTarget is not empty and exists(sGlowTarget) then dispatch "Screens.GlowTry" to sGlowTarget
+         exit Screens.GlowDo
+      case "DEFAULTS"
+         repeat for each item tRow in kGlowRows
+            Screens.SetGlow tRow, empty
+         end repeat
+         break
+      default
+         put item 1 of pWhat into tRow
+         put Screens.GlowSettings() into tA
+         switch tRow
+            case "on"
+            case "lines"
+               Screens.SetGlow tRow, not tA[tRow]
+               break
+            case "amount"
+               Screens.SetGlow tRow, Screens.GlowStep(kGlowAmounts, tA[tRow], item 2 of pWhat)
+               break
+            case "size"
+               Screens.SetGlow tRow, Screens.GlowStep(kGlowSizes, tA[tRow], item 2 of pWhat)
+               break
+            case "wipe"
+               Screens.SetGlow tRow, Screens.GlowStep(kGlowWipes, tA[tRow], item 2 of pWhat, true)
+               break
+            default
+               exit Screens.GlowDo
+         end switch
+   end switch
+   Screens.GlowShowValues
+   Screens.ApplyGlow sGlowTarget
+end Screens.GlowDo
+
+-- the next item of a list after (pDir 1) or before (-1) pNow; numbers stop at the ends, names go round
+function Screens.GlowStep pList, pNow, pDir, pRound
+   local tN, tCount
+   put the number of items of pList into tCount
+   put itemOffset(pNow, pList) into tN
+   if tN is 0 then
+      -- a number not on the list: the nearest step that way
+      repeat with tN = 1 to tCount
+         if item tN of pList >= pNow then exit repeat
+      end repeat
+      if pDir < 0 then return item max(1, tN - 1) of pList
+      if tN > tCount then return item tCount of pList
+      if item tN of pList = pNow then return item min(tCount, tN + 1) of pList
+      return item tN of pList
+   end if
+   add pDir to tN
+   if pRound is true then
+      if tN < 1 then put tCount into tN
+      if tN > tCount then
+         put 1 into tN
+      end if
+   else
+      put max(1, min(tCount, tN)) into tN
+   end if
+   return item tN of pList
+end Screens.GlowStep
