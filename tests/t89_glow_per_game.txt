@@ -1,0 +1,174 @@
+-- THIS GAME ONLY in LIB_SCREENS' glow panel (tube f1-07, 10 Dec 2026): the saved glow is for every game
+-- (LIB_CONFIG section "neon"); a game can have its own (section "neon_<game>"). Never the user's own files.
+-- Run: python3 -I ~/projects/OXT-BEYOND/tests/oxt_headless.py --engine both ~/projects/LIB_SCREENS/tests/t89_glow_per_game.txt
+-- (xRay's side, with a picture of the panel: t89_glow_per_game_xray.py)
+local tP, tGame, tCfg, tReal, tRealWas, tOwnWas, tS, tS2, tB, tR, tWas, tFileA, i
+global gNoMouse, gT89Glow
+put true into gNoMouse
+put $HOME & "/projects/" into tP
+put tP & "LIB_SCREENS/tests/_out_t89/config" into tCfg
+start using stack (tP & "xt3D_Raylib_Livecode_Bridge/testbench/vibe_engine_xt3d.livecodescript")
+start using stack (tP & "LIB_LOADING_SCREEN/livecode/lib_loading.livecodescript")
+start using stack (tP & "LIB_CONFIG/livecode/lib_config.livecodescript")
+start using stack (tP & "LIB_SCREENS/default/lib_screens.livecodescript")
+Loading.SetFolder tP & "LIB_SCREENS/tests/_out_t89"
+put Config.File("neon") into tReal
+put there is a file tReal into tRealWas
+if tRealWas then put url ("binfile:" & tReal) into tRealWas
+put RealOwn() into tOwnWas
+Config.UseFolder tCfg
+Config.Clear "neon"
+Config.Clear "neon_GameA"
+Config.Clear "neon_Game B"
+try
+   ---------------------------------------------------------------- the settings, no panel
+   Config.Set "neon", "on", true
+   Config.Set "neon", "amount", 150
+   Config.Set "neon", "size", 6
+   Config.Set "neon", "lines", true
+   Config.Set "neon", "wipe", "game"
+   put url ("binfile:" & Config.File("neon")) into tWas
+   put Config.File("neon_GameA") into tFileA
+   Screens.GlowGame "GameA"
+   put ck("A starts with the settings for every game", Vals() & "/" & Screens.GlowOwn(), "true,150,6,true,game/false") & return after tLog
+   Screens.GlowThisGame true
+   put ck("ON: A has its own, a copy of all five", Vals() & "/" & Screens.GlowOwn() & "/" & the number of lines of Config.Keys("neon_GameA"), "true,150,6,true,game/true/5") & return after tLog
+   put ck("ON: the settings for every game are not touched", url ("binfile:" & Config.File("neon")) is tWas, true) & return after tLog
+   Screens.SetGlow "amount", 50
+   put ck("a change in A is A's", Vals(), "true,50,6,true,game") & return after tLog
+   Screens.GlowGame "Game B"
+   put ck("B still as every game", Vals() & "/" & Screens.GlowOwn(), "true,150,6,true,game/false") & return after tLog
+   put ck("every game's file still not touched", url ("binfile:" & Config.File("neon")) is tWas, true) & return after tLog
+   Config.UseFolder tCfg       -- the cache forgotten: from the files
+   Screens.GlowGame "GameA"
+   put ck("A's own read again from the file", Vals(), "true,50,6,true,game") & return after tLog
+   Screens.SetGlow "on", false
+   Screens.GlowThisGame true
+   put ck("ON when it is on already: nothing copied over", Vals(), "false,50,6,true,game") & return after tLog
+   Screens.GlowThisGame false
+   put ck("OFF: A as every game, its file gone", Vals() & "/" & (there is a file tFileA), "true,150,6,true,game/false") & return after tLog
+   Screens.SetGlow "amount", 200
+   Screens.GlowGame "Game B"
+   put ck("with OFF a change is for every game", item 2 of Vals(), 200) & return after tLog
+   Screens.SetGlow "amount", 150
+   Screens.GlowGame empty
+   Screens.GlowThisGame true
+   put ck("no game: nothing of its own", Screens.GlowOwn(), false) & return after tLog
+   ---------------------------------------------------------------- the panel
+   create invisible stack "T89 Host"
+   set the rect of stack "T89 Host" to "100,100,1000,700"
+   set the script of stack "T89 Host" to "on Screens.Glow pOn, pAmount, pSize, pLines, pWipe" & cr & "   global gT89Glow" & cr & \
+         "   put pOn & comma & pAmount & comma & pSize & comma & pLines & comma & pWipe into gT89Glow" & cr & "end Screens.Glow"
+   put the long id of stack "T89 Host" into tS
+   Screens.ShowGlow the long id of card 1 of tS, tS, "0,0,900,600", "all"
+   put ck("no game: no THIS GAME ONLY row", there is a field "ScreensGlowValue_game" of group "ScreensGlow" of card 1 of tS, false) & return after tLog
+   Screens.GlowGame "GameA"
+   Screens.ShowGlow the long id of card 1 of tS, tS, "0,0,900,600", "all"
+   put the long id of group "ScreensGlow" of card 1 of tS into tB
+   put ck("a game: the row, OFF", field "ScreensGlowLabel_game" of tB & "/" & field "ScreensGlowValue_game" of tB, "THIS GAME ONLY/OFF") & return after tLog
+   put the rect of graphic "ScreensGlowPanel" of tB into tR
+   put ck("the panel is inside the card", item 1 of tR >= 0 and item 2 of tR >= 0 and item 3 of tR <= 900 and item 4 of tR <= 600, true) & return after tLog
+   put empty into tR
+   repeat with i = 1 to the number of controls of tB
+      if the right of control i of tB > the right of graphic "ScreensGlowPanel" of tB or the bottom of control i of tB > the bottom of graphic "ScreensGlowPanel" of tB then put the short name of control i of tB & "," after tR
+   end repeat
+   put ck("every control inside the panel", tR, empty) & return after tLog
+   Screens.GlowDo "game,1"
+   put ck("the row: ON, told, the same look", field "ScreensGlowValue_game" of tB & "/" & gT89Glow, "ON/true,150,6,true,game") & return after tLog
+   Screens.GlowDo "amount,1"
+   put ck("AMOUNT >: A's own", Config.Get("neon_GameA", "amount") & "/" & Config.Get("neon", "amount"), "200/150") & return after tLog
+   -- another window asks about its own game while A's panel is up
+   Screens.GlowGame "Game B"
+   Screens.GlowDo "amount,1"
+   put ck("A's panel stays A's when another window asks", Config.Get("neon_GameA", "amount") & "/" & Config.Get("neon", "amount") & "/" & Config.Keys("neon_Game B"), "300/150/") & return after tLog
+   Screens.GlowDo "DEFAULTS"
+   put ck("DEFAULTS in A: follows every game's again", field "ScreensGlowValue_game" of tB & "/" & gT89Glow & "/" & (there is a file tFileA), "OFF/true,150,6,true,game/false") & return after tLog
+   Screens.GlowDo "game,-1"
+   Screens.GlowDo "on,1"
+   Screens.GlowDo "game,-1"
+   put ck("the row OFF again: told every game's", field "ScreensGlowValue_game" of tB & "/" & gT89Glow, "OFF/true,150,6,true,game") & return after tLog
+   put ck("after all that: every game's file not touched", url ("binfile:" & Config.File("neon")) is tWas, true) & return after tLog
+   Screens.GlowDo "DEFAULTS"
+   put ck("DEFAULTS with the row OFF: standard, for every game", gT89Glow & "/" & (there is a file Config.File("neon")), "true,100,2,false,game/false") & return after tLog
+   Screens.HideGlow
+   delete stack "T89 Host"
+   ---------------------------------------------------------------- the Game Player
+   put "on Game.OnStart" & cr & "end Game.OnStart" & cr & "on Game.OnUpdate" & cr & "end Game.OnUpdate" into tGame
+   put MakeWindow("Play T89a", tGame, tP, "GameA") into tS
+   dispatch "Neon.Reveal" to card 1 of tS with 0, "radial", empty
+   dispatch "Neon.Reveal" to card 1 of tS with 1, "radial", empty
+   put ck("nothing saved: the game's own look, the reveal lights it", item 2 of Neon.StandIn(), true) & return after tLog
+   dispatch "Player.MenuPick" to tS with "Options|Glow..."
+   put ck("the Game Player's panel has the row", there is a field "ScreensGlowValue_game" of group "ScreensGlow" of card 1 of tS, true) & return after tLog
+   Screens.GlowDo "game,1"
+   Screens.GlowDo "on,1"
+   put ck("GLOW off for A only", item 2 of Neon.StandIn() & "/" & Config.Get("neon_GameA", "on") & "/" & Config.Keys("neon"), "false/false/") & return after tLog
+   dispatch "Player.Halt" to tS with "done"
+   delete stack "Play T89a"
+   Config.UseFolder tCfg
+   put MakeWindow("Play T89b", tGame, tP, "Game B") into tS
+   dispatch "Neon.Reveal" to card 1 of tS with 0, "radial", empty
+   dispatch "Neon.Reveal" to card 1 of tS with 1, "radial", empty
+   put ck("B, in the same session: glow on", item 2 of Neon.StandIn(), true) & return after tLog
+   dispatch "Player.Halt" to tS with "done"
+   delete stack "Play T89b"
+   put MakeWindow("Play T89c", tGame, tP, "GameA") into tS
+   dispatch "Neon.Reveal" to card 1 of tS with 0, "radial", empty
+   dispatch "Neon.Reveal" to card 1 of tS with 1, "radial", empty
+   put ck("a new window of A: off (only A's saved)", item 2 of Neon.StandIn(), false) & return after tLog
+   dispatch "Player.Halt" to tS with "done"
+   delete stack "Play T89c"
+   Screens.GlowGame "GameA"
+   Screens.GlowThisGame false
+   ---------------------------------------------------------------- without LIB_CONFIG: this session only
+   stop using stack "LIB_CONFIG"
+   Screens.GlowGame empty
+   Screens.SetGlow "amount", 150
+   Screens.GlowGame "GameA"
+   Screens.GlowThisGame true
+   Screens.SetGlow "amount", 50
+   put item 2 of Vals() into tR
+   Screens.GlowGame "Game B"
+   put tR & "/" & item 2 of Vals() into tR
+   Screens.GlowGame "GameA"
+   Screens.GlowThisGame false
+   put ck("no LIB_CONFIG: the same, not kept", tR & "/" & item 2 of Vals(), "50/150/150") & return after tLog
+   start using stack (tP & "LIB_CONFIG/livecode/lib_config.livecodescript")
+   ---------------------------------------------------------------- the user's own settings untouched
+   Config.UseFolder empty
+   if tRealWas is false then
+      put ck("user's own settings: not written", there is a file tReal, false) & return after tLog
+   else
+      put ck("user's own settings: unchanged", url ("binfile:" & tReal) is tRealWas, true) & return after tLog
+   end if
+   put ck("no neon_ file in the user's own folder", RealOwn(), tOwnWas) & return after tLog
+catch tErr
+   put "FAIL threw: " & line 1 to 4 of tErr & return after tLog
+end try
+Config.UseFolder tCfg
+return tLog
+--HANDLERS--
+function MakeWindow pName, pGame, pP, pKey
+   local tS
+   create invisible stack pName
+   set the script of stack pName to textDecode(url ("binfile:" & pP & "LIB_DEV/livecode/game_player.livecodescript"), "UTF-8")
+   set the name of card 1 of stack pName to "Play.T89"
+   set the script of card 1 of stack pName to pGame
+   set the uScriptFile of stack pName to pP & "LIB_GAMES/Vibecode3D_Games/Vibecode3D_Play_T89.livecodescript"
+   set the uGame of stack pName to pKey
+   set the rect of stack pName to "100,100,1000,700"
+   put the long id of stack pName into tS
+   set the defaultStack to pName
+   dispatch "Player.Start" to tS
+   dispatch "Player.StopTimer" to tS
+   return tS
+end MakeWindow
+
+function Vals
+   local tA
+   put Screens.GlowSettings() into tA
+   return tA["on"] & "," & tA["amount"] & "," & tA["size"] & "," & tA["lines"] & "," & tA["wipe"]
+end Vals
+function RealOwn
+   return (there is a file Config.File("neon_GameA")) & (there is a file Config.File("neon_Game B"))
+end RealOwn
