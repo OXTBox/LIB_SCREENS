@@ -90,6 +90,11 @@ try
    put ck("after all that: every game's file not touched", url ("binfile:" & Config.File("neon")) is tWas, true) & return after tLog
    Screens.GlowDo "DEFAULTS"
    put ck("DEFAULTS with the row OFF: standard, for every game", gT89Glow & "/" & (there is a file Config.File("neon")), "true,100,2,false,game/false") & return after tLog
+   put ck("the label is not cut off", the formattedWidth of field "ScreensGlowLabel_game" of tB <= the width of field "ScreensGlowLabel_game" of tB, true) & return after tLog
+   Screens.HideGlow
+   Screens.GlowGame "GameA"            -- a Game Player said its game; then a window that knows nothing of games
+   Screens.OptionPick tS, "Options|Glow..."
+   put ck("a window with no GlowOpen: no row, whatever another window said", Screens.GlowShown() & "/" & (there is a field "ScreensGlowValue_game" of group "ScreensGlow" of card 1 of tS), "true/false") & return after tLog
    Screens.HideGlow
    delete stack "T89 Host"
    ---------------------------------------------------------------- the Game Player

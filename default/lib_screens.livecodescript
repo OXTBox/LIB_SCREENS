@@ -393,7 +393,10 @@ command Screens.OptionPick pStack, pPick
       case "Glow..."
          -- the window shows the glow panel where it wants it (Screens.GlowOpen); else over its whole card
          dispatch "Screens.GlowOpen" to pStack
-         if it is not "handled" then Screens.ShowGlow the long id of this card of pStack, pStack, empty, "all"
+         if it is not "handled" then
+            Screens.GlowGame empty          -- no game said so here (another window may have)
+            Screens.ShowGlow the long id of this card of pStack, pStack, empty, "all"
+         end if
          exit Screens.OptionPick
       case "Window size"
          put Screens.Plain(item 3 of pPick) into tWhat
