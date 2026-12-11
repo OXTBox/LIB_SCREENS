@@ -40,6 +40,11 @@ script "LIB_SCREENS"
 ##   Screens.GlowSettings()                  the saved ones (defaults filled in) as an array
 ##   Screens.ApplyGlow pTarget [, true]      tells the window the saved ones (once a game, the host calls it;
 ##                                           true: only when the user has set any)
+## THIS GAME ONLY (10 Dec 2026, the owner): the saved glow is for every game; a game can have its own, kept in
+## section "neon_<game>". The host says which game, just before ShowGlow and ApplyGlow:
+##   Screens.GlowGame pKey                   the game's name (empty: no game, so no THIS GAME ONLY row)
+## ON copies the settings for every game into the game's section, and the panel then changes those; OFF (and
+## DEFAULTS) removes the section, so the game follows the settings for every game again.
 ## TRY A REVEAL dispatches "Screens.GlowTry" to the window. The user's Off beats a game's own glow.
 ## Music / effects volume (100, 75, 50, 25, Off): kept in section "audio" (music, effects); the window hears
 ## dispatch "Screens.Volumes" with music, effects (0..100) and sets its own sound (the Game Player: LIB_AUDIO
@@ -388,7 +393,10 @@ command Screens.OptionPick pStack, pPick
       case "Glow..."
          -- the window shows the glow panel where it wants it (Screens.GlowOpen); else over its whole card
          dispatch "Screens.GlowOpen" to pStack
-         if it is not "handled" then Screens.ShowGlow the long id of this card of pStack, pStack, empty, "all"
+         if it is not "handled" then
+            Screens.GlowGame empty          -- no game said so here (another window may have)
+            Screens.ShowGlow the long id of this card of pStack, pStack, empty, "all"
+         end if
          exit Screens.OptionPick
       case "Window size"
          put Screens.Plain(item 3 of pPick) into tWhat
@@ -486,16 +494,65 @@ constant kGlowSizes = "1,1.5,2,3,4,6"
 constant kGlowWipes = "game,radial,clock,diamonds,noise,bars"
 constant kGlowRowH = 34
 
-local sGlowCard, sGlowTarget, sGlowKind, sGlow    -- sGlow: the settings when LIB_CONFIG is not there
+-- sGlow: the settings when LIB_CONFIG is not there, [section][key]. sGlowGame: the game in question (hosts set
+-- it); sGlowPanelGame: the game the panel on screen is for (another window may have set sGlowGame since)
+local sGlowCard, sGlowTarget, sGlowKind, sGlow, sGlowGame, sGlowPanelGame
 
--- the saved settings, each filled with its standard when missing or wrong
+command Screens.GlowGame pKey
+   put pKey into sGlowGame
+end Screens.GlowGame
+
+-- true when the game in question has a glow of its own
+function Screens.GlowOwn
+   if sGlowGame is empty then return false
+   return Screens.GlowSaved("neon_" & sGlowGame)
+end Screens.GlowOwn
+
+-- the section in use: the game's own when it has one, else every game's
+function Screens.GlowSection
+   if Screens.GlowOwn() then return "neon_" & sGlowGame
+   return "neon"
+end Screens.GlowSection
+
+-- true when a section has anything saved
+function Screens.GlowSaved pSection
+   if "LIB_CONFIG" is among the lines of the stacksInUse then return (Config.Keys(pSection) is not empty)
+   return (the keys of sGlow[pSection] is not empty)
+end Screens.GlowSaved
+
+command Screens.GlowClear pSection
+   delete variable sGlow[pSection]
+   if "LIB_CONFIG" is among the lines of the stacksInUse then Config.Clear pSection
+end Screens.GlowClear
+
+-- THIS GAME ONLY on (a copy of the settings for every game, all of them) or off (the game's own forgotten)
+command Screens.GlowThisGame pOn
+   local tA, tK
+   if sGlowGame is empty or pOn is Screens.GlowOwn() then exit Screens.GlowThisGame
+   if pOn then
+      put Screens.GlowSettings() into tA     -- read first: the first write makes the game's section the one in use
+      repeat for each item tK in kGlowRows
+         Screens.GlowPut "neon_" & sGlowGame, tK, tA[tK]
+      end repeat
+   else
+      Screens.GlowClear "neon_" & sGlowGame
+   end if
+end Screens.GlowThisGame
+
+command Screens.GlowPut pSection, pKey, pValue
+   put pValue into sGlow[pSection][pKey]
+   if "LIB_CONFIG" is among the lines of the stacksInUse then Config.Set pSection, pKey, pValue
+end Screens.GlowPut
+
+-- the saved settings (the section in use), each filled with its standard when missing or wrong
 function Screens.GlowSettings
-   local tA, tK, tV
+   local tA, tK, tV, tSection
+   put Screens.GlowSection() into tSection
    repeat for each item tK in kGlowRows
       if "LIB_CONFIG" is among the lines of the stacksInUse then
-         put Config.Get("neon", tK) into tV
+         put Config.Get(tSection, tK) into tV
       else
-         put sGlow[tK] into tV
+         put sGlow[tSection][tK] into tV
       end if
       put Screens.GlowCheck(tK, tV) into tA[tK]
    end repeat
@@ -522,23 +579,16 @@ function Screens.GlowCheck pKey, pValue
 end Screens.GlowCheck
 
 command Screens.SetGlow pKey, pValue
-   put Screens.GlowCheck(pKey, pValue) into pValue
-   put pValue into sGlow[pKey]
-   if "LIB_CONFIG" is among the lines of the stacksInUse then Config.Set "neon", pKey, pValue
+   Screens.GlowPut Screens.GlowSection(), pKey, Screens.GlowCheck(pKey, pValue)
 end Screens.SetGlow
 
--- pIfSaved true: only when the user has set the glow before (a game's own look is left alone otherwise)
+-- pIfSaved true: only when the user has set the glow before, for every game or this one (a game's own look is
+-- left alone otherwise)
 command Screens.ApplyGlow pTarget, pIfSaved
    local tA
    if pTarget is empty or not exists(pTarget) then exit Screens.ApplyGlow
    if pIfSaved is true then
-      if "LIB_CONFIG" is among the lines of the stacksInUse then
-         if Config.Keys("neon") is empty then
-            exit Screens.ApplyGlow
-         end if
-      else
-         if sGlow is empty then exit Screens.ApplyGlow
-      end if
+      if not Screens.GlowOwn() and not Screens.GlowSaved("neon") then exit Screens.ApplyGlow
    end if
    put Screens.GlowSettings() into tA
    dispatch "Screens.Glow" to pTarget with tA["on"], tA["amount"], tA["size"], tA["lines"], tA["wipe"]
@@ -559,8 +609,11 @@ command Screens.HideGlow
 end Screens.HideGlow
 
 function Screens.GlowRowList
-   if sGlowKind is "xt" then return "on,amount,size"
-   return kGlowRows
+   local tRows
+   put kGlowRows into tRows
+   if sGlowKind is "xt" then put "on,amount,size" into tRows
+   if sGlowPanelGame is not empty then put "game," before tRows
+   return tRows
 end Screens.GlowRowList
 
 command Screens.ShowGlow pCard, pTarget, pRect, pKind
@@ -569,6 +622,7 @@ command Screens.ShowGlow pCard, pTarget, pRect, pKind
    Screens.HideGlow
    put pCard into sGlowCard
    put pTarget into sGlowTarget
+   put sGlowGame into sGlowPanelGame
    if pKind is "xt" then
       put "xt" into sGlowKind
    else
@@ -581,7 +635,7 @@ command Screens.ShowGlow pCard, pTarget, pRect, pKind
    end if
    put item 3 of tRect - item 1 of tRect into tW
    put item 4 of tRect - item 2 of tRect into tH
-   put 380 into tPanelW
+   put 430 into tPanelW
    put 60 + the number of items of Screens.GlowRowList() * kGlowRowH + 64 into tPanelH
    -- in the bottom left corner, so the middle of the game (where the player usually is) stays in view
    put item 1 of tRect + 8 into tL
@@ -608,14 +662,14 @@ command Screens.ShowGlow pCard, pTarget, pRect, pKind
       set the textAlign of the templateField to "left"
       set the textSize of the templateField to 16
       create field ("ScreensGlowLabel_" & tRow) in tB
-      set the rect of field ("ScreensGlowLabel_" & tRow) of tB to tL + 16, tY, tL + 150, tY + kGlowRowH - 6
+      set the rect of field ("ScreensGlowLabel_" & tRow) of tB to tL + 16, tY, tL + 200, tY + kGlowRowH - 6
       put Screens.GlowLabel(tRow) into field ("ScreensGlowLabel_" & tRow) of tB
-      Screens.GlowButton tB, "ScreensGlowLess_" & tRow, "<", tRow & ",-1", tL + 156, tY, 34
+      Screens.GlowButton tB, "ScreensGlowLess_" & tRow, "<", tRow & ",-1", tL + 206, tY, 34
       Screens.Template "field", kGreen, "0,0,0"
       set the textSize of the templateField to 16
       create field ("ScreensGlowValue_" & tRow) in tB
-      set the rect of field ("ScreensGlowValue_" & tRow) of tB to tL + 194, tY, tL + 322, tY + kGlowRowH - 6
-      Screens.GlowButton tB, "ScreensGlowMore_" & tRow, ">", tRow & ",1", tL + 326, tY, 34
+      set the rect of field ("ScreensGlowValue_" & tRow) of tB to tL + 244, tY, tL + 372, tY + kGlowRowH - 6
+      Screens.GlowButton tB, "ScreensGlowMore_" & tRow, ">", tRow & ",1", tL + 376, tY, 34
       add kGlowRowH to tY
    end repeat
    if sGlowKind is "all" then
@@ -650,6 +704,8 @@ function Screens.GlowLabel pRow
    switch pRow
       case "on"
          return "GLOW"
+      case "game"
+         return "THIS GAME ONLY"
       case "amount"
          return "AMOUNT"
       case "size"
@@ -664,6 +720,7 @@ end Screens.GlowLabel
 
 function Screens.GlowText pRow, pValue
    switch pRow
+      case "game"
       case "on"
          if pValue then return "ON"
          return "OFF"
@@ -685,7 +742,9 @@ command Screens.GlowShowValues
    local tB, tA, tRow
    if not Screens.GlowShown() then exit Screens.GlowShowValues
    put the long id of group "ScreensGlow" of sGlowCard into tB
+   put sGlowPanelGame into sGlowGame
    put Screens.GlowSettings() into tA
+   put Screens.GlowOwn() into tA["game"]
    repeat for each item tRow in Screens.GlowRowList()
       if there is a field ("ScreensGlowValue_" & tRow) of tB then put Screens.GlowText(tRow, tA[tRow]) into field ("ScreensGlowValue_" & tRow) of tB
    end repeat
@@ -698,8 +757,10 @@ end Screens.GlowClick
 
 -- "row,step" (step -1 / 1) or TRY / DEFAULTS / CLOSE; also for tests
 command Screens.GlowDo pWhat
-   local tA, tRow, tList
+   local tA, tRow
    set the itemDelimiter to comma
+   -- the game the panel is for: another window may have asked about its own since
+   put sGlowPanelGame into sGlowGame
    switch item 1 of pWhat
       case "CLOSE"
          Screens.HideGlow
@@ -708,14 +769,16 @@ command Screens.GlowDo pWhat
          if sGlowTarget is not empty and exists(sGlowTarget) then dispatch "Screens.GlowTry" to sGlowTarget
          exit Screens.GlowDo
       case "DEFAULTS"
-         repeat for each item tRow in kGlowRows
-            Screens.SetGlow tRow, empty
-         end repeat
+         -- in a game with its own glow: the game follows the settings for every game again. Else: standard
+         Screens.GlowClear Screens.GlowSection()
          break
       default
          put item 1 of pWhat into tRow
          put Screens.GlowSettings() into tA
          switch tRow
+            case "game"
+               Screens.GlowThisGame not Screens.GlowOwn()
+               break
             case "on"
             case "lines"
                Screens.SetGlow tRow, not tA[tRow]
