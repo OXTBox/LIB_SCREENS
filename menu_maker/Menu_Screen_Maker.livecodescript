@@ -29,6 +29,7 @@ constant kText = "225,225,230"
 constant kDim = "150,150,162"
 constant kBorder = "84,84,100"
 constant kOn = "60,110,170"
+constant kPick = "130,190,245"    -- behind chosen text, which the engine draws dark
 constant kWarn = "255,200,90"
 constant kMkSizeMin = 6       -- as in lib_screens
 constant kMkSizeMax = 200
@@ -116,6 +117,7 @@ command Mk.Template pType
          set the traversalOn of the templateButton to false
          set the showFocusBorder of the templateButton to false
          set the textSize of the templateButton to 13
+         set the textStyle of the templateButton to "plain"
          break
       case "field"
          reset the templateField
@@ -127,8 +129,9 @@ command Mk.Template pType
          set the backgroundColor of the templateField to kPaper
          set the foregroundColor of the templateField to kText
          set the textColor of the templateField to kText
-         set the hiliteColor of the templateField to kOn
+         set the hiliteColor of the templateField to kPick
          set the textSize of the templateField to 13
+         set the textStyle of the templateField to "plain"
          set the margins of the templateField to "5,7,4,2"
          set the dontWrap of the templateField to true
          break

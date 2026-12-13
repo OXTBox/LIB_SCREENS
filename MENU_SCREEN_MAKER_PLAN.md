@@ -3,7 +3,8 @@
 A small tool for making a game's on-screen menus: type the list, pick the look, see the menu as the game will show
 it, save it. Making the screens comes first; loading them into games comes later (the owner, 12 Dec).
 
-Nothing is built yet. **The owner's answers of 13 Dec are at the end.**
+**Step 1 is built (13 Dec, branch `menu-maker-1`), waits for the owner's look.** Open `menu_maker/Menu_Screen_Maker_Launcher.livecode`.
+The owner's answers of 13 Dec are at the end.
 
 ## The owner's sketch: Example_Menu_Screen_Maker
 
@@ -125,6 +126,12 @@ words draw over a moving game (a pause screen stands still, a title screen may n
 | 4 | write an item's script in the SCRIPT tab, checked, and try it in the picture | 1.5 h |
 | 5 LATER | play a game whose pause screen comes from a file. First the pause screen of today, rebuilt as a file, looking the same | 1.5 h |
 | 6 LATER | settings that step with left / right and are remembered (LIB_CONFIG); the Python window | 2 h |
+
+What step 1 settled: the file format is in `default/lib_screens.livecodescript` (columns parted by two spaces; lines a step doesn't
+know, such as `title` or `lit color`, are kept where they were). "3D" is the same words again behind, darker, a few
+pixels down and right: the engines have no bevel for a see-through button. A menu too big for its place is drawn smaller, and the
+tool says so. Build with the caller's message lock kept (`the lockMessages`): `unlock messages` in a helper made every change 70
+times slower in the IDE. For step 2: a glow on a 3D menu has to go on the deepest copy, or it covers the others.
 
 Title cards (tube s1-02, right below this one) are the same kind of screen: a title, PLAY, OPTIONS, EXIT. They should be made
 with this tool after step 3, not by hand before it.

@@ -893,16 +893,19 @@ function Screens.MenuNotes
 end Screens.MenuNotes
 
 command Screens.ClearMenu pCard
+   local tWas
    if pCard is empty or not exists(pCard) then exit Screens.ClearMenu
    if there is a group "ScreensMenu" of pCard then
-      lock messages
+      -- "unlock messages" would also undo the caller's lock (then the IDE hears of every button made: 30 times slower)
+      put the lockMessages into tWas
+      set the lockMessages to true
       delete group "ScreensMenu" of pCard
-      unlock messages
+      set the lockMessages to tWas
    end if
 end Screens.ClearMenu
 
 command Screens.BuildMenu pMenu, pCard, pRect
-   local tG, tFont, tStyle, t3D, tSize, tPitch, tRows, tName, tAt, tN, tWide, tTall, tDepth, tFree, tW, tH, tTop, tLeft, tFit, tMargin, tY, d, i
+   local tG, tFont, tStyle, t3D, tSize, tPitch, tRows, tName, tAt, tN, tWide, tTall, tDepth, tFree, tW, tH, tTop, tLeft, tFit, tMargin, tY, tWas, d, i
    put empty into sMenuNotes
    if pCard is empty or not exists(pCard) then exit Screens.BuildMenu
    if the number of items of pRect is not 4 then put 0, 0, the width of pCard, the height of pCard into pRect
@@ -928,7 +931,8 @@ command Screens.BuildMenu pMenu, pCard, pRect
       put i into tRows[tN]
    end repeat
    lock screen
-   lock messages
+   put the lockMessages into tWas
+   set the lockMessages to true
    Screens.ClearMenu pCard
    -- the group is the whole place, so a glow is never cut off at the words; placed before anything is in it
    reset the templateGroup
@@ -1019,7 +1023,7 @@ command Screens.BuildMenu pMenu, pCard, pRect
       end repeat
    end repeat
    Screens.ResetTemplates
-   unlock messages
+   set the lockMessages to tWas
    unlock screen
 end Screens.BuildMenu
 

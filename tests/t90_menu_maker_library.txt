@@ -18,6 +18,11 @@ try
    put ck("the group is the whole place", the rect of tG, "50,40,950,640") & return after tLog
    put ck("six items", the number of buttons of tG, 6) & return after tLog
    put ck("nothing to say", Screens.MenuNotes(), empty) & return after tLog
+   lock messages
+   Screens.BuildMenu tA, tC, "50,40,950,640"
+   put ck("the caller's lock messages stays locked", the lockMessages, true) & return after tLog
+   unlock messages
+   put the long id of group "ScreensMenu" of tC into tG
    put ck("templates reset after", the textFont of the templateButton & the backgroundColor of the templateButton, empty) & return after tLog
    put empty into tW
    repeat with i = 1 to 6
