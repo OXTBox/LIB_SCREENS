@@ -56,10 +56,10 @@ ready-made screen by then. Each step is a branch and ends in something to open a
 | | |
 |---|---|
 | The originals | 480 x 320, 9 KB to 1.9 MB; 4,556 frames together, 2.7 GB if every frame were unpacked at once |
-| Twelve originals playing at once in a scrolling list, OXT-Beyond | hopeless: a test that should take seconds was still running after several minutes |
+| Twelve originals playing at once in a scrolling list, OXT-Beyond | **not known**: the test never came back and held OXT-Beyond for many minutes. Loading, playing or something else: s1-10 finds out, one GIF at a time, with a time limit |
 | A small copy (240 x 160, 10 pictures a second, first 4 s, 64 colours) | 13 KB (Dot Maze), 72 KB (Grid Sprint), 161 KB (Dead Days) |
 
-So the rule of the design: **small copies, and only the lit item's GIF plays.** The others show one still picture. Only the lines
+The design doesn't lean on it, whatever the cause: **small copies, and only the lit item's GIF plays.** The others show one still picture. Only the lines
 on the screen and a few either side are loaded. s1-10 begins by measuring that: a step of the scroll must stay under 33 ms (30 a
 second) before the list is built on it. If playing even one GIF is too slow in XT, its frames become one long picture strip,
 and the list shows one window of it at a time.
