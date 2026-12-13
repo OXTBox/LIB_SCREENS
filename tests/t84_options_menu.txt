@@ -39,7 +39,7 @@ try
    put ck("a click on the game finds no menu", value("Player.MenuLabelAt(" & quote & "450,300" & quote & ")", tC), empty) & return after tLog
    put ck("the hidden real menu is never found as a label", the uPopupMenu of button "PlayerMenu" of tC, empty) & return after tLog
    put ck("trigger white on a black game", the foregroundColor of graphic "PlayerMenuDots" of tC, "255,255,255") & return after tLog
-   put ck("real menu: hidden popup, black words", the visible of button "PlayerMenu" of tC & "/" & the menuMode of button "PlayerMenu" of tC & "/" & the foregroundColor of button "PlayerMenu" of tC, "false/popup/0,0,0") & return after tLog
+   put ck("real menu: hidden popup, black words (white in OXT-Beyond, the 12 Dec rule)", the visible of button "PlayerMenu" of tC & "/" & the menuMode of button "PlayerMenu" of tC & "/" & the foregroundColor of button "PlayerMenu" of tC, "false/popup/" & T84.Ink()) & return after tLog
    put ck("real menu: theme look (no colours of its own)", the backgroundColor of button "PlayerMenu" of tC, empty) & return after tLog
    put ck("templates left clean", the foregroundColor of the templateButton & "/" & the foregroundColor of the templateGraphic, "/") & return after tLog
    set the backgroundColor of tS to "255,255,255"
@@ -81,3 +81,8 @@ catch tErr
    put "FAIL threw: " & line 1 to 4 of tErr & return after tLog
 end try
 return tLog
+--HANDLERS--
+function T84.Ink
+   if the version contains "Beyond" then return "255,255,255"
+   return "0,0,0"
+end T84.Ink

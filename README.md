@@ -15,4 +15,17 @@ Status: the pause screen is built (step 3, 29 Nov 2026, branch `pause-screen`); 
 The Game Player (LIB_DEV) finds it upward from the game's folder and uses it by itself.
 Test: `python3 -I ~/projects/OXT-BEYOND/tests/oxt_headless.py --engine both tests/t83_pause_screen.txt`.
 
+## Menu Screen Maker
+
+`menu_maker/Menu_Screen_Maker_Launcher.livecode` opens the tool: type a menu as a list, pick font, size, style, align, line
+height and anchor, see it at the game's real size (900 x 600), save it as a text file. Step 1 of `MENU_SCREEN_MAKER_PLAN.md`:
+no colours or glows yet, and no game loads these files yet. An example: `Data/Default/MyGame/Screens/Example.txt`.
+
+The picture is drawn by the library, with the call a game will use:
+
+    put Screens.LoadMenu("<path>/Example.txt") into tMenu
+    Screens.BuildMenu tMenu, the long id of this card      -- group "ScreensMenu"; Screens.ClearMenu takes it away
+
+Tests: `tests/t90_menu_maker_library.txt`, `tests/t91_menu_maker.txt`.
+
 License: GPL-3.0 (see LICENSE).

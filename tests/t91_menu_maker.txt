@@ -1,0 +1,157 @@
+-- LIB_SCREENS s1-03 step 1 (13 Dec 2026): the Menu Screen Maker's window, driven without dialogs.
+-- Run: python3 -I ~/projects/OXT-BEYOND/tests/oxt_headless.py --engine both ~/projects/LIB_SCREENS/tests/t91_menu_maker.txt
+local tP, tS, tC, tOut, tErr, tBtn, tItem, tA, tData, tBad, i, tR, tV
+global gSnap
+put $HOME & "/projects/LIB_SCREENS/" into tP
+put tP & "tests/_out_t91" into tOut
+if there is not a folder tOut then create folder tOut
+try
+   go invisible stack (tP & "menu_maker/Menu_Screen_Maker.livecodescript")
+   put "Menu_Screen_Maker" into tS
+   set the defaultStack to tS
+   put the long id of card "Maker" of stack tS into tC
+   put ck("opens on the maker, not on About", the short name of this card, "Maker") & return after tLog
+   put ck("window", the width of stack tS & "x" & the height of stack tS & " scale " & the scaleFactor of stack tS, "1320x650 scale 1") & return after tLog
+   put ck("picture 900 x 600, real size", the rect of group "ScreensMenu" of tC, "410,40,1310,640") & return after tLog
+   put ck("starts with the owner's six lines", the number of lines of field "List" of tC, 6) & return after tLog
+   put ck("nothing to save yet", T91.F("Mk.Changed"), false) & return after tLog
+   -- nothing over the edge or on top of each other
+   repeat with i = 1 to the number of controls of tC
+      put the long id of control i of tC into tBtn
+      if the visible of tBtn is false or tBtn contains "of group" then next repeat
+      put the rect of tBtn into tR
+      if item 1 of tR < 0 or item 2 of tR < 0 or item 3 of tR > 1320 or item 4 of tR > 650 then put the short name of tBtn & comma after tBad
+   end repeat
+   put ck("every control inside the window", tBad, empty) & return after tLog
+   ---------------------------------------------------------------- look
+   send "mouseUp 1" to button "SizeMore" of tC
+   put T91.F("Mk.Menu") into tA
+   put ck("size + : menu, box and height follow", tA["size"] & "/" & field "Size" of tC & "/" & field "Height" of tC, "37/37/52") & return after tLog
+   put ck("now there is something to save", T91.F("Mk.Changed") & "/" & (field "Status" of tC contains "not saved"), "true/true") & return after tLog
+   send "mouseUp 1" to button "Align_left" of tC
+   send "mouseUp 1" to button "Align_right" of tC
+   put T91.F("Mk.Menu") into tA
+   put ck("only one align at a time", tA["align"] & "/" & (the backgroundColor of button "Align_left" of tC is the backgroundColor of button "Align_center" of tC) & "/" & \
+         (the backgroundColor of button "Align_left" of tC is the backgroundColor of button "Align_right" of tC), "right/true/false") & return after tLog
+   send "mouseUp 1" to button "Style_3d" of tC
+   send "mouseUp 1" to button "Style_italic" of tC
+   send "mouseUp 1" to button "Style_bold" of tC
+   put T91.F("Mk.Menu") into tA
+   put ck("styles on and off", tA["style"], "italic,3d") & return after tLog
+   send "mouseUp 1" to button "Style_3d" of tC
+   send "mouseUp 1" to button "Style_italic" of tC
+   put T91.F("Mk.Menu") into tA
+   put ck("no style at all", tA["style"], empty) & return after tLog
+   dispatch "Mk.BoxTyped" to stack tS with "Size", "5", false
+   dispatch "Mk.BoxTyped" to stack tS with "Size", "52", false
+   dispatch "Mk.BoxTyped" to stack tS with "Size", "52x", true
+   put ck("size typed: nonsense goes back", field "Size" of tC, 52) & return after tLog
+   dispatch "Mk.BoxTyped" to stack tS with "Height", field "Height" of tC, true
+   put T91.F("Mk.Menu") into tA
+   put ck("leaving the height alone keeps it automatic", tA["height"], "auto") & return after tLog
+   dispatch "Mk.BoxTyped" to stack tS with "Height", "60", true
+   put T91.F("Mk.Menu") into tA
+   put ck("height typed: fixed", tA["height"], 60) & return after tLog
+   send "mouseUp 1" to button "HeightFixed" of tC
+   put T91.F("Mk.Menu") into tA
+   put ck("Fixed off: automatic, the box says so", tA["height"] & "/" & field "Height" of tC, "auto/73") & return after tLog
+   dispatch "Mk.BoxTyped" to stack tS with "Font", "No Such", false
+   put T91.F("Mk.Menu") into tA
+   put ck("half a font name changes nothing", tA["font"], "Arial") & return after tLog
+   dispatch "Mk.BoxTyped" to stack tS with "Font", "No Such", true
+   put ck("a missing font is said", field "Status" of tC contains "no font", true) & return after tLog
+   dispatch "Mk.Step" to stack tS with "Font", 1
+   put T91.F("Mk.Menu") into tA
+   put ck("stepping takes a real one", tA["font"] is among the lines of the fontNames, true) & return after tLog
+   send "mouseUp 1" to button "FontMore" of tC
+   put ck("font list open, no system names", the visible of field "FontList" of tC & "/" & (field "FontList" of tC contains "("), "true/false") & return after tLog
+   send "mouseUp 1" to button "FontMore" of tC
+   put ck("font list closed by the same button", the visible of field "FontList" of tC, false) & return after tLog
+   dispatch "Mk.Picked" to stack tS with "anchor", "Bottom|Right"
+   put ck("anchor", the label of button "Anchor" of tC, "Bottom Right   v") & return after tLog
+   dispatch "Mk.Picked" to stack tS with "anchor", "Center|Center"
+   put T91.F("Mk.Menu") into tA
+   put ck("anchor: Center, once", tA["anchor"], "Center") & return after tLog
+   put ck("anchor menu: the one in use is ticked", line 7 of T91.F("Mk.AnchorMenu"), tab & "!cCenter") & return after tLog
+   ---------------------------------------------------------------- the list
+   dispatch "Mk.New" to stack tS
+   put ck("New", field "List" of tC & T91.F("Mk.Changed"), T91.L("Continue,Screen,Sound,Controls,Restart,Exit") & "false") & return after tLog
+   dispatch "Mk.GoLine" to stack tS with 3
+   send "mouseUp 1" to button "LineMore" of tC
+   put ck("+ : under the line", line 4 of field "List" of tC & "/" & field "LineNow" of tC, "New item/4 of 7") & return after tLog
+   dispatch "Mk.ListTyped" to stack tS with T91.L("Continue,Screen,Sound,Music,Controls,Restart,Exit")
+   put ck("typed: in the picture", the label of button "ScreensMenu_4" of group "ScreensMenu" of tC, "Music") & return after tLog
+   put Screens.MenuList(T91.F("Mk.Menu")) into field "List" of tC
+   dispatch "Mk.Set" to stack tS with "font", "DejaVu Sans"     -- one this machine has: a missing font is said first
+   dispatch "Mk.Indent" to stack tS with 1
+   put ck("indented: a page line", field "List" of tC, T91.L("Continue,Screen,Sound,>Music,Controls,Restart,Exit")) & return after tLog
+   put ck("indented: not in the picture, and said", (there is a button "ScreensMenu_4" of group "ScreensMenu" of tC) & "/" & (field "Status" of tC contains "pages"), "false/true") & return after tLog
+   dispatch "Mk.GoLine" to stack tS with 3
+   send "mouseUp 1" to button "LineDown" of tC
+   put ck("v : takes its page along", field "List" of tC, T91.L("Continue,Screen,Controls,Sound,>Music,Restart,Exit")) & return after tLog
+   put ck("v : the line stays chosen", field "LineNow" of tC, "4 of 7") & return after tLog
+   send "mouseUp 1" to button "LineUp" of tC
+   send "mouseUp 1" to button "LineUp" of tC
+   send "mouseUp 1" to button "LineUp" of tC
+   send "mouseUp 1" to button "LineUp" of tC
+   put ck("^ : stops at the top", field "List" of tC, T91.L("Sound,>Music,Continue,Screen,Controls,Restart,Exit")) & return after tLog
+   dispatch "Mk.GoLine" to stack tS with 2
+   send "mouseUp 1" to button "LineDown" of tC
+   put ck("v : stays on its page", field "List" of tC, T91.L("Sound,>Music,Continue,Screen,Controls,Restart,Exit")) & return after tLog
+   dispatch "Mk.GoLine" to stack tS with 1
+   send "mouseUp 1" to button "LineLess" of tC
+   put ck("- : goes with its page", field "List" of tC, T91.L("Continue,Screen,Controls,Restart,Exit")) & return after tLog
+   repeat 7 times
+      send "mouseUp 1" to button "LineLess" of tC
+   end repeat
+   put ck("- : down to nothing, no error", field "List" of tC & the number of controls of group "ScreensMenu" of tC, 0) & return after tLog
+   send "mouseUp 1" to button "LineMore" of tC
+   put ck("+ : from nothing", field "List" of tC, "New item") & return after tLog
+   dispatch "Mk.WholeList" to stack tS with ("Easy" & return & "Hard" & return & return), "a test"
+   put ck("a whole list", field "List" of tC, T91.L("Easy,Hard")) & return after tLog
+   dispatch "Mk.WholeList" to stack tS with empty, "the clipboard"
+   put ck("an empty clipboard changes nothing", field "List" of tC, T91.L("Easy,Hard")) & return after tLog
+   dispatch "Mk.PutBack" to stack tS
+   put ck("put back", field "List" of tC, "New item") & return after tLog
+   ---------------------------------------------------------------- keys
+   send "arrowKey right" to card "Maker" of stack tS
+   put ck("an arrow key stays on the card", the short name of this card, "Maker") & return after tLog
+   send "arrowKey up" to field "Size" of tC
+   put ck("up in the size box", field "Size" of tC, 37) & return after tLog
+   dispatch "Mk.Picked" to stack tS with "file", "About"
+   send "arrowKey right" to this card
+   put ck("About", the short name of this card & "/" & (the formattedHeight of field "AboutText" <= the height of field "AboutText"), "About/true") & return after tLog
+   send "escapeKey" to this card
+   put ck("Escape goes back", the short name of this card, "Maker") & return after tLog
+   ---------------------------------------------------------------- save and load
+   dispatch "Mk.New" to stack tS
+   dispatch "Mk.Set" to stack tS with "size", 44
+   dispatch "Mk.Set" to stack tS with "font", "DejaVu Sans"
+   dispatch "Mk.ListTyped" to stack tS with T91.L("Continue,Sound,>Music,,Exit")
+   put ck("saved", T91.F("Mk.SaveFile", tOut & "/Pause.txt"), empty) & return after tLog
+   put ck("saved: nothing left to save", T91.F("Mk.Changed") & "/" & field "Status" of tC, "false/Pause.txt   |   Saved") & return after tLog
+   put Screens.MenuText(T91.F("Mk.Menu")) into tV
+   dispatch "Mk.New" to stack tS
+   put ck("loaded", T91.F("Mk.LoadFile", tOut & "/Pause.txt"), empty) & return after tLog
+   put ckText("loaded: the same", Screens.MenuText(T91.F("Mk.Menu")), tV) & return after tLog
+   put ck("loaded: list and size", field "List" of tC & field "Size" of tC, T91.L("Continue,Sound,>Music,,Exit") & 44) & return after tLog
+   put ck("a wrong file changes nothing", (T91.F("Mk.LoadFile", tP & "README.md") contains "not a menu screen") & "/" & field "Size" of tC, "true/44") & return after tLog
+   put ck("no folder: said, not lost", (T91.F("Mk.SaveFile", tOut & "/no/such/x.txt") contains "could not save") & "/" & field "Status" of tC contains "Pause.txt", true) & return after tLog
+   ---------------------------------------------------------------- close
+   dispatch "closeStackRequest" to stack tS
+   wait 100 milliseconds with messages
+   put ck("closed (with no window the engines keep any stack in memory, so freed can't be seen here)", tS is among the lines of the openStacks, false) & return after tLog
+catch tErr
+   put "FAIL threw: " & line 1 to 6 of tErr & return after tLog
+end try
+return tLog
+--HANDLERS--
+function T91.F pName, pParam
+   dispatch function pName to stack "Menu_Screen_Maker" with pParam
+   return the result
+end T91.F
+function T91.L pList
+   replace comma with return in pList
+   replace ">" with tab in pList
+   return pList
+end T91.L

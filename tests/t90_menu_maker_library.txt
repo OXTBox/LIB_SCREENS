@@ -1,0 +1,173 @@
+-- LIB_SCREENS s1-03 step 1 (13 Dec 2026): menu screens in the library: the builder, the file, the list.
+-- Run: python3 -I ~/projects/OXT-BEYOND/tests/oxt_headless.py --engine both ~/projects/LIB_SCREENS/tests/t90_menu_maker_library.txt
+-- Checks how things lie to each other, never pixel widths: this machine does not have the owner's fonts.
+local tP, tA, tB, tC, tG, tT, tF, tE, tItem, tL, tR, i, tW, tOut, tErr
+put $HOME & "/projects/LIB_SCREENS/" into tP
+start using stack (tP & "default/lib_screens.livecodescript")
+put tP & "tests/_out_t90" into tOut
+if there is not a folder tOut then create folder tOut
+create invisible stack "T90"
+set the rect of stack "T90" to 0,0,1000,700
+put the long id of card 1 of stack "T90" into tC
+try
+   ---------------------------------------------------------------- the builder
+   put Screens.NewMenu() into tA
+   put "DejaVu Sans" into tA["font"]
+   Screens.BuildMenu tA, tC, "50,40,950,640"
+   put the long id of group "ScreensMenu" of tC into tG
+   put ck("the group is the whole place", the rect of tG, "50,40,950,640") & return after tLog
+   put ck("six items", the number of buttons of tG, 6) & return after tLog
+   put ck("nothing to say", Screens.MenuNotes(), empty) & return after tLog
+   put ck("templates reset after", the textFont of the templateButton & the backgroundColor of the templateButton, empty) & return after tLog
+   put empty into tW
+   repeat with i = 1 to 6
+      put the width of button ("ScreensMenu_" & i) of tG & comma after tW
+   end repeat
+   put ck("all equally wide", item 1 of tW = item 2 of tW and item 1 of tW = item 4 of tW and item 1 of tW = item 6 of tW, true) & return after tLog
+   put ck("one size-36 line to the next is 50", the top of button "ScreensMenu_2" of tG - the top of button "ScreensMenu_1" of tG, 50) & return after tLog
+   put ck("no keyboard taken", the traversalOn of button "ScreensMenu_1" of tG, false) & return after tLog
+   repeat for each item tItem in "Top Left,Top Center,Top Right,Center Left,Center,Center Right,Bottom Left,Bottom Center,Bottom Right"
+      put tItem into tA["anchor"]
+      Screens.BuildMenu tA, tC, "50,40,950,640"
+      put the long id of group "ScreensMenu" of tC into tG
+      put the left of button "ScreensMenu_1" of tG - 50 into tL
+      put 950 - the right of button "ScreensMenu_1" of tG into tR
+      put empty into tE
+      if abs(tL - tR) <= 1 then
+         put "Center" into tE
+      else if tL < tR then
+         put "Left" into tE
+      else
+         put "Right" into tE
+      end if
+      put the top of button "ScreensMenu_1" of tG - 40 into tL
+      put 640 - the bottom of button "ScreensMenu_6" of tG into tR
+      if abs(tL - tR) <= 1 then
+         if tE is not "Center" then
+            put "Center " before tE
+         end if
+      else if tL < tR then
+         put "Top " before tE
+      else
+         put "Bottom " before tE
+      end if
+      put ck("anchor" && tItem, tE, tItem) & return after tLog
+   end repeat
+   put "Center" into tA["anchor"]
+   put 80 into tA["height"]
+   put "right" into tA["align"]
+   put "bold,underline,3d" into tA["style"]
+   Screens.BuildMenu tA, tC, "50,40,950,640"
+   put the long id of group "ScreensMenu" of tC into tG
+   put ck("line height 80", the top of button "ScreensMenu_2" of tG - the top of button "ScreensMenu_1" of tG, 80) & return after tLog
+   put ck("align right, bold, underline", the textAlign of button "ScreensMenu_1" of tG && the textStyle of button "ScreensMenu_1" of tG, "right bold,underline") & return after tLog
+   put ck("3D: copies behind, three deep at 36", the number of buttons of tG, 24) & return after tLog
+   put ck("3D: the first control is the deepest copy, the last an item", the short name of control 1 of tG && the short name of control 24 of tG, "ScreensMenuBack_1_3 ScreensMenu_6") & return after tLog
+   put ck("3D: a step down and right", (the left of button "ScreensMenuBack_1_2" of tG - the left of button "ScreensMenu_1" of tG) & "/" & (the top of button "ScreensMenuBack_1_2" of tG - the top of button "ScreensMenu_1" of tG), "2/2") & return after tLog
+   -- a place it does not fit in
+   Screens.BuildMenu tA, tC, "10,10,310,210"
+   put the long id of group "ScreensMenu" of tC into tG
+   put ck("small place: all inside", the top of button "ScreensMenu_1" of tG >= 10 and the bottom of button "ScreensMenu_6" of tG <= 210 and the left of button "ScreensMenu_1" of tG >= 10 and the right of button "ScreensMenu_1" of tG <= 310, true) & return after tLog
+   put ck("small place: it says so", Screens.MenuNotes() begins with "Too big", true) & return after tLog
+   put "a very long line of words that can never fit on a card this wide at this size" into tA["items"][3]["label"]
+   Screens.BuildMenu tA, tC
+   put the long id of group "ScreensMenu" of tC into tG
+   put ck("too wide: inside the card", the left of button "ScreensMenu_3" of tG >= 0 and the right of button "ScreensMenu_3" of tG <= 1000, true) & return after tLog
+   put "No Such Font, DejaVu Sans" into tA["font"]
+   Screens.BuildMenu tA, tC
+   put ck("second font used, and said", the textFont of button "ScreensMenu_1" of group "ScreensMenu" of tC & (Screens.MenuNotes() contains "DejaVu Sans is drawn"), "DejaVu Sanstrue") & return after tLog
+   put "No Such Font" into tA["font"]
+   Screens.BuildMenu tA, tC
+   put ck("no such font: said", Screens.MenuNotes() contains "no font", true) & return after tLog
+   put empty into tA["items"]
+   Screens.BuildMenu tA, tC
+   put ck("an empty menu is no error", the number of controls of group "ScreensMenu" of tC, 0) & return after tLog
+   Screens.ClearMenu tC
+   put ck("gone, nothing left on the card", the number of controls of tC, 0) & return after tLog
+   ---------------------------------------------------------------- the file
+   put Screens.NewMenu() into tA
+   put "Impact, Arial" into tA["font"]
+   put "Top Right" into tA["anchor"]
+   put empty into tA["style"]
+   put 44 into tA["height"]
+   put Screens.SetMenuList(tA, "Continue" & return & "Sound" & return & tab & "Music up" & return & tab & "Music up" & return & return & "Über" & return & "Save As...") into tA
+   put Screens.MenuText(tA) into tT
+   put tT & return into url ("binfile:" & tOut & "/shown.txt")
+   put ckText("file: ids", line 9 to 15 of tT, \
+         "item         continue            Continue" & return & \
+         "item         sound               Sound" & return & \
+         "item         sound/musicup       Music up" & return & \
+         "item         sound/musicup_2     Music up" & return & \
+         "gap" & return & \
+         "item         ber                 Über" & return & \
+         "item         saveas              Save As...") & return after tLog
+   put Screens.SaveMenu_(tOut & "/a.txt", tA) into tE
+   put ck("saved", tE, empty) & return after tLog
+   put Screens.LoadMenu(tOut & "/a.txt") into tB
+   put ck("loaded, no error, no notes", tB["error"] & tB["notes"], empty) & return after tLog
+   put ckText("same text again", Screens.MenuText(tB), tT) & return after tLog
+   put ckText("the same list", Screens.MenuList(tB), Screens.MenuList(tA)) & return after tLog
+   put ck("the same look", tB["font"] & "/" & tB["anchor"] & "/" & tB["style"] & "/" & tB["height"] & "/" & tB["align"], "Impact, Arial/Top Right//44/center") & return after tLog
+   -- by hand, with lines this step does not know
+   put "# my pause" & return & "screen 1" & return & "title      PAUSED" & return & "font       Impact, Arial" & return & "size big" & return & "color  255, 0, 0" & return & \
+         "lit color  0,40,0" & return & "lit glow   255,120,0  size 10" & return & return & "# the first" & return & "item  continue  Continue  do: continue" & return & "item  Exit" & return & \
+         "item" & tab & "quit" & tab & "Quit now" & tab & "do: exit" & tab & "grey" & return & "# the end" into tT
+   put Screens.ReadMenu(tT) into tB
+   put ck("by hand: a wrong size is named", line 1 of tB["notes"] begins with "line 5: size", true) & return after tLog
+   put ck("by hand: and left as it starts", tB["size"], 36) & return after tLog
+   put ck("by hand: one space is enough", tB["font"] & tB["color"], "Impact, Arial255,0,0") & return after tLog
+   put ck("by hand: three items", tB["items"][1]["label"] & "/" & tB["items"][2]["label"] & "/" & tB["items"][3]["label"], "Continue/Exit/Quit now") & return after tLog
+   put Screens.MenuText(tB) into tT
+   repeat for each item tItem in "# my pause,title      PAUSED,lit glow   255~120~0  size 10,# the first,# the end"
+      replace "~" with comma in tItem
+      put ck("kept: " & tItem, tItem is among the lines of tT, true) & return after tLog
+   end repeat
+   put ck("kept: what an item does", tT contains "Quit now            do: exit  grey", true) & return after tLog
+   put ck("kept in place", line 1 of tT & "/" & (lineOffset("# the first", tT) = lineOffset("item ", tT) - 1) & "/" & the last line of tT, "# my pause/true/# the end") & return after tLog
+   put ckText("written twice, the same", Screens.MenuText(Screens.ReadMenu(tT)), tT) & return after tLog
+   put ck("another file is refused", item 1 of the keys of Screens.ReadMenu("hello" & return & "item  a  b"), "error") & return after tLog
+   put Screens.ReadMenu("screen 2" & return & "item a") into tB
+   put ck("a newer file is refused", tB["error"] contains "newer", true) & return after tLog
+   put Screens.LoadMenu(tOut & "/nothing.txt") into tB
+   put ck("no file: said", tB["error"] contains "no file", true) & return after tLog
+   put ck("a folder that is not there: said", Screens.SaveMenu_(tOut & "/no/such/a.txt", tA) contains "could not save", true) & return after tLog
+   ---------------------------------------------------------------- the list, typed in
+   put Screens.MenuIds(Screens.NewMenu()) into tA
+   put Screens.SetMenuList(tA, "Continue,Screen,Audio,Controls,Restart,Exit") into tB      -- one line with commas is one item
+   put ck("commas stay in a line", tB["items"][1]["label"], "Continue,Screen,Audio,Controls,Restart,Exit") & return after tLog
+   put ck("renamed keeps its id", T90.Ids(Screens.SetMenuList(tA, T90.L("Continue,Screen,Audio,Controls,Restart,Exit"))), "continue,screen,sound,controls,restart,exit") & return after tLog
+   put ck("a new line in the middle", T90.Ids(Screens.SetMenuList(tA, T90.L("Continue,Screen,Sound,Help,Controls,Restart,Exit"))), "continue,screen,sound,-,controls,restart,exit") & return after tLog
+   put ck("a line taken out", T90.Ids(Screens.SetMenuList(tA, T90.L("Continue,Screen,Controls,Restart,Exit"))), "continue,screen,controls,restart,exit") & return after tLog
+   put ck("all new", T90.Ids(Screens.SetMenuList(tA, T90.L("One,Two"))), "continue,screen") & return after tLog
+   put ck("more than there were", T90.Ids(Screens.SetMenuList(tA, T90.L("A,B,C,D,E,F,G,H"))), "continue,screen,sound,controls,restart,exit,-,-") & return after tLog
+   put Screens.SetMenuList(tA, tab & "First" & return & tab & tab & tab & "Deep") into tB
+   put ck("indents: never more than one deeper", tB["items"][1]["level"] & tB["items"][2]["level"], "01") & return after tLog
+   put Screens.SetMenuList(tA, "A" & numToChar(13) & numToChar(10) & "B") into tB
+   put ck("Windows line ends", the number of elements of tB["items"], 2) & return after tLog
+   put Screens.SetMenuList(tA, empty) into tB
+   put ck("an empty list", the number of elements of tB["items"], 0) & return after tLog
+catch tErr
+   put "FAIL threw: " & line 1 to 6 of tErr & return after tLog
+end try
+delete stack "T90"
+return tLog
+--HANDLERS--
+function Screens.SaveMenu_ pFile, pMenu
+   Screens.SaveMenu pFile, pMenu
+   return the result
+end Screens.SaveMenu_
+function T90.L pList
+   replace comma with return in pList
+   return pList
+end T90.L
+function T90.Ids pMenu
+   local tOut, i
+   repeat with i = 1 to the number of elements of pMenu["items"]
+      if pMenu["items"][i]["id"] is empty then
+         put "-," after tOut
+      else
+         put pMenu["items"][i]["id"] & comma after tOut
+      end if
+   end repeat
+   return char 1 to -2 of tOut
+end T90.Ids
