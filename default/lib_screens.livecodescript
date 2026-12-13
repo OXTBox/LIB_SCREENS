@@ -54,11 +54,20 @@ script "LIB_SCREENS"
 ## picture with the same builder a game will use, so the two can't drift apart. A menu screen is an array:
 ##   ["anchor"] "Top Left".."Center".."Bottom Right"   ["font"] first choice, second choice   ["size"]
 ##   ["style"] any of bold,italic,underline,3d   ["align"] left / center / right   ["height"] auto, or pixels a line
-##   ["color"] r,g,b   ["items"][n] ["label"] ["id"] ["level"] (1 = a line of the page of the item above) ["rest"]
+##   ["color"] r,g,b   ["shadow"] ["glow"] "r,g,b  size n", with "  off" after it when it is not drawn
+##   ["lit color"] ["lit shadow"] ["lit glow"]   the same three for the lit item: the one the arrows or the mouse are on
+##   ["items"][n] ["label"] ["id"] ["level"] (1 = a line of the page of the item above) ["rest"]
 ##   Screens.NewMenu()                       the starting one
 ##   Screens.BuildMenu pMenu, pCard [, pRect]  draws it in group "ScreensMenu", inside pRect (empty: the whole card);
 ##                                           smaller when it would not fit. Screens.MenuNotes() says what to know
 ##   Screens.ClearMenu pCard                 gone
+##   Screens.MenuHost pTarget, pMessage      who hears a pick: the message, with the item's line and its id
+##   Screens.MenuKey(pKey)                   up, down, home, end (names or raw key numbers) move the lit item, return / enter
+##                                           pick it; true: the key was for the menu
+##   Screens.LightMenu pLine                 this item is lit (the host's mouseEnter); Screens.MenuLit() says which, 0: none
+##   Screens.MenuLineOf(pControl)            the line a control of the picture belongs to, 0: none
+##   Screens.PickMenu pLine                  as if picked; the host hears it a moment later (it may take the menu down)
+##   Screens.MenuPart(pEffect, "color" / "size" / "on")      one part of a shadow or glow
 ##   Screens.ReadMenu(pText) / Screens.MenuText(pMenu)      the file's text to a menu and back; lines it does not
 ##                                           know (comments, later steps) stay where they were. ["error"]: not a menu
 ##   Screens.LoadMenu(pFile) / Screens.SaveMenu pFile, pMenu   the result: empty, or why not
@@ -845,7 +854,8 @@ end Screens.GlowStep
 
 -------------------------------------------------------------------- menu screens from a file (s1-03 step 1)
 
-constant kMenuKeys = "screen,anchor,font,size,style,align,line height,color,item,gap"
+constant kMenuKeys = "screen,anchor,font,size,style,align,line height,color,shadow,glow,lit color,lit shadow,lit glow,item,gap"
+constant kMenuEffectMax = 40
 constant kMenuAnchors = "Top Left,Top Center,Top Right,Center Left,Center,Center Right,Bottom Left,Bottom Center,Bottom Right"
 constant kMenuStyles = "bold,italic,underline,3d"
 constant kMenuSizeMin = 6
@@ -853,6 +863,8 @@ constant kMenuSizeMax = 200
 constant kMenuHeightMax = 400
 
 local sFonts, sMenuNotes
+local sMenuNow, sMenuCard, sMenuRows, sMenuFit, sMenuLit      -- the menu on the screen: one at a time
+local sMenuTarget, sMenuMsg
 
 function Screens.NewMenu
    local tA, tLabel, i
@@ -863,6 +875,11 @@ function Screens.NewMenu
    put "center" into tA["align"]
    put "auto" into tA["height"]
    put kGreen into tA["color"]
+   put "0,80,0  size 6  off" into tA["shadow"]
+   put "0,200,0  size 10  off" into tA["glow"]
+   put "255,240,120" into tA["lit color"]
+   put "110,50,0  size 6  off" into tA["lit shadow"]
+   put "255,120,0  size 10" into tA["lit glow"]
    repeat for each item tLabel in "Continue,Screen,Sound,Controls,Restart,Exit"
       add 1 to i
       put tLabel into tA["items"][i]["label"]
@@ -893,8 +910,15 @@ function Screens.MenuNotes
 end Screens.MenuNotes
 
 command Screens.ClearMenu pCard
+   Screens.DropMenu pCard
+   put empty into sMenuCard
+   put empty into sMenuRows
+   put 0 into sMenuLit
+end Screens.ClearMenu
+
+command Screens.DropMenu pCard
    local tWas
-   if pCard is empty or not exists(pCard) then exit Screens.ClearMenu
+   if pCard is empty or not exists(pCard) then exit Screens.DropMenu
    if there is a group "ScreensMenu" of pCard then
       -- "unlock messages" would also undo the caller's lock (then the IDE hears of every button made: 30 times slower)
       put the lockMessages into tWas
@@ -902,7 +926,7 @@ command Screens.ClearMenu pCard
       delete group "ScreensMenu" of pCard
       set the lockMessages to tWas
    end if
-end Screens.ClearMenu
+end Screens.DropMenu
 
 command Screens.BuildMenu pMenu, pCard, pRect
    local tG, tFont, tStyle, t3D, tSize, tPitch, tRows, tName, tAt, tN, tWide, tTall, tDepth, tFree, tW, tH, tTop, tLeft, tFit, tMargin, tY, tWas, d, i
@@ -933,7 +957,7 @@ command Screens.BuildMenu pMenu, pCard, pRect
    lock screen
    put the lockMessages into tWas
    set the lockMessages to true
-   Screens.ClearMenu pCard
+   Screens.DropMenu pCard
    -- the group is the whole place, so a glow is never cut off at the words; placed before anything is in it
    reset the templateGroup
    create group "ScreensMenu" in pCard
@@ -953,6 +977,7 @@ command Screens.BuildMenu pMenu, pCard, pRect
             if pMenu["items"][tRows[i]]["label"] is empty then next repeat
             Screens.MenuWord tG, "ScreensMenuBack_" & tRows[i] & "_" & d, pMenu["items"][tRows[i]]["label"], tFont, tStyle, \
                   pMenu["align"], Screens.Darker(pMenu["color"])
+            set the uScreensLine of button ("ScreensMenuBack_" & tRows[i] & "_" & d) of tG to tRows[i]
          end repeat
       end repeat
    end if
@@ -1023,9 +1048,187 @@ command Screens.BuildMenu pMenu, pCard, pRect
       end repeat
    end repeat
    Screens.ResetTemplates
+   -- the lit item stays the lit one as long as it is there, else the nearest
+   put pMenu into sMenuNow
+   put pCard into sMenuCard
+   put tRows into sMenuRows
+   put min(1, tFit) into sMenuFit
+   put Screens.MenuNear(sMenuLit) into sMenuLit
+   repeat with i = 1 to tN
+      Screens.MenuDress tRows[i], tRows[i] is sMenuLit
+   end repeat
    set the lockMessages to tWas
    unlock screen
 end Screens.BuildMenu
+
+-------------------------------------------------------------------- the lit item, keys and picks (s1-05)
+
+command Screens.MenuHost pTarget, pMessage
+   put pTarget into sMenuTarget
+   put pMessage into sMenuMsg
+end Screens.MenuHost
+
+function Screens.MenuShown
+   if sMenuCard is empty or not exists(sMenuCard) then return false
+   return there is a group "ScreensMenu" of sMenuCard
+end Screens.MenuShown
+
+function Screens.MenuLit
+   if not Screens.MenuShown() then return 0
+   return sMenuLit
+end Screens.MenuLit
+
+function Screens.MenuLineOf pControl
+   local tLine
+   if pControl is empty or not exists(pControl) then return 0
+   put the uScreensLine of pControl into tLine
+   if tLine is an integer then return tLine
+   return 0
+end Screens.MenuLineOf
+
+-- can the arrows stop on it? Gaps and the lines of other pages: no
+function Screens.MenuCanLight pLine
+   local i
+   if pLine is not an integer then return false
+   repeat with i = 1 to the number of elements of sMenuRows
+      if sMenuRows[i] is pLine then return sMenuNow["items"][pLine]["label"] is not empty
+   end repeat
+   return false
+end Screens.MenuCanLight
+
+-- pLine, or the nearest the arrows can stop on (the one above first); 0: there is none
+function Screens.MenuNear pLine
+   local i, tBest, tFar
+   put 0 into tBest
+   if pLine is not an integer then put 0 into pLine
+   repeat with i = 1 to the number of elements of sMenuRows
+      if not Screens.MenuCanLight(sMenuRows[i]) then next repeat
+      if tBest is 0 or abs(sMenuRows[i] - pLine) < tFar then
+         put sMenuRows[i] into tBest
+         put abs(tBest - pLine) into tFar
+      end if
+   end repeat
+   return tBest
+end Screens.MenuNear
+
+-- only the two items that change are touched, so it is safe in an item's own message and quick over a game
+command Screens.LightMenu pLine
+   local tOld
+   if not Screens.MenuShown() then exit Screens.LightMenu
+   if pLine is sMenuLit or not Screens.MenuCanLight(pLine) then exit Screens.LightMenu
+   put sMenuLit into tOld
+   put pLine into sMenuLit
+   lock screen
+   if tOld > 0 then Screens.MenuDress tOld, false
+   Screens.MenuDress pLine, true
+   unlock screen
+end Screens.LightMenu
+
+-- the next item the arrows can stop on, pBy -1 or 1; the same one at the ends (as on the pause screen)
+function Screens.MenuNext pFrom, pBy
+   local i, tAt
+   repeat with i = 1 to the number of elements of sMenuRows
+      if sMenuRows[i] is pFrom then put i into tAt
+   end repeat
+   if tAt is empty then return pFrom
+   repeat forever
+      add pBy to tAt
+      if tAt < 1 or tAt > the number of elements of sMenuRows then return pFrom
+      if Screens.MenuCanLight(sMenuRows[tAt]) then return sMenuRows[tAt]
+   end repeat
+end Screens.MenuNext
+
+function Screens.MenuKey pKey
+   if not Screens.MenuShown() then return false
+   if sMenuLit is 0 then return false
+   switch pKey
+      case 65362
+      case "up"
+         Screens.LightMenu Screens.MenuNext(sMenuLit, -1)
+         return true
+      case 65364
+      case "down"
+         Screens.LightMenu Screens.MenuNext(sMenuLit, 1)
+         return true
+      case 65360
+      case "home"
+         Screens.LightMenu Screens.MenuNear(0)
+         return true
+      case 65367
+      case "end"
+         Screens.LightMenu Screens.MenuNear(the number of elements of sMenuNow["items"] + 1)
+         return true
+      case 65293
+      case 65421
+      case "return"
+      case "enter"
+         Screens.PickMenu sMenuLit
+         return true
+   end switch
+   return false
+end Screens.MenuKey
+
+command Screens.PickMenu pLine
+   if not Screens.MenuShown() or not Screens.MenuCanLight(pLine) then exit Screens.PickMenu
+   Screens.LightMenu pLine
+   send "Screens.TellPick pLine" to me in 0 milliseconds
+end Screens.PickMenu
+
+command Screens.TellPick pLine
+   if sMenuTarget is empty or sMenuMsg is empty then exit Screens.TellPick
+   if exists(sMenuTarget) then dispatch sMenuMsg to sMenuTarget with pLine, sMenuNow["items"][pLine]["id"]
+end Screens.TellPick
+
+-- one item in its Normal or its Lit look. Shadow and glow go on the control that lies deepest: on a 3D menu a glow on the
+-- words themselves would cover the dark copies
+command Screens.MenuDress pLine, pLit
+   local tG, tLook, tBase, tName, d
+   put the long id of group "ScreensMenu" of sMenuCard into tG
+   put "ScreensMenu_" & pLine into tBase
+   if there is not a button tBase of tG then exit Screens.MenuDress
+   if pLit then put "lit " into tLook
+   set the foregroundColor of button tBase of tG to sMenuNow[tLook & "color"]
+   repeat with d = 1 to 5
+      put "ScreensMenuBack_" & pLine & "_" & d into tName
+      if there is not a button tName of tG then exit repeat
+      set the foregroundColor of button tName of tG to Screens.Darker(sMenuNow[tLook & "color"])
+      put tName into tBase
+   end repeat
+   set the dropShadow of button tBase of tG to Screens.MenuEffect("shadow", sMenuNow[tLook & "shadow"])
+   set the outerGlow of button tBase of tG to Screens.MenuEffect("glow", sMenuNow[tLook & "glow"])
+end Screens.MenuDress
+
+-- the engine's own settings for a shadow or glow; empty: none. Smaller with a menu that was drawn smaller to fit
+function Screens.MenuEffect pKind, pValue
+   local tA, tSize
+   if not Screens.MenuPart(pValue, "on") then return empty
+   put max(1, round(Screens.MenuPart(pValue, "size") * sMenuFit)) into tSize
+   put Screens.MenuPart(pValue, "color") into tA["color"]
+   put "normal" into tA["blendMode"]
+   put 255 into tA["opacity"]
+   put "gaussian" into tA["filter"]
+   put tSize into tA["size"]
+   if pKind is "shadow" then
+      put 0 into tA["spread"]
+      put tSize into tA["distance"]
+      put 45 into tA["angle"]
+   else
+      put 64 into tA["spread"]
+   end if
+   return tA
+end Screens.MenuEffect
+
+function Screens.MenuPart pValue, pPart
+   switch pPart
+      case "color"
+         return word 1 of pValue
+      case "size"
+         return word 3 of pValue
+      case "on"
+         return pValue is not empty and word 4 of pValue is not "off"
+   end switch
+   return empty
+end Screens.MenuPart
 
 -- one see-through button holding a menu line's words; it is the new button
 command Screens.MenuWord pGroup, pName, pLabel, pFont, pStyle, pAlign, pColor
@@ -1169,7 +1372,7 @@ end Screens.Column
 function Screens.MenuText pMenu
    local tOut, tKey, tValue, tPath, tLevel, tRest, i
    put Screens.MenuIds(pMenu) into pMenu
-   repeat for each item tKey in "screen,anchor,font,size,style,align,line height,color"
+   repeat for each item tKey in "screen,anchor,font,size,style,align,line height,color,shadow,glow,lit color,lit shadow,lit glow"
       switch tKey
          case "screen"
             put 1 into tValue
@@ -1317,7 +1520,7 @@ end Screens.Columns
 
 -- a setting's value as we keep it, or empty when it makes no sense (the tool asks here too)
 function Screens.MenuCheck pKey, pValue
-   local tItem, tOut
+   local tItem, tOut, tStart, tColor, tSize, tOn
    put Screens.OneSpace(pValue) into pValue
    switch pKey
       case "screen"
@@ -1338,7 +1541,41 @@ function Screens.MenuCheck pKey, pValue
          if pValue is "auto" then return "auto"
          if pValue is an integer and pValue >= kMenuSizeMin and pValue <= kMenuHeightMax then return pValue
          return empty
+      case "shadow"
+      case "glow"
+      case "lit shadow"
+      case "lit glow"
+         -- in any order: a colour, size n, on / off; what is not there is as a new menu has it
+         if pValue is empty then return empty
+         repeat while pValue contains (comma & space) or pValue contains (space & comma)
+            replace (comma & space) with comma in pValue
+            replace (space & comma) with comma in pValue
+         end repeat
+         put Screens.NewMenu() into tStart
+         put Screens.MenuPart(tStart[pKey], "color") into tColor
+         put Screens.MenuPart(tStart[pKey], "size") into tSize
+         put "on" into tOn
+         repeat for each word tItem in pValue
+            if tOut is "size" then
+               if not (tItem is an integer and tItem >= 1 and tItem <= kMenuEffectMax) then return empty
+               put tItem into tSize
+               put empty into tOut
+            else if tItem is "size" then
+               put "size" into tOut
+            else if tItem is "on" or tItem is "off" then
+               put toLower(tItem) into tOn
+            else if tItem is a color and the number of items of tItem is 3 then
+               put tItem into tColor
+            else
+               return empty
+            end if
+         end repeat
+         if tOut is "size" then return empty
+         put tColor & "  size" && tSize into tOut
+         if tOn is "off" then put "  off" after tOut
+         return tOut
       case "color"
+      case "lit color"
          replace space with empty in pValue
          if pValue is a color and the number of items of pValue is 3 then return pValue
          return empty

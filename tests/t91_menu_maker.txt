@@ -76,6 +76,44 @@ try
    put T91.F("Mk.Menu") into tA
    put ck("anchor: Center, once", tA["anchor"], "Center") & return after tLog
    put ck("anchor menu: the one in use is ticked", line 7 of T91.F("Mk.AnchorMenu"), tab & "!cCenter") & return after tLog
+   ---------------------------------------------------------------- colours, the lit look (s1-05)
+   dispatch "Mk.New" to stack tS
+   send "mouseUp 1" to button "On_Glow" of tC
+   put T91.F("Mk.Menu") into tA
+   put ck("glow on, the rest alone", tA["glow"] & "/" & tA["lit glow"] & "/" & tA["shadow"], "0,200,0  size 10/255,120,0  size 10/0,80,0  size 6  off") & return after tLog
+   put ck("glow: its button is lit", the backgroundColor of button "On_Glow" of tC is the backgroundColor of button "Look_normal" of tC, true) & return after tLog
+   send "arrowKey up" to field "Size_Shadow" of tC
+   put T91.F("Mk.Menu") into tA
+   put ck("a size stepped turns it on", tA["shadow"] & "/" & field "Size_Shadow" of tC, "0,80,0  size 7/7") & return after tLog
+   send "mouseUp 1" to button "On_Shadow" of tC
+   dispatch "Mk.BoxTyped" to stack tS with "Size_Shadow", "7", true
+   put T91.F("Mk.Menu") into tA
+   put ck("off, and leaving the box alone keeps it off", tA["shadow"], "0,80,0  size 7  off") & return after tLog
+   dispatch "Mk.BoxTyped" to stack tS with "Size_Shadow", "99", true
+   put ck("a size too big goes back", field "Size_Shadow" of tC, 7) & return after tLog
+   send "mouseUp 1" to button "Look_lit" of tC
+   put ck("Lit: boxes and swatches are the lit ones", the backgroundColor of button "Color_color" of tC & "/" & field "Size_Shadow" of tC, "255,240,120/6") & return after tLog
+   dispatch "Mk.SetColor" to stack tS with "color", "1,2,3"
+   dispatch "Mk.SetColor" to stack tS with "Shadow", "4,5,6"
+   put T91.F("Mk.Menu") into tA
+   put ck("Lit: only the lit look changes", tA["color"] & "/" & tA["lit color"] & "/" & tA["lit shadow"], "128,255,128/1,2,3/4,5,6  size 6") & return after tLog
+   put ck("and the picture shows it", the foregroundColor of button "ScreensMenu_1" of group "ScreensMenu" of tC, "1,2,3") & return after tLog
+   send "mouseUp 1" to button "Look_normal" of tC
+   focus on nothing
+   send "arrowKey down" to card "Maker" of stack tS
+   put ck("arrow keys: the lit item", Screens.MenuLit(), 2) & return after tLog
+   send "returnKey" to card "Maker" of stack tS
+   wait 50 milliseconds with messages
+   put ck("Return picks it, and says so", field "Status" of tC contains "Picked: Screen", true) & return after tLog
+   send "mouseEnter" to button "ScreensMenu_4" of group "ScreensMenu" of tC
+   put ck("the mouse lights what it is on", Screens.MenuLit(), 4) & return after tLog
+   send "mouseUp 1" to button "ScreensMenu_6" of group "ScreensMenu" of tC
+   wait 50 milliseconds with messages
+   put ck("a click picks", Screens.MenuLit() & (field "Status" of tC contains "Picked: Exit"), "6true") & return after tLog
+   put ck("nothing new over the font list", the layer of field "FontList" of tC > the layer of field "Size_Glow" of tC, true) & return after tLog
+   put the number of controls of tC into tV
+   dispatch "Mk.AddNew" to stack tS
+   put ck("added once", the number of controls of tC, tV) & return after tLog
    ---------------------------------------------------------------- the list
    dispatch "Mk.New" to stack tS
    put ck("New", field "List" of tC & T91.F("Mk.Changed"), T91.L("Continue,Screen,Sound,Controls,Restart,Exit") & "false") & return after tLog

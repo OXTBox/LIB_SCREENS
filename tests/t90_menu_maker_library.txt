@@ -98,7 +98,7 @@ try
    put Screens.SetMenuList(tA, "Continue" & return & "Sound" & return & tab & "Music up" & return & tab & "Music up" & return & return & "Über" & return & "Save As...") into tA
    put Screens.MenuText(tA) into tT
    put tT & return into url ("binfile:" & tOut & "/shown.txt")
-   put ckText("file: ids", line 9 to 15 of tT, \
+   put ckText("file: ids", line 14 to 20 of tT, \
          "item         continue            Continue" & return & \
          "item         sound               Sound" & return & \
          "item         sound/musicup       Music up" & return & \
@@ -123,13 +123,58 @@ try
    put ck("by hand: one space is enough", tB["font"] & tB["color"], "Impact, Arial255,0,0") & return after tLog
    put ck("by hand: three items", tB["items"][1]["label"] & "/" & tB["items"][2]["label"] & "/" & tB["items"][3]["label"], "Continue/Exit/Quit now") & return after tLog
    put Screens.MenuText(tB) into tT
-   repeat for each item tItem in "# my pause,title      PAUSED,lit glow   255~120~0  size 10,# the first,# the end"
+   repeat for each item tItem in "# my pause,title      PAUSED,lit glow     255~120~0  size 10,# the first,# the end"
       replace "~" with comma in tItem
       put ck("kept: " & tItem, tItem is among the lines of tT, true) & return after tLog
    end repeat
    put ck("kept: what an item does", tT contains "Quit now            do: exit  grey", true) & return after tLog
    put ck("kept in place", line 1 of tT & "/" & (lineOffset("# the first", tT) = lineOffset("item ", tT) - 1) & "/" & the last line of tT, "# my pause/true/# the end") & return after tLog
    put ckText("written twice, the same", Screens.MenuText(Screens.ReadMenu(tT)), tT) & return after tLog
+   -- shadow, glow and the lit look in a file
+   put Screens.ReadMenu("screen 1" & return & "glow  size 4  1, 2, 3" & return & "shadow off" & return & "lit shadow  9,9,9" & return & "lit glow  size 99" & return & "lit color 1,2,3" & return & "item a") into tB
+   put ck("effects: any order", tB["glow"], "1,2,3  size 4") & return after tLog
+   put ck("effects: off keeps color and size", tB["shadow"], "0,80,0  size 6  off") & return after tLog
+   put ck("effects: a color alone is on", tB["lit shadow"], "9,9,9  size 6") & return after tLog
+   put ck("effects: too big is named", (tB["notes"] contains "line 5: lit glow") & tB["lit glow"], "true255,120,0  size 10") & return after tLog
+   put ck("lit color", tB["lit color"], "1,2,3") & return after tLog
+   put ckText("effects: written twice, the same", Screens.MenuText(Screens.ReadMenu(Screens.MenuText(tB))), Screens.MenuText(tB)) & return after tLog
+   ---------------------------------------------------------------- the lit item
+   put Screens.SetMenuList(Screens.NewMenu(), "A" & return & return & "B" & return & tab & "B1" & return & "C") into tB
+   put "9,9,9  size 7" into tB["shadow"]
+   Screens.ClearMenu tC
+   put ck("no menu: no key taken", Screens.MenuKey("down") & Screens.MenuLit(), "false0") & return after tLog
+   Screens.BuildMenu tB, tC
+   put the long id of group "ScreensMenu" of tC into tG
+   put ck("the first is lit", Screens.MenuLit() & "/" & the foregroundColor of button "ScreensMenu_1" of tG & "/" & the foregroundColor of button "ScreensMenu_3" of tG, "1/255,240,120/128,255,128") & return after tLog
+   put the outerGlow of button "ScreensMenu_1" of tG into tE
+   put ck("its glow", tE["color"] && tE["size"], "255,120,0 10") & return after tLog
+   put ck("the others have none", the outerGlow of button "ScreensMenu_3" of tG, empty) & return after tLog
+   put the dropShadow of button "ScreensMenu_3" of tG into tE
+   put ck("the others' shadow, the lit one none", tE["size"] & the dropShadow of button "ScreensMenu_1" of tG, 7) & return after tLog
+   get Screens.MenuKey("up")
+   put ck("up at the top stays, and is taken", it & Screens.MenuLit(), "true1") & return after tLog
+   get Screens.MenuKey(65364)
+   put ck("down: over the gap", Screens.MenuLit() & "/" & the foregroundColor of button "ScreensMenu_1" of tG & the outerGlow of button "ScreensMenu_1" of tG, "3/128,255,128") & return after tLog
+   get Screens.MenuKey("down")
+   put ck("down: over the page's line", Screens.MenuLit(), 5) & return after tLog
+   get Screens.MenuKey("home")
+   put Screens.MenuLit() into tE
+   get Screens.MenuKey("end")
+   put ck("home and end", tE & Screens.MenuLit(), 15) & return after tLog
+   put ck("left is not for the menu", Screens.MenuKey("left"), false) & return after tLog
+   Screens.LightMenu 2
+   put ck("a gap can't be lit", Screens.MenuLit(), 5) & return after tLog
+   put "bold,3d" into tB["style"]
+   Screens.BuildMenu tB, tC
+   put the long id of group "ScreensMenu" of tC into tG
+   put the outerGlow of button "ScreensMenuBack_5_3" of tG into tE
+   put ck("made anew: still lit; 3D: the glow is on the deepest copy", Screens.MenuLit() & tE["size"] & the outerGlow of button "ScreensMenu_5" of tG, 510) & return after tLog
+   put ck("a 3D copy belongs to its line", Screens.MenuLineOf(the long id of button "ScreensMenuBack_5_3" of tG), 5) & return after tLog
+   Screens.BuildMenu Screens.SetMenuList(tB, "A" & return & "B"), tC
+   put ck("its line gone: the nearest", Screens.MenuLit(), 2) & return after tLog
+   Screens.BuildMenu Screens.SetMenuList(tB, empty), tC
+   put ck("an empty menu: none, no error", Screens.MenuLit() & Screens.MenuKey("down"), "0false") & return after tLog
+   Screens.ClearMenu tC
    put ck("another file is refused", item 1 of the keys of Screens.ReadMenu("hello" & return & "item  a  b"), "error") & return after tLog
    put Screens.ReadMenu("screen 2" & return & "item a") into tB
    put ck("a newer file is refused", tB["error"] contains "newer", true) & return after tLog

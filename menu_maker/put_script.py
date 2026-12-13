@@ -4,6 +4,7 @@
     python3 -I put_script.py
 
 The stack holds the window's layout, which the owner may change and save: only its script is replaced here, never a control.
+A later step's new controls are added once (Mk.AddNew in the script), in free places.
 No stack there: it is made, and the script builds the window once (Mk.Build).
 When the script IN the stack was changed since the last put (someone edited it in the IDE), nothing is replaced: that script is
 written to maker_script_FROM_STACK.livecodescript; bring its changes into maker_script.livecodescript, then run with --over.
@@ -47,11 +48,19 @@ if not tOld then
    go card "Maker"
    set the visible of stack tS to true
 end if
+put the number of controls of card "Maker" of stack tS into tCount
+if tOld then
+   set the defaultStack to tS
+   dispatch "Mk.AddNew" to stack tS
+end if
+put the number of controls of card "Maker" of stack tS - tCount into tCount
 set the uPutScript of stack tS to base64Encode(sha1Digest(the script of stack tS))
 save stack tS as tFile
 if the result is not empty then put "NOT SAVED: " & the result & return
 if tOld then
-   put "script put into the stack, its controls untouched" & return
+   put "script put into the stack, its controls untouched" into tSaid
+   if tCount > 0 then put ", " & tCount & " new ones added" after tSaid
+   put tSaid & return
 else
    put "new stack built, " & the number of controls of card "Maker" of stack tS & " controls" & return
 end if

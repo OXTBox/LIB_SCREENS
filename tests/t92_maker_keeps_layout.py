@@ -54,4 +54,24 @@ out = put(); ck('a script edited in the stack stops it', out.startswith('STOPPED
 f = M + '/maker_script_FROM_STACK.livecodescript'
 ck('and is handed over', os.path.exists(f) and open(f).read().rstrip().endswith('-- edited in the IDE'))
 ck('--over puts ours in', 'untouched' in put('--over'))
+# s1-05: the owner's stack from before the colours gets them, its own controls stay; one that is deleted stays away
+ALL = f'''go invisible stack "{S}"
+repeat with i = 1 to the number of controls of card 1 of this stack
+if the long id of control i of card 1 of this stack contains "of group" or the short name of control i of card 1 of this stack is "ScreensMenu" then next repeat
+put the short name of control i of card 1 of this stack && the rect of control i of card 1 of this stack & return after tLog
+end repeat'''
+open(S, 'wb').write(subprocess.run(['git', '-C', L, 'show', 'df63d3a:menu_maker/Menu_Screen_Maker.livecode'], capture_output=True).stdout)
+RECTS = ALL.split('\n', 1)[1]
+was = set(x('beyond', f'local i\nput empty into tLog\nlock messages\ngo invisible stack "{S}"\n' + RECTS).split('\n'))
+out = put(); ck('the older stack gets the new controls', '13 new ones' in out, out)
+now = set(x('beyond', 'local i\n' + ALL).split('\n'))
+ck('every older control is where it was', len(was) > 25 and was <= now and len(now - was) == 13, f'{len(was)} {was - now} {now - was}')
+out = put(); ck('a second time adds nothing', out.endswith('untouched'), out)
+x('beyond', f'''go invisible stack "{S}"
+delete button "Color_Glow" of card 1 of this stack
+save this stack''')
+put()
+got = x('lc963', f'''go invisible stack "{S}"
+put there is a button "Color_Glow" of card 1 of this stack into tLog''')
+ck('a control the owner deletes stays away, and it still opens', got == 'false', got)
 print('FAILED %d' % bad if bad else 'ALL PASS')
