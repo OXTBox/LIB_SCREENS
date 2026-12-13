@@ -965,6 +965,9 @@ end menuPick
 
 command Mk.Picked pFor, pItem
    if pFor is "anchor" then
+      -- should an engine hand over the tick's mark with the words
+      replace "!c" with empty in pItem
+      replace "!n" with empty in pItem
       replace "|" with space in pItem
       if pItem is "Center Center" then put "Center" into pItem
       Mk.Set "anchor", pItem

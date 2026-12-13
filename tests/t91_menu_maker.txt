@@ -69,6 +69,8 @@ try
    put ck("font list closed by the same button", the visible of field "FontList" of tC, false) & return after tLog
    dispatch "Mk.Picked" to stack tS with "anchor", "Bottom|Right"
    put ck("anchor", the label of button "Anchor" of tC, "Bottom Right   v") & return after tLog
+   dispatch "Mk.Picked" to stack tS with "anchor", "Top|!nLeft"
+   put ck("anchor: a tick's mark in the pick is no matter", the label of button "Anchor" of tC, "Top Left   v") & return after tLog
    dispatch "Mk.Picked" to stack tS with "anchor", "Center|Center"
    put T91.F("Mk.Menu") into tA
    put ck("anchor: Center, once", tA["anchor"], "Center") & return after tLog
