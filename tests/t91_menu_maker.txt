@@ -6,7 +6,7 @@ put $HOME & "/projects/LIB_SCREENS/" into tP
 put tP & "tests/_out_t91" into tOut
 if there is not a folder tOut then create folder tOut
 try
-   go invisible stack (tP & "menu_maker/Menu_Screen_Maker.livecodescript")
+   go invisible stack (tP & "menu_maker/Menu_Screen_Maker.livecode")
    put "Menu_Screen_Maker" into tS
    set the defaultStack to tS
    put the long id of card "Maker" of stack tS into tC
@@ -14,7 +14,7 @@ try
    put ck("window", the width of stack tS & "x" & the height of stack tS & " scale " & the scaleFactor of stack tS, "1320x650 scale 1") & return after tLog
    put ck("picture 900 x 600, real size", the rect of group "ScreensMenu" of tC, "410,40,1310,640") & return after tLog
    put ck("starts with the owner's six lines", the number of lines of field "List" of tC, 6) & return after tLog
-   put ck("the list's own bar, 12 thick", the hScrollbar of field "List" of tC & the scrollbarWidth of field "List" of tC, "true12") & return after tLog
+   put ck("the owner's list: an upright bar, 12 thick", the vScrollbar of field "List" of tC & the hScrollbar of field "List" of tC & the scrollbarWidth of field "List" of tC, "truefalse12") & return after tLog
    put ck("nothing to save yet", T91.F("Mk.Changed"), false) & return after tLog
    -- nothing over the edge or on top of each other
    repeat with i = 1 to the number of controls of tC
@@ -79,12 +79,10 @@ try
    ---------------------------------------------------------------- the list
    dispatch "Mk.New" to stack tS
    put ck("New", field "List" of tC & T91.F("Mk.Changed"), T91.L("Continue,Screen,Sound,Controls,Restart,Exit") & "false") & return after tLog
-   dispatch "Mk.GoLine" to stack tS with 3
-   send "mouseUp 1" to button "LineMore" of tC
-   put ck("+ : under the line", line 4 of field "List" of tC & "/" & field "LineNow" of tC, "New item/4 of 7") & return after tLog
    dispatch "Mk.ListTyped" to stack tS with T91.L("Continue,Screen,Sound,Music,Controls,Restart,Exit")
    put ck("typed: in the picture", the label of button "ScreensMenu_4" of group "ScreensMenu" of tC, "Music") & return after tLog
    put Screens.MenuList(T91.F("Mk.Menu")) into field "List" of tC
+   dispatch "Mk.GoLine" to stack tS with 4
    dispatch "Mk.Set" to stack tS with "font", "DejaVu Sans"     -- one this machine has: a missing font is said first
    dispatch "Mk.Indent" to stack tS with 1
    put ck("indented: a page line", field "List" of tC, T91.L("Continue,Screen,Sound,>Music,Controls,Restart,Exit")) & return after tLog
@@ -101,21 +99,16 @@ try
    dispatch "Mk.GoLine" to stack tS with 2
    send "mouseUp 1" to button "LineDown" of tC
    put ck("v : stays on its page", field "List" of tC, T91.L("Sound,>Music,Continue,Screen,Controls,Restart,Exit")) & return after tLog
-   dispatch "Mk.GoLine" to stack tS with 1
-   send "mouseUp 1" to button "LineLess" of tC
-   put ck("- : goes with its page", field "List" of tC, T91.L("Continue,Screen,Controls,Restart,Exit")) & return after tLog
-   repeat 7 times
-      send "mouseUp 1" to button "LineLess" of tC
-   end repeat
-   put ck("- : down to nothing, no error", field "List" of tC & the number of controls of group "ScreensMenu" of tC, 0) & return after tLog
-   send "mouseUp 1" to button "LineMore" of tC
-   put ck("+ : from nothing", field "List" of tC, "New item") & return after tLog
+   dispatch "Mk.ListTyped" to stack tS with empty
+   put ck("an emptied list is no error", the number of controls of group "ScreensMenu" of tC, 0) & return after tLog
+   send "mouseUp 1" to button "LineUp" of tC
+   dispatch "Mk.ListTyped" to stack tS with "One"
    dispatch "Mk.WholeList" to stack tS with ("Easy" & return & "Hard" & return & return), "a test"
    put ck("a whole list", field "List" of tC, T91.L("Easy,Hard")) & return after tLog
    dispatch "Mk.WholeList" to stack tS with empty, "the clipboard"
    put ck("an empty clipboard changes nothing", field "List" of tC, T91.L("Easy,Hard")) & return after tLog
    dispatch "Mk.PutBack" to stack tS
-   put ck("put back", field "List" of tC, "New item") & return after tLog
+   put ck("put back", field "List" of tC, "One") & return after tLog
    ---------------------------------------------------------------- keys
    send "arrowKey right" to card "Maker" of stack tS
    put ck("an arrow key stays on the card", the short name of this card, "Maker") & return after tLog

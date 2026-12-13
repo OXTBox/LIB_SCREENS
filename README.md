@@ -21,11 +21,14 @@ Test: `python3 -I ~/projects/OXT-BEYOND/tests/oxt_headless.py --engine both test
 height and anchor, see it at the game's real size (900 x 600), save it as a text file. Step 1 of `MENU_SCREEN_MAKER_PLAN.md`:
 no colours or glows yet, and no game loads these files yet. An example: `Data/Default/MyGame/Screens/Example.txt`.
 
+The window is kept in `Menu_Screen_Maker.livecode`: move and size its controls in the IDE, save, and they stay. Its script is the text file
+`menu_maker/maker_script.livecodescript`; `python3 -I menu_maker/put_script.py` puts it into the stack and touches no control.
+
 The picture is drawn by the library, with the call a game will use:
 
     put Screens.LoadMenu("<path>/Example.txt") into tMenu
     Screens.BuildMenu tMenu, the long id of this card      -- group "ScreensMenu"; Screens.ClearMenu takes it away
 
-Tests: `tests/t90_menu_maker_library.txt`, `tests/t91_menu_maker.txt`.
+Tests: `tests/t90_menu_maker_library.txt`, `tests/t91_menu_maker.txt`, `tests/t92_maker_keeps_layout.py`.
 
 License: GPL-3.0 (see LICENSE).

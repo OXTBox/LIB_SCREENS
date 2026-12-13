@@ -93,9 +93,15 @@ small changes. These are made another way, straight from the originals; s1-09 is
   first; a game joins by answering them.
 - **s1-19.** Known gap: a stack's GIF stands still in the Python window (first frame only).
 
-## Questions (the default is used until the owner says otherwise)
+## The owner's answers (13 Dec)
 
-1. **The game list's name?** Default: GameList in the files, GAMES on the screen.
-2. **Which games are in it?** Default: all that have a style in `game_styles.txt` except "tests"; Comfy games later.
-3. **Same program or a new one for each game?** Default: the same program, so the list comes back when a game ends.
-4. **Does it take the Vibecode3D Library's place one day?** Default: no, it stays beside it.
+1. The list is called **GAMES** on the screen.
+2. In it: every game with a style in `game_styles.txt`, except "tests"; Comfy games later.
+3. A game opens in the same program, so the list comes back when it ends.
+4. It does not take the Library's place: it is "a type of player but not always the best type of player for the job".
+
+## Done
+
+- **s1-04** (13 Dec): the tool is `menu_maker/Menu_Screen_Maker.livecode`, its script `maker_script.livecodescript`, put in with `put_script.py`.
+  The - and + buttons are gone (the owner: typing does it); the list is 250,40,400,220, text 15, an upright bar 12 thick.
+  A later step that needs new controls adds only those, once, and never moves what is there.

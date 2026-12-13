@@ -1,18 +1,20 @@
-script "Menu_Screen_Maker"
 ######################################################################################
 ## MENU SCREEN MAKER  (LIB_SCREENS, Sunday, December 13, 2026, Claude Opus, from the owner's sketch
 ## Example_Menu_Screen_Maker; the plan is ../MENU_SCREEN_MAKER_PLAN.md, this is its step 1)
 ## Type a game's on-screen menu as a list, pick the look, see it as the game will show it, save it.
 ##
-## LIST   a line is an item, an empty line a gap. - + ^ v take out, add, move the line the cursor is in.
+## LIST   a line is an item, an empty line a gap. ^ v move the line the cursor is in.
 ##        Tab indents a line (a page of the item above: those pages come in step 3), Shift-Tab takes it back
 ## LOOK   font, size, B I U 3D, align, line height, anchor. Up / Down in a box steps its value
 ## FILE   New, Load, Save, Save As, List > Import / Paste / Put back, About, Exit (Ctrl N, O, S too)
+## THIS FILE is the script of Menu_Screen_Maker.livecode, which holds the window: the owner moves and sizes its
+##        controls there and saves. `python3 -I put_script.py` puts this text into it and touches nothing else.
+##        So: only Mk.Build may place or style a control, and it runs once, when there is no window yet.
 ## NEEDS  ../default/lib_screens.livecodescript: it draws the picture (Screens.BuildMenu), and a game will
 ##        call the same handler, so what you see here is what the game shows
 ## ENGINE plain xTalk controls on a card: NOT Vibecode3D (Engine 1), NOT xRay (Engine 2)
 ##
-## Every control's work is one Mk. command that takes its values (Mk.Set, Mk.ListTyped, Mk.AddLine, Mk.LoadFile,
+## Every control's work is one Mk. command that takes its values (Mk.Set, Mk.ListTyped, Mk.MoveLine, Mk.LoadFile,
 ## Mk.SaveFile...); the dialogs are only in Mk.FilePick and Mk.MayLeave, so tests call the rest without a window.
 ######################################################################################
 
@@ -49,9 +51,7 @@ local sPopupFor
 on preOpenStack
    local tWhy
    set the title of me to "FOR OWNER | Menu Screen Maker: type the list, pick the look"
-   set the rect of me to 200, 32, 200 + kW, 32 + kH
-   set the resizable of me to false
-   set the backgroundColor of me to kBg
+   set the topLeft of me to 200, 32
    put Mk.UseScreens() into tWhy
    if tWhy is not empty then
       answer tWhy
@@ -182,6 +182,9 @@ command Mk.Build
    set the defaultStack to the short name of me
    lock screen
    lock messages
+   set the rect of me to 200, 32, 200 + kW, 32 + kH
+   set the resizable of me to false
+   set the backgroundColor of me to kBg
    set the name of card 1 of me to "Maker"
    go card "Maker"
    -- the bar
@@ -226,20 +229,16 @@ command Mk.Build
    get Mk.Label("L_Anchor", "Anchor", "4,194,84,218", "right")
    get Mk.Button("Anchor", "Center", "90,194,234,218", "Where on the screen the menu sits")
    -- the list
-   get Mk.Button("LineLess", "-", "250,8,274,32", "Take this line out")
-   get Mk.Button("LineMore", "+", "274,8,298,32", "Add a line under this one")
-   get Mk.Button("LineUp", "^", "304,8,328,32", "Move this line up")
-   get Mk.Button("LineDown", "v", "328,8,352,32", "Move this line down")
+   get Mk.Button("LineUp", "^", "250,8,274,32", "Move this line up")
+   get Mk.Button("LineDown", "v", "274,8,298,32", "Move this line down")
    get Mk.Label("LineNow", empty, "352,8,406,32", "right")
    set the textSize of field "LineNow" to 11
-   get Mk.Field("List", "250,40,400,480", empty)
-   set the textSize of field "List" to 16
-   set the textHeight of field "List" to 24
+   get Mk.Field("List", "250,40,400,220", empty)
+   set the textSize of field "List" to 15
+   set the textHeight of field "List" to 22
    set the fixedLineHeight of field "List" to true
    set the tabStops of field "List" to 20
-   set the vScrollbar of field "List" to false
-   -- the owner, 13 Dec: a smaller list, with a thin bar to reach the end of long lines
-   set the hScrollbar of field "List" to true
+   set the vScrollbar of field "List" to true        -- the owner's numbers, 13 Dec
    set the scrollbarWidth of field "List" to 12
    -- the picture: the game's window, at its real size
    Mk.Template "graphic"
@@ -275,7 +274,7 @@ command Mk.BuildAbout
    put "Sunday, December 13, 2026" & return & "Menu_Screen_Maker" & return & "Menu Screen Maker (step 1: the list and its look)" & return & return & \
          "Makes the menus a game shows on its screen: type the list, pick the look, see it at the size the game shows it, save it." & return & return & \
          "-  Type in the list: a line is an item, an empty line is a gap" & return & \
-         "-  - + ^ v above it take out, add and move the line the cursor is in" & return & \
+         "-  ^ v above it move the line the cursor is in up and down" & return & \
          "-  Tab indents a line: it will be on a page of the item above it (those pages come in a later step)" & return & \
          "-  Up and Down in the Font, Size and Line height boxes step through them" & return & \
          "-  File > Save keeps it as a text file you can also edit by hand (Ctrl S; Ctrl O loads, Ctrl N starts over)" & return & return & \
@@ -384,18 +383,13 @@ function Mk.BlockEnd pLine
    return tEnd
 end Mk.BlockEnd
 
--- the items in another order (a comma list of line numbers; "new" is a new item as deep as pLevel)
-command Mk.Order pOrder, pLevel
+-- the items in another order (a comma list of line numbers)
+command Mk.Order pOrder
    local tItems, tNew, tNum, i
    put sMenu["items"] into tItems
    repeat for each item tNum in pOrder
       add 1 to i
-      if tNum is "new" then
-         put "New item" into tNew[i]["label"]
-         put pLevel into tNew[i]["level"]
-      else
-         put tItems[tNum] into tNew[i]
-      end if
+      put tItems[tNum] into tNew[i]
    end repeat
    put tNew into sMenu["items"]
    put Screens.MenuLevels(sMenu) into sMenu
@@ -412,31 +406,6 @@ end Mk.Range
 command Mk.GoLine pLine
    put max(1, min(pLine, Mk.Count())) into sLine
 end Mk.GoLine
-
-command Mk.AddLine
-   local tEnd, tLevel
-   put empty into sSay
-   if Mk.Count() is 0 then
-      Mk.Order "new", 0
-      put 1 into sLine
-   else
-      put Mk.BlockEnd(sLine) into tEnd
-      put sMenu["items"][sLine]["level"] into tLevel
-      Mk.Order Mk.Range(1, tEnd) & "new," & Mk.Range(tEnd + 1, Mk.Count()), tLevel
-      put tEnd + 1 into sLine
-   end if
-   Mk.FillList
-   Mk.Show
-end Mk.AddLine
-
-command Mk.RemoveLine
-   if Mk.Count() is 0 then exit Mk.RemoveLine
-   put empty into sSay
-   Mk.Order Mk.Range(1, sLine - 1) & Mk.Range(Mk.BlockEnd(sLine) + 1, Mk.Count())
-   Mk.GoLine sLine
-   Mk.FillList
-   Mk.Show
-end Mk.RemoveLine
 
 -- -1: above the line before it, 1: below the one after it, taking its own indented lines along; stays on its page
 command Mk.MoveLine pBy
@@ -515,20 +484,9 @@ command Mk.FillList
    unlock screen
 end Mk.FillList
 
--- the cursor back in the line a button worked on (pWhole: its words chosen, to type over)
-command Mk.SelectLine pWhole
-   local tLine, tStart
-   if Mk.Count() is 0 then exit Mk.SelectLine
-   put line sLine of field "List" of sC into tLine
-   put 1 into tStart
-   repeat while char tStart of tLine is tab
-      add 1 to tStart
-   end repeat
-   if pWhole is true and tLine is not empty then
-      select char tStart to -1 of line sLine of field "List" of sC
-   else
-      select after line sLine of field "List" of sC
-   end if
+-- the cursor back in the line a button worked on
+command Mk.SelectLine
+   if Mk.Count() > 0 then select after line sLine of field "List" of sC
 end Mk.SelectLine
 
 -------------------------------------------------------------------- showing it all
@@ -755,14 +713,6 @@ on mouseUp pButton
          end if
          set the text of field "Height" of sC to Mk.BoxValue("Height")
          break
-      case "LineLess"
-         Mk.RemoveLine
-         Mk.SelectLine
-         break
-      case "LineMore"
-         Mk.AddLine
-         Mk.SelectLine true
-         break
       case "LineUp"
          Mk.MoveLine -1
          Mk.SelectLine
@@ -898,6 +848,8 @@ on escapeKey
 end escapeKey
 
 on commandKeyDown pKey
+   -- with the edit tool the keys are the IDE's: Ctrl S there saves this window, not the menu
+   if the tool is not "browse tool" then pass commandKeyDown
    switch pKey
       case "s"
          Mk.FilePick "Save"
