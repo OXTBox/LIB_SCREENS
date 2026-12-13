@@ -18,8 +18,8 @@ Test: `python3 -I ~/projects/OXT-BEYOND/tests/oxt_headless.py --engine both test
 ## Menu Screen Maker
 
 `menu_maker/Menu_Screen_Maker_Launcher.livecode` opens the tool: type a menu as a list, pick font, size, style, align, line
-height and anchor, see it at the game's real size (900 x 600), save it as a text file. Step 1 of `MENU_SCREEN_MAKER_PLAN.md`:
-no colours or glows yet, and no game loads these files yet. An example: `Data/Default/MyGame/Screens/Example.txt`.
+height and anchor, colour, shadow and glow for the items and for the lit item (the one you are on), see it at the game's real size
+(900 x 600), walk it with the arrows, Enter or the mouse, save it as a text file. No game loads these files yet. An example: `Data/Default/MyGame/Screens/Example.txt`.
 
 The window is kept in `Menu_Screen_Maker.livecode`: move and size its controls in the IDE, save, and they stay. Its script is the text file
 `menu_maker/maker_script.livecodescript`; `python3 -I menu_maker/put_script.py` puts it into the stack and touches no control.
@@ -28,6 +28,8 @@ The picture is drawn by the library, with the call a game will use:
 
     put Screens.LoadMenu("<path>/Example.txt") into tMenu
     Screens.BuildMenu tMenu, the long id of this card      -- group "ScreensMenu"; Screens.ClearMenu takes it away
+    Screens.MenuHost the long id of me, "MyGame.Picked"     -- hears the item's line and id
+    get Screens.MenuKey("down")                            -- true: the key was for the menu
 
 Tests: `tests/t90_menu_maker_library.txt`, `tests/t91_menu_maker.txt`, `tests/t92_maker_keeps_layout.py`.
 

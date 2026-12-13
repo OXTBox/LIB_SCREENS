@@ -105,3 +105,8 @@ small changes. These are made another way, straight from the originals; s1-09 is
 - **s1-04** (13 Dec): the tool is `menu_maker/Menu_Screen_Maker.livecode`, its script `maker_script.livecodescript`, put in with `put_script.py`.
   The - and + buttons are gone (the owner: typing does it); the list is 250,40,400,220, text 15, an upright bar 12 thick.
   A later step that needs new controls adds only those, once, and never moves what is there.
+- **s1-05** (13 Dec, branch `menu-maker-2`, waits for the owner's look): Look of Normal / Lit, Color, Shadow and Glow (on, colour, size 1 to 40) under
+  Anchor. The lit item, its keys, the mouse and the pick are in `lib_screens`, so a game gets them too. In the file:
+  `glow  0,200,0  size 10  off` ("off" keeps the colour and size). A new menu starts with a yellow lit item with an orange glow.
+  Measured with no window: shadow and glow on all six items add about 3 ms to a full drawing of 900 x 600 (20 to 23 ms, saving the
+  picture included). Not measured: over a moving game in a real window. Not tried: the colour chooser.
