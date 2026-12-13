@@ -14,6 +14,7 @@ try
    put ck("window", the width of stack tS & "x" & the height of stack tS & " scale " & the scaleFactor of stack tS, "1320x650 scale 1") & return after tLog
    put ck("picture 900 x 600, real size", the rect of group "ScreensMenu" of tC, "410,40,1310,640") & return after tLog
    put ck("starts with the owner's six lines", the number of lines of field "List" of tC, 6) & return after tLog
+   put ck("the list's own bar, 12 thick", the hScrollbar of field "List" of tC & the scrollbarWidth of field "List" of tC, "true12") & return after tLog
    put ck("nothing to save yet", T91.F("Mk.Changed"), false) & return after tLog
    -- nothing over the edge or on top of each other
    repeat with i = 1 to the number of controls of tC

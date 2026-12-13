@@ -1,0 +1,15 @@
+screen       1
+anchor       Bottom Center
+font         Book Antiqua
+size         36
+style        bold
+align        center
+line height  auto
+color        128,255,128
+item         continue            Continue
+item         screen              Screen
+item         whatabout           Whatabout
+item         sound               Sound
+item         controls            Controls
+item         restart             Restart
+item         exit                Exit

@@ -118,6 +118,8 @@ words draw over a moving game (a pause screen stands still, a title screen may n
 
 ## Steps (a branch each; every one ends in something to open and try)
 
+**Since 13 Dec the steps after 1 are in `MENU_SCREENS_BIG_PLAN.md`** (tube s1-04 to s1-19). The table below is how it began.
+
 | Step | You can | About |
 |---|---|---|
 | 1 | make a list, set font, size, style, align, text height and anchor, see it at once, save and load it | 2 h |

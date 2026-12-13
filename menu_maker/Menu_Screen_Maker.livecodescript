@@ -232,12 +232,15 @@ command Mk.Build
    get Mk.Button("LineDown", "v", "328,8,352,32", "Move this line down")
    get Mk.Label("LineNow", empty, "352,8,406,32", "right")
    set the textSize of field "LineNow" to 11
-   get Mk.Field("List", "250,40,400,640", empty)
+   get Mk.Field("List", "250,40,400,480", empty)
    set the textSize of field "List" to 16
    set the textHeight of field "List" to 24
    set the fixedLineHeight of field "List" to true
    set the tabStops of field "List" to 20
    set the vScrollbar of field "List" to false
+   -- the owner, 13 Dec: a smaller list, with a thin bar to reach the end of long lines
+   set the hScrollbar of field "List" to true
+   set the scrollbarWidth of field "List" to 12
    -- the picture: the game's window, at its real size
    Mk.Template "graphic"
    create graphic "Picture"
