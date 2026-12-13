@@ -235,8 +235,6 @@ command Mk.Build
    set the textSize of field "LineNow" to 11
    get Mk.Field("List", "250,40,400,220", empty)
    set the textSize of field "List" to 15
-   set the textHeight of field "List" to 22
-   set the fixedLineHeight of field "List" to true
    set the tabStops of field "List" to 20
    set the vScrollbar of field "List" to true        -- the owner's numbers, 13 Dec
    set the scrollbarWidth of field "List" to 12
