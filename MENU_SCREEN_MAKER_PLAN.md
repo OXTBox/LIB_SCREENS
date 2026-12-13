@@ -3,7 +3,7 @@
 A small tool for making a game's on-screen menus: type the list, pick the look, see the menu as the game will show
 it, save it. Making the screens comes first; loading them into games comes later (the owner, 12 Dec).
 
-Nothing is built yet. **Three questions for the owner are at the end.**
+Nothing is built yet. **The owner's answers of 13 Dec are at the end.**
 
 ## The owner's sketch: Example_Menu_Screen_Maker
 
@@ -141,13 +141,39 @@ while it is being made.
 - Closing the window frees the stack. Windows are never made over a scaled card.
 - Tests with no window in both engines (`tests/t90...`), then the owner's look, then merge on their word.
 
-## Questions for the owner
+## The owner's answers (13 Dec 2026)
 
-1. **Scripts:** ready-made actions for the usual things and the SCRIPT tab only for special ones: is that what you had in
-   mind? (Suggested: yes. The other way is a script for every item.)
-2. **Shadows and glows:** on/off, colour and size for each, with "More..." for strength, angle and distance: enough, or
-   all the numbers in view? (Suggested: the short way.)
-3. **Look:** one look for all the items plus one for the lit item, or should single items be able to look different, such as
-   a red Exit? (Suggested: one look now; single items can be added later without changing the files.)
+1. **Scripts:** ready-made actions are right. Items from the three dot menu will likely show in these screens too, and there
+   may be more menus: picking a character, editing or loading a level, loading or saving the game. ("I'm just trying to
+   predict some options, I'm sure there's something I'm missing.")
+2. **Shadows and glows:** a very small set of controls is fine: on/off, colour, size.
+3. **Look:** all items look the same. No looks for single items. (The lit item still has to show which one you are on.)
 
-If nothing else is said, step 1 can start without these answers.
+### What that means for the ready-made actions (step 3)
+
+| Kind | Actions |
+|---|---|
+| The game | Continue, Restart (the three dot menu's Reset), Exit (its Quit), Load game, Save game |
+| From the three dot menu (12 Dec) | Pause / Resume, Reset, Levels, Options (full screen, window size, volumes, glow), Controls..., Sounds..., Console, Quit |
+| Choosing | a level, a character, a saved game |
+| Level editor | edit a level, load a level |
+| Moving around | open a page, Back |
+| Anything else | My script |
+
+- The three dot menu and these screens should use the same action names and end in the same handler in the Game Player, so that
+  an action is written once. Console is a tool for us: offer it, but not in a new menu by default.
+- The list of actions is a text file the tool reads, not a list inside its script. A forgotten action is then one more line.
+- Load / save game, characters and the level editor are not things the Game Player can do for every game today. The
+  tool can offer the action now; each game has to answer it, and an action no game answers must say so, not do nothing.
+
+### Maybe also missing (Claude's guesses, for the owner to keep or strike)
+
+- **Lists filled while playing:** levels, characters and saves can't be typed in beforehand. One item, "a line for each
+  level", filled when the menu opens, as LIB_MENU's `folders:` lines do. The file format needs this from the start.
+- **Long lists:** more lines than fit on the screen need scrolling or a next page.
+- **Grey items:** Continue or Load when there is no saved game.
+- **"Are you sure?"** before Restart, Exit, or saving over a game: one small ready-made Yes / No page.
+- **A name to type** for a saved game; **a picture beside the item** for characters and levels.
+- **More screens:** game over (Retry, Next level, Exit), difficulty, high scores, how to play, credits.
+
+Steps 1 and 2 don't change. Steps 5 and 6 carry the filled lists and what games must answer.
