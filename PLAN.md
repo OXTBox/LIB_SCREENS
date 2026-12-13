@@ -95,3 +95,5 @@ Step 3 as built:
   The screen goes with the pause however it ends (each tick checks bPaused), and on Reset, Levels, Halt, game over, close.
 - OPTIONS is not shown until step 4 builds the options screen (no dead button). MAIN waits for step 8.
 - No LIB_SCREENS beside the game (the copies on V: until step 7): the plain PAUSED message, exactly as before.
+
+Tube s1-03, the GUI for on-screen menus: its own plan, `MENU_SCREEN_MAKER_PLAN.md` (12 Dec 2026).
