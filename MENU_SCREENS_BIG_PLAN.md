@@ -110,7 +110,7 @@ small changes. These are made another way, straight from the originals; s1-09 is
   `glow  0,200,0  size 10  off` ("off" keeps the colour and size). A new menu starts with a yellow lit item with an orange glow.
   Measured with no window: shadow and glow on all six items add about 3 ms to a full drawing of 900 x 600 (20 to 23 ms, saving the
   picture included). Over a moving game: see the next entry. The colour chooser works (the owner).
-- **A game under the menu** (13 Dec, the owner's idea, branch `menu-maker-game`, waits for the owner's look): File > Load... has Game, Menu and Overlay. Game
+- **A game under the menu** (13 Dec, the owner's idea, the owner: "everything is looking excellent"): File > Load... has Game, Menu and Overlay. Game
   lists our games; the one picked plays in the picture under the menu, steered by the keys of the GIF recordings (`LIB_GIF/RUNNER_LOGS`, on
   this PC only; a game without one gets a usual play). Escape stops and starts it, `(no game)` takes it away. The status line says its frames a
   second. The game runs in a hidden stack (`menu_maker/game_under.livecodescript`), on the engine as it is; its script is not changed, only
