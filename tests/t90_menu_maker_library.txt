@@ -12,6 +12,7 @@ put the long id of card 1 of stack "T90" into tC
 try
    ---------------------------------------------------------------- the builder
    put Screens.NewMenu() into tA
+   put "font" into tA["letters"]          -- this test is the font side; vector letters: t94
    put "DejaVu Sans" into tA["font"]
    Screens.BuildMenu tA, tC, "50,40,950,640"
    put the long id of group "ScreensMenu" of tC into tG
@@ -98,7 +99,7 @@ try
    put Screens.SetMenuList(tA, "Continue" & return & "Sound" & return & tab & "Music up" & return & tab & "Music up" & return & return & "Über" & return & "Save As...") into tA
    put Screens.MenuText(tA) into tT
    put tT & return into url ("binfile:" & tOut & "/shown.txt")
-   put ckText("file: ids", line 14 to 20 of tT, \
+   put ckText("file: ids", line 18 to 24 of tT, \
          "item         continue            Continue" & return & \
          "item         sound               Sound" & return & \
          "item         sound/musicup       Music up" & return & \
@@ -139,7 +140,7 @@ try
    put ck("lit color", tB["lit color"], "1,2,3") & return after tLog
    put ckText("effects: written twice, the same", Screens.MenuText(Screens.ReadMenu(Screens.MenuText(tB))), Screens.MenuText(tB)) & return after tLog
    ---------------------------------------------------------------- the lit item
-   put Screens.SetMenuList(Screens.NewMenu(), "A" & return & return & "B" & return & tab & "B1" & return & "C") into tB
+   put Screens.SetMenuList(T90.FontMenu(), "A" & return & return & "B" & return & tab & "B1" & return & "C") into tB
    put "9,9,9  size 7" into tB["shadow"]
    Screens.ClearMenu tC
    put ck("no menu: no key taken", Screens.MenuKey("down") & Screens.MenuLit(), "false0") & return after tLog
@@ -221,3 +222,10 @@ function T90.Ids pMenu
    end repeat
    return char 1 to -2 of tOut
 end T90.Ids
+function T90.FontMenu
+   local tA
+   put Screens.NewMenu() into tA
+   put "font" into tA["letters"]
+   put "DejaVu Sans" into tA["font"]
+   return tA
+end T90.FontMenu

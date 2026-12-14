@@ -1,0 +1,122 @@
+-- LIB_SCREENS s1-22 (13 Dec 2026): vector letters in the library: the shapes, the styles, the builder, the file, the fallback.
+-- Run: python3 -I ~/projects/OXT-BEYOND/tests/oxt_headless.py --engine both ~/projects/LIB_SCREENS/tests/t94_vector_letters.txt
+local tP, tA, tB, tC, tG, tT, tErr, tItem, tBad, tStyle, tW, tR, i, tBox
+put $HOME & "/projects/LIB_SCREENS/" into tP
+start using stack (tP & "default/lib_screens.livecodescript")
+create invisible stack "T94"
+set the rect of stack "T94" to 0,0,1000,700
+put the long id of card 1 of stack "T94" into tC
+try
+   ---------------------------------------------------------------- the shapes
+   put ck("every sign we promise has a shape", Screens.VectorMissing("ABCDEFGHIJKLMNOPQRSTUVWXYZ abcxyz 0123456789 !'+,-./:?^()[]&_=%#*<>\;" & quote), empty) & return after tLog
+   put ck("others are named, once", Screens.VectorMissing("A€B€@"), "€@") & return after tLog
+   put Screens.VectorWord("A", 50, "Plain", 2, 0) into tA
+   put ck("A at 50: two strokes, 24 wide and 36 high, and the line's own 2", tA["width"] & "x" & tA["height"], "26x38") & return after tLog
+   -- every style stays inside the box it says, with every letter and all its styles
+   repeat for each item tStyle in Screens.VectorStyles()
+      repeat for each item tItem in ",bold,italic,underline,3d"
+         put tStyle into tR
+         if tItem is not empty then put comma & tItem after tR
+         put Screens.VectorWord("ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789&?#", 48, tR, 3, 4) into tA
+         put T94.Box(tA["front"]) into tBox
+         if item 1 of tBox < 0 or item 2 of tBox < 0 or item 3 of tBox > tA["width"] + 1 or item 4 of tBox > tA["height"] + 1 then put tR && tBox & ";" after tBad
+         if tItem is "3d" and tA["back"] is empty then put tR && "no back;" after tBad
+      end repeat
+   end repeat
+   put ck("each style keeps to its box", tBad, empty) & return after tLog
+   ---------------------------------------------------------------- the builder
+   put Screens.NewMenu() into tA
+   put ck("a new menu is a vector one", tA["letters"] & tA["vector style"], "vectorPlain") & return after tLog
+   Screens.BuildMenu tA, tC, "50,40,950,640"
+   put the long id of group "ScreensMenu" of tC into tG
+   put ck("nothing to say: no font is needed", Screens.MenuNotes(), empty) & return after tLog
+   put ck("a button and a line drawing an item", (the number of buttons of tG) & (the number of graphics of tG), "66") & return after tLog
+   put ck("the button lies over its letters, its words unseen", (the layer of button "ScreensMenu_2" of tG > the layer of graphic "ScreensMenuLines_2" of tG) & the showName of button "ScreensMenu_2" of tG & the label of button "ScreensMenu_2" of tG, "truefalseScreen") & return after tLog
+   put ck("pitch as with a font", the top of button "ScreensMenu_2" of tG - the top of button "ScreensMenu_1" of tG, 50) & return after tLog
+   put empty into tBad
+   repeat with i = 1 to 6
+      put T94.Box(the points of graphic ("ScreensMenuLines_" & i) of tG) into tBox
+      put the rect of button ("ScreensMenu_" & i) of tG into tR
+      if item 1 of tBox < item 1 of tR or item 3 of tBox > item 3 of tR or item 2 of tBox < item 2 of tR or item 4 of tBox > item 4 of tR then put i & ":" & tBox && tR & ";" after tBad
+      if abs((item 1 of tBox - item 1 of tR) - (item 3 of tR - item 3 of tBox)) > 3 then put i && "not centered;" after tBad
+   end repeat
+   put ck("letters inside their buttons, centered", tBad, empty) & return after tLog
+   put ck("lit and not", the foregroundColor of graphic "ScreensMenuLines_1" of tG & "/" & the foregroundColor of graphic "ScreensMenuLines_2" of tG, "255,240,120/128,255,128") & return after tLog
+   put the outerGlow of graphic "ScreensMenuLines_1" of tG into tT
+   put ck("the lit one glows", tT["size"] & the outerGlow of graphic "ScreensMenuLines_2" of tG, 10) & return after tLog
+   get Screens.MenuKey("down")
+   put ck("keys move it", Screens.MenuLit() & the foregroundColor of graphic "ScreensMenuLines_2" of tG & the outerGlow of graphic "ScreensMenuLines_1" of tG, "2255,240,120") & return after tLog
+   put ck("a line drawing belongs to its line", Screens.MenuLineOf(the long id of graphic "ScreensMenuLines_4" of tG), 4) & return after tLog
+   put "left" into tA["align"]
+   put "Top Left" into tA["anchor"]
+   Screens.BuildMenu tA, tC, "50,40,950,640"
+   put the long id of group "ScreensMenu" of tC into tG
+   put ck("align left: all start together", item 1 of T94.Box(the points of graphic "ScreensMenuLines_2" of tG) - item 1 of T94.Box(the points of graphic "ScreensMenuLines_5" of tG), 0) & return after tLog
+   put ck("anchor: at the margin", the left of button "ScreensMenu_1" of tG, 80) & return after tLog
+   put the width of button "ScreensMenu_1" of tG into tW
+   put "bold,3d" into tA["style"]
+   put 12 into tA["letter spacing"]
+   Screens.BuildMenu tA, tC, "50,40,950,640"
+   put the long id of group "ScreensMenu" of tC into tG
+   put ck("spacing: wider by 7 gaps", the width of button "ScreensMenu_1" of tG - tW, 7 * 12) & return after tLog
+   put ck("3D: a darker back, deepest", the foregroundColor of graphic "ScreensMenuBack_3" of tG & (the layer of graphic "ScreensMenuBack_2" of tG < the layer of graphic "ScreensMenuLines_2" of tG), "51,102,51true") & return after tLog
+   put "a very long line of words that can never fit on a card this wide at this size" into tA["items"][3]["label"]
+   Screens.BuildMenu tA, tC, "50,40,950,640"
+   put the long id of group "ScreensMenu" of tC into tG
+   put T94.Box(the points of graphic "ScreensMenuBack_3" of tG) into tBox
+   put ck("too wide: smaller, inside, and said", (item 1 of tBox >= 50) & (item 3 of tBox <= 950) & (Screens.MenuNotes() begins with "Too big"), "truetruetrue") & return after tLog
+   put "Größe ß" into tA["items"][3]["label"]
+   put "plain" into tA["style"]
+   Screens.BuildMenu tA, tC, "50,40,950,640"
+   put ck("no shape: said", Screens.MenuNotes() contains "No vector shape for", true) & return after tLog
+   ---------------------------------------------------------------- a font that is not here
+   put Screens.NewMenu() into tA
+   put "font" into tA["letters"]
+   put "No Such Font" into tA["font"]
+   put "Dotted" into tA["vector style"]
+   Screens.BuildMenu tA, tC, "50,40,950,640"
+   put the long id of group "ScreensMenu" of tC into tG
+   put ck("no font: vector letters, and said", (there is a graphic "ScreensMenuLines_1" of tG) & (Screens.MenuNotes() contains "no font") & (Screens.MenuNotes() contains "vector letters"), "truetruetrue") & return after tLog
+   put tA into tB
+   put "vector" into tB["letters"]
+   put "Plain" into tB["vector style"]
+   put the points of graphic "ScreensMenuLines_1" of tG into tT
+   Screens.BuildMenu tB, tC, "50,40,950,640"
+   put ck("Plain ones", the points of graphic "ScreensMenuLines_1" of group "ScreensMenu" of tC is tT, true) & return after tLog
+   put ck("the file keeps its font", Screens.MenuText(tA) contains "No Such Font" and Screens.MenuText(tA) contains "letters      font", true) & return after tLog
+   put "DejaVu Sans" into tA["font"]
+   Screens.BuildMenu tA, tC, "50,40,950,640"
+   put the long id of group "ScreensMenu" of tC into tG
+   put ck("a font that is here: no lines, words seen", (the number of graphics of tG) & the showName of button "ScreensMenu_1" of tG, "0true") & return after tLog
+   ---------------------------------------------------------------- the file
+   put Screens.ReadMenu("screen 1" & return & "font Arial" & return & "item a") into tB
+   put ck("an old file stays a font menu", tB["letters"] & tB["notes"], "font") & return after tLog
+   put Screens.ReadMenu("screen 1" & return & "letters Vector" & return & "vector style wide" & return & "line width 4" & return & "letter spacing 9" & return & "item a") into tB
+   put ck("read", tB["letters"] & tB["vector style"] & tB["line width"] & tB["letter spacing"] & tB["notes"], "vectorWide49") & return after tLog
+   put ckText("written twice, the same", Screens.MenuText(Screens.ReadMenu(Screens.MenuText(tB))), Screens.MenuText(tB)) & return after tLog
+   put Screens.ReadMenu("screen 1" & return & "letters crayon" & return & "line width 99" & return & "item a") into tB
+   put ck("nonsense is named", the number of lines of tB["notes"] & tB["line width"], 22) & return after tLog
+   repeat for each item tItem in "Antack_Main_Menu,BottomCentered_Pause,Example"
+      put Screens.LoadMenu(tP & "Data/Default/MyGame/Screens/" & tItem & ".txt") into tB
+      put ck("the owner's" && tItem && "loads as it was", tB["letters"] & tB["error"] & tB["notes"], "font") & return after tLog
+   end repeat
+   put the milliseconds into tT
+   repeat 20 times
+      Screens.BuildMenu Screens.NewMenu(), tC, "50,40,950,640"
+   end repeat
+   put "INFO a vector menu is built in" && (the milliseconds - tT) / 20 && "ms" & return after tLog
+catch tErr
+   put "FAIL threw: " & line 1 to 6 of tErr & return after tLog
+end try
+delete stack "T94"
+return tLog
+--HANDLERS--
+function T94.Box pPoints
+   local tP, tL, tT, tR, tB
+   repeat for each line tP in pPoints
+      if tP is empty then next repeat
+      if tL is empty then put tP & comma & tP into tL
+      put min(item 1 of tL, item 1 of tP), min(item 2 of tL, item 2 of tP), max(item 3 of tL, item 1 of tP), max(item 4 of tL, item 2 of tP) into tL
+   end repeat
+   return tL
+end T94.Box

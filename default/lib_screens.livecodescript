@@ -52,6 +52,8 @@ script "LIB_SCREENS"
 ##
 ## MENU SCREENS from a file (13 Dec 2026, tube s1-03 step 1): made with menu_maker/Menu_Screen_Maker, which draws its
 ## picture with the same builder a game will use, so the two can't drift apart. A menu screen is an array:
+##   ["letters"] "vector": lines drawn by us, the same on every computer (a new menu), or "font"
+##   ["vector style"] one of Screens.VectorStyles()   ["line width"] 1..12   ["letter spacing"] 0..60 pixels more
 ##   ["anchor"] "Top Left".."Center".."Bottom Right"   ["font"] first choice, second choice   ["size"]
 ##   ["style"] any of bold,italic,underline,3d   ["align"] left / center / right   ["height"] auto, or pixels a line
 ##   ["color"] r,g,b   ["shadow"] ["glow"] "r,g,b  size n", with "  off" after it when it is not drawn
@@ -60,6 +62,8 @@ script "LIB_SCREENS"
 ##   Screens.NewMenu()                       the starting one
 ##   Screens.BuildMenu pMenu, pCard [, pRect]  draws it in group "ScreensMenu", inside pRect (empty: the whole card);
 ##                                           smaller when it would not fit. Screens.MenuNotes() says what to know
+##                                           letters "font" and none of its fonts here: vector letters, Plain
+##   Screens.VectorWord(pText, pSize, pStyle, pLine, pSpace)   the lines of a piece of text in vector letters
 ##   Screens.ClearMenu pCard                 gone
 ##   Screens.MenuHost pTarget, pMessage      who hears a pick: the message, with the item's line and its id
 ##   Screens.MenuKey(pKey)                   up, down, home, end (names or raw key numbers) move the lit item, return / enter
@@ -854,13 +858,16 @@ end Screens.GlowStep
 
 -------------------------------------------------------------------- menu screens from a file (s1-03 step 1)
 
-constant kMenuKeys = "screen,anchor,font,size,style,align,line height,color,shadow,glow,lit color,lit shadow,lit glow,item,gap"
+constant kMenuKeys = "screen,letters,anchor,font,vector style,size,style,align,line height,line width,letter spacing,color,shadow,glow,lit color,lit shadow,lit glow,item,gap"
 constant kMenuEffectMax = 40
 constant kMenuAnchors = "Top Left,Top Center,Top Right,Center Left,Center,Center Right,Bottom Left,Bottom Center,Bottom Right"
 constant kMenuStyles = "bold,italic,underline,3d"
 constant kMenuSizeMin = 6
 constant kMenuSizeMax = 200
 constant kMenuHeightMax = 400
+constant kVectorStyles = "Plain,Wide,Tall,Dotted,Broken"
+constant kMenuLineMax = 12        -- how thick a vector letter's lines can be
+constant kMenuSpaceMax = 60       -- and how far apart its letters
 
 local sFonts, sMenuNotes
 local sMenuNow, sMenuCard, sMenuRows, sMenuFit, sMenuLit      -- the menu on the screen: one at a time
@@ -868,6 +875,10 @@ local sMenuTarget, sMenuMsg
 
 function Screens.NewMenu
    local tA, tLabel, i
+   put "vector" into tA["letters"]
+   put "Plain" into tA["vector style"]
+   put 2 into tA["line width"]
+   put 0 into tA["letter spacing"]
    put "Center" into tA["anchor"]
    put "Arial" into tA["font"]
    put 36 into tA["size"]
@@ -929,16 +940,22 @@ command Screens.DropMenu pCard
 end Screens.DropMenu
 
 command Screens.BuildMenu pMenu, pCard, pRect
-   local tG, tFont, tStyle, t3D, tSize, tPitch, tRows, tName, tAt, tN, tWide, tTall, tDepth, tFree, tW, tH, tTop, tLeft, tFit, tMargin, tY, tWas, d, i
+   local tG, tFont, tStyle, t3D, tSize, tPitch, tRows, tName, tAt, tN, tWide, tTall, tDepth, tFree, tW, tH, tTop, tLeft, tFit, tMargin, tY, tWas, tVector, tVec, tWord, tLine, tSpace, tBox, d, i
    put empty into sMenuNotes
    if pCard is empty or not exists(pCard) then exit Screens.BuildMenu
    if the number of items of pRect is not 4 then put 0, 0, the width of pCard, the height of pCard into pRect
-   put Screens.FontFor(pMenu["font"]) into tFont
-   if tFont is empty then
-      put "This computer has no font" && quote & pMenu["font"] & quote & ": another one is drawn" & return after sMenuNotes
+   put pMenu["letters"] is "vector" into tVector
+   if not tVector then put Screens.FontFor(pMenu["font"]) into tFont
+   if tVector then
+      put pMenu["vector style"] into tVec
+   else if tFont is empty then
+      put "This computer has no font" && quote & pMenu["font"] & quote & ": vector letters are drawn" & return after sMenuNotes
+      put true into tVector
+      put "Plain" into tVec
    else if tFont is not word 1 to -1 of item 1 of pMenu["font"] then
       put "This computer has no font" && quote & item 1 of pMenu["font"] & quote & ":" && tFont && "is drawn" & return after sMenuNotes
    end if
+   if tVector then put comma & pMenu["style"] after tVec
    put "3d" is among the items of pMenu["style"] into t3D
    repeat for each item i in pMenu["style"]
       if i is not "3d" then put i & comma after tStyle
@@ -971,7 +988,7 @@ command Screens.BuildMenu pMenu, pCard, pRect
    put pMenu["size"] into tSize
    put Screens.MenuPitch(pMenu) into tPitch
    -- 3D: the same words again behind, darker, a step down and right each (deepest first: all under the items)
-   if t3D then
+   if t3D and not tVector then
       repeat with d = Screens.MenuDepth(tSize) down to 1
          repeat with i = 1 to tN
             if pMenu["items"][tRows[i]]["label"] is empty then next repeat
@@ -994,14 +1011,23 @@ command Screens.BuildMenu pMenu, pCard, pRect
       put max(1, round(Screens.MenuPitch(pMenu) * tFit)) into tPitch
       put 0 into tWide
       put tPitch into tTall
+      put max(1, round(pMenu["line width"] * tFit)) into tLine
+      put round(pMenu["letter spacing"] * tFit) into tSpace
       repeat with i = 1 to tN
          if there is not a button ("ScreensMenu_" & tRows[i]) of tG then next repeat
+         if tVector then
+            put Screens.VectorBox(pMenu["items"][tRows[i]]["label"], tSize, tVec, tLine, tSpace) into tBox
+            put max(tWide, item 1 of tBox) into tWide
+            put max(tTall, item 2 of tBox) into tTall
+            next repeat
+         end if
          set the textSize of button ("ScreensMenu_" & tRows[i]) of tG to tSize
          put max(tWide, the formattedWidth of button ("ScreensMenu_" & tRows[i]) of tG) into tWide
          put max(tTall, the formattedHeight of button ("ScreensMenu_" & tRows[i]) of tG) into tTall
       end repeat
       put 0 into tDepth
-      if t3D then put Screens.MenuDepth(tSize) into tDepth
+      if t3D and tVector then put Screens.VectorDepth(tSize) into tDepth
+      if t3D and not tVector then put Screens.MenuDepth(tSize) into tDepth
       put min(1, tW / max(1, tWide + tDepth), tH / max(1, tN * tPitch + tDepth)) into tFree
       if tFree >= 1 or tSize <= 1 then exit repeat
       put tFit * tFree * 0.99 into tFit
@@ -1034,6 +1060,25 @@ command Screens.BuildMenu pMenu, pCard, pRect
       put tTop + (i - 1) * tPitch + (tPitch - tTall) div 2 into tY
       set the rect of button ("ScreensMenu_" & tRows[i]) of tG to tLeft, tY, tLeft + tWide, tY + tTall
    end repeat
+   if tVector then
+      -- the letters are lines, under the button that takes the mouse (an unfilled graphic feels it on its lines only). The
+      -- button keeps the words, unseen
+      put empty into tWord
+      repeat with i = 1 to tN
+         put "ScreensMenu_" & tRows[i] into tName
+         if there is not a button tName of tG then next repeat
+         set the showName of button tName of tG to false
+         put Screens.VectorWord(pMenu["items"][tRows[i]]["label"], tSize, tVec, tLine, tSpace) into tBox
+         put tLeft into tAt
+         if pMenu["align"] is "center" then put tLeft + (tWide - tBox["width"]) div 2 into tAt
+         if pMenu["align"] is "right" then put tLeft + tWide - tBox["width"] into tAt
+         put tTop + (i - 1) * tPitch + (tPitch - tBox["height"]) div 2 into tY
+         if t3D then Screens.VectorLines tG, "ScreensMenuBack_" & tRows[i], Screens.VectorAt(tBox["back"], tAt, tY), tBox["line"], tName
+         Screens.VectorLines tG, "ScreensMenuLines_" & tRows[i], Screens.VectorAt(tBox["front"], tAt, tY), tBox["line"], tName
+         put Screens.VectorMissing(pMenu["items"][tRows[i]]["label"]) after tWord
+      end repeat
+      if tWord is not empty then put "No vector shape for" && tWord & ": a box is drawn" & return after sMenuNotes
+   end if
    repeat with d = 5 down to 1
       repeat with i = 1 to tN
          put "ScreensMenuBack_" & tRows[i] & "_" & d into tName
@@ -1188,6 +1233,18 @@ command Screens.MenuDress pLine, pLit
    if there is not a button tBase of tG then exit Screens.MenuDress
    if pLit then put "lit " into tLook
    set the foregroundColor of button tBase of tG to sMenuNow[tLook & "color"]
+   if there is a graphic ("ScreensMenuLines_" & pLine) of tG then
+      -- vector letters; the 3D's back has the front's lines in it too, so its glow goes round the whole of it
+      put "ScreensMenuLines_" & pLine into tBase
+      set the foregroundColor of graphic tBase of tG to sMenuNow[tLook & "color"]
+      if there is a graphic ("ScreensMenuBack_" & pLine) of tG then
+         put "ScreensMenuBack_" & pLine into tBase
+         set the foregroundColor of graphic tBase of tG to Screens.Darker(sMenuNow[tLook & "color"])
+      end if
+      set the dropShadow of graphic tBase of tG to Screens.MenuEffect("shadow", sMenuNow[tLook & "shadow"])
+      set the outerGlow of graphic tBase of tG to Screens.MenuEffect("glow", sMenuNow[tLook & "glow"])
+      exit Screens.MenuDress
+   end if
    repeat with d = 1 to 5
       put "ScreensMenuBack_" & pLine & "_" & d into tName
       if there is not a button tName of tG then exit repeat
@@ -1243,6 +1300,238 @@ command Screens.MenuWord pGroup, pName, pLabel, pFont, pStyle, pAlign, pColor
    set the label of it to pLabel
    return it
 end Screens.MenuWord
+
+-------------------------------------------------------------------- vector letters (s1-22)
+-- Letters made of lines, as on the games' own screens: each is a few strokes on a grid 4 wide and 6 high ("06 20 46|03 43" = two
+-- strokes, each point a digit across and a digit down). The shapes are the Vibecode3D engine's, with the Sequencer's signs
+-- (LIB_GAMES) and "&". Capitals only. Everything here is sums, no engine needed: a game or another engine can draw the same lines.
+-- pStyle is a comma list: one of Screens.VectorStyles() and any of bold, italic, underline, 3d
+
+local sVector
+
+command Screens.VectorTable
+   put "00 40 46 06 00|06 40" into sVector["0"]
+   put "10 20 26|16 36" into sVector["1"]
+   put "00 40 43 03 06 46" into sVector["2"]
+   put "00 40 46 06|03 43" into sVector["3"]
+   put "00 03 43|40 46" into sVector["4"]
+   put "40 00 03 33 44 45 36 06" into sVector["5"]
+   put "40 00 06 46 43 03" into sVector["6"]
+   put "00 40 46" into sVector["7"]
+   put "00 40 46 06 00|03 43" into sVector["8"]
+   put "43 03 00 40 46 06" into sVector["9"]
+   put "06 02 20 42 46|03 43" into sVector["A"]
+   put "00 30 41 42 33 03|33 44 45 36 06 00" into sVector["B"]
+   put "40 00 06 46" into sVector["C"]
+   put "00 30 41 45 36 06 00" into sVector["D"]
+   put "40 00 06 46|03 33" into sVector["E"]
+   put "40 00 06|03 33" into sVector["F"]
+   put "40 00 06 46 43 23" into sVector["G"]
+   put "00 06|40 46|03 43" into sVector["H"]
+   put "00 40|20 26|06 46" into sVector["I"]
+   put "40 45 36 16 05" into sVector["J"]
+   put "00 06|40 03 46" into sVector["K"]
+   put "00 06 46" into sVector["L"]
+   put "06 00 23 40 46" into sVector["M"]
+   put "06 00 46 40" into sVector["N"]
+   put "00 40 46 06 00" into sVector["O"]
+   put "06 00 40 43 03" into sVector["P"]
+   put "00 40 46 06 00|24 46" into sVector["Q"]
+   put "06 00 40 43 03 46" into sVector["R"]
+   put "40 00 03 43 46 06" into sVector["S"]
+   put "00 40|20 26" into sVector["T"]
+   put "00 06 46 40" into sVector["U"]
+   put "00 26 40" into sVector["V"]
+   put "00 06 23 46 40" into sVector["W"]
+   put "00 46|40 06" into sVector["X"]
+   put "00 23 40|23 26" into sVector["Y"]
+   put "00 40 06 46" into sVector["Z"]
+   put "21 22|24 25" into sVector[":"]
+   put "03 43" into sVector["-"]
+   put "03 43|21 25" into sVector["+"]
+   put "25 26" into sVector["."]
+   put "20 24|25 26" into sVector["!"]
+   put "06 40" into sVector["/"]
+   put "06 20 46 06" into sVector["^"]
+   put "11 33 15" into sVector[">"]
+   put "31 13 35" into sVector["<"]
+   put "30 10 16 36" into sVector["["]
+   put "10 30 36 16" into sVector["]"]
+   put "01 10 30 41 42 22 23|25 26" into sVector["?"]
+   put "25 16" into sVector[","]
+   put "21 22|24 15" into sVector[";"]
+   put "20 21" into sVector["'"]
+   put "10 11|30 31" into sVector[quote]
+   put "02 42|04 44" into sVector["="]
+   put "06 46" into sVector["_"]
+   put "06 40|00 11|35 46" into sVector["%"]
+   put "10 16|30 36|02 42|04 44" into sVector["#"]
+   put "11 35|31 15|03 43" into sVector["*"]
+   put "30 11 15 36" into sVector["("]
+   put "10 31 35 16" into sVector[")"]
+   put "00 46" into sVector["\"]
+   put "46 11 20 31 04 05 16 26 44" into sVector["&"]
+end Screens.VectorTable
+
+function Screens.VectorStyles
+   return kVectorStyles
+end Screens.VectorStyles
+
+-- the characters of pText nobody has drawn yet, each once
+function Screens.VectorMissing pText
+   local tOut, tCh
+   if sVector is not an array then Screens.VectorTable
+   repeat for each char tCh in toUpper(pText)
+      if tCh is space or sVector[tCh] is not empty or tCh is in tOut then next repeat
+      put tCh after tOut
+   end repeat
+   return tOut
+end Screens.VectorMissing
+
+-- how far back the 3D letters go
+function Screens.VectorDepth pSize
+   return max(2, round(pSize / 8))
+end Screens.VectorDepth
+
+-- a letter's width on the grid, in steps of one size
+function Screens.VectorWide pStyle
+   if "Wide" is among the items of pStyle then return 1.7
+   if "Tall" is among the items of pStyle then return 0.6
+   return 1
+end Screens.VectorWide
+
+-- the lines' real thickness
+function Screens.VectorLine pStyle, pLine
+   if "bold" is among the items of pStyle then return pLine * 2
+   return pLine
+end Screens.VectorLine
+
+-- "width,height" of a line of text, without the 3D's depth. The size is a font's: capitals are 0.72 of it high
+function Screens.VectorBox pText, pSize, pStyle, pLine, pSpace
+   local k, tW, tH
+   put pSize * 0.12 into k
+   put the number of chars of pText * ((4 * Screens.VectorWide(pStyle) + 2) * k + pSpace) - 2 * k - pSpace into tW
+   if "italic" is among the items of pStyle then add 1.5 * k to tW
+   put 6 * k into tH
+   if "underline" is among the items of pStyle then add 2 * k to tH
+   return round(tW + Screens.VectorLine(pStyle, pLine)), round(tH + Screens.VectorLine(pStyle, pLine))
+end Screens.VectorBox
+
+-- a line of text: ["front"] the points of its lines from 0,0 (an empty line parts two strokes), ["back"] for 3D: those, the
+-- same letters further back and the lines that join their corners, ["width"] ["height"] without the depth, ["line"] thickness
+function Screens.VectorWord pText, pSize, pStyle, pLine, pSpace
+   local tA, k, tWide, tLine, tSlant, tX, tCh, tGlyph, tStroke, tP, tPX, tPY, tFront, tBack, tDone, tDepth, t3D
+   if sVector is not an array then Screens.VectorTable
+   put pSize * 0.12 into k
+   put Screens.VectorWide(pStyle) into tWide
+   put Screens.VectorLine(pStyle, pLine) into tLine
+   put 0 into tSlant
+   if "italic" is among the items of pStyle then put 0.25 * k into tSlant
+   put "3d" is among the items of pStyle into t3D
+   put Screens.VectorDepth(pSize) into tDepth
+   put tLine / 2 into tX
+   repeat for each char tCh in toUpper(pText)
+      put sVector[tCh] into tGlyph
+      if tGlyph is empty and tCh is not space then put "00 40 46 06 00" into tGlyph
+      put empty into tDone
+      replace "|" with return in tGlyph
+      repeat for each line tStroke in tGlyph
+         put return after tFront
+         if t3D then put return after tBack
+         repeat for each word tP in tStroke
+            put tX + (char 1 of tP) * tWide * k + (6 - char 2 of tP) * tSlant into tPX
+            put tLine / 2 + (char 2 of tP) * k into tPY
+            put tPX & comma & tPY & return after tFront
+            if not t3D then next repeat
+            put (tPX + tDepth) & comma & (tPY + tDepth) & return after tBack
+            if tP is among the words of tDone then next repeat
+            put space & tP after tDone
+            put return & tPX & comma & tPY & return & (tPX + tDepth) & comma & (tPY + tDepth) & return after tA["join"]
+         end repeat
+      end repeat
+      add (4 * tWide + 2) * k + pSpace to tX
+   end repeat
+   if "underline" is among the items of pStyle and pText is not empty then
+      put return & (tLine / 2) & comma & (tLine / 2 + 8 * k) & return & (tX - 2 * k - pSpace) & comma & (tLine / 2 + 8 * k) & return after tFront
+   end if
+   put Screens.VectorCut(tFront, pStyle, k, tLine) into tA["front"]
+   if t3D then put tA["front"] & Screens.VectorCut(tBack & tA["join"], pStyle, k, tLine) into tA["back"]
+   put Screens.VectorBox(pText, pSize, pStyle, pLine, pSpace) into tP
+   put item 1 of tP into tA["width"]
+   put item 2 of tP into tA["height"]
+   put tLine into tA["line"]
+   delete variable tA["join"]
+   return tA
+end Screens.VectorWord
+
+-- the styles that draw the same strokes another way: Dotted (dots along them) and Broken (a gap in each long one)
+function Screens.VectorCut pPoints, pStyle, pK, pLine
+   local tKind, tOut, tP, tX, tY, tOX, tOY, tFar, tStep, tGap, tAt, i
+   if "Dotted" is among the items of pStyle then put "dots" into tKind
+   if "Broken" is among the items of pStyle then put "gaps" into tKind
+   if tKind is empty then return pPoints
+   put max(pLine * 2 + 1, pK) into tStep
+   put max(pLine + 2, pK * 1.1) into tGap
+   repeat for each line tP in pPoints
+      if tP is empty then
+         put empty into tOX
+         next repeat
+      end if
+      put item 1 of tP into tX
+      put item 2 of tP into tY
+      if tOX is not empty then
+         put sqrt((tX - tOX) ^ 2 + (tY - tOY) ^ 2) into tFar
+         if tKind is "dots" then
+            repeat with i = 0 to max(1, round(tFar / tStep))
+               put i / max(1, round(tFar / tStep)) into tAt
+               put return & round(tOX + (tX - tOX) * tAt) & comma & round(tOY + (tY - tOY) * tAt) & return & \
+                     (round(tOX + (tX - tOX) * tAt) + 1) & comma & round(tOY + (tY - tOY) * tAt) & return after tOut
+            end repeat
+         else if tFar < pK * 2.5 then
+            put return & tOX & comma & tOY & return & tP & return after tOut
+         else
+            put (1 - tGap / tFar) / 2 into tAt
+            put return & tOX & comma & tOY & return & (tOX + (tX - tOX) * tAt) & comma & (tOY + (tY - tOY) * tAt) & return & \
+                  return & (tX - (tX - tOX) * tAt) & comma & (tY - (tY - tOY) * tAt) & return & tP & return after tOut
+         end if
+      end if
+      put tX into tOX
+      put tY into tOY
+   end repeat
+   return tOut
+end Screens.VectorCut
+
+-- points somewhere else, in whole pixels
+function Screens.VectorAt pPoints, pX, pY
+   local tOut, tP
+   repeat for each line tP in pPoints
+      if tP is empty then
+         put return after tOut
+      else
+         put round(item 1 of tP + pX) & comma & round(item 2 of tP + pY) & return after tOut
+      end if
+   end repeat
+   return tOut
+end Screens.VectorAt
+
+-- one line graphic of the menu, just under its button
+command Screens.VectorLines pGroup, pName, pPoints, pLine, pButton
+   local tWas
+   reset the templateGraphic
+   set the style of the templateGraphic to "polygon"
+   set the filled of the templateGraphic to false
+   set the lineSize of the templateGraphic to pLine
+   set the capStyle of the templateGraphic to "round"
+   set the joinStyle of the templateGraphic to "round"
+   create graphic pName in pGroup
+   set the points of graphic pName of pGroup to pPoints
+   set the uScreensLine of graphic pName of pGroup to the uScreensLine of button pButton of pGroup
+   put the relayerGroupedControls into tWas
+   set the relayerGroupedControls to true
+   set the layer of graphic pName of pGroup to the layer of button pButton of pGroup
+   set the relayerGroupedControls to tWas
+   reset the templateGraphic
+end Screens.VectorLines
 
 function Screens.MenuDepth pSize
    return max(1, min(5, round(pSize / 14)))
@@ -1372,7 +1661,7 @@ end Screens.Column
 function Screens.MenuText pMenu
    local tOut, tKey, tValue, tPath, tLevel, tRest, i
    put Screens.MenuIds(pMenu) into pMenu
-   repeat for each item tKey in "screen,anchor,font,size,style,align,line height,color,shadow,glow,lit color,lit shadow,lit glow"
+   repeat for each item tKey in item 1 to -3 of kMenuKeys
       switch tKey
          case "screen"
             put 1 into tValue
@@ -1421,6 +1710,8 @@ function Screens.ReadMenu pText
    replace numToChar(13) with numToChar(10) in pText
    if char 1 of pText is numToCodepoint(65279) then delete char 1 of pText
    put Screens.NewMenu() into tA
+   -- a file from before the vector letters has no "letters" line: it was designed with a font
+   put "font" into tA["letters"]
    put empty into tA["items"]
    put 0 into tN
    repeat for each line tLine in pText
@@ -1536,6 +1827,20 @@ function Screens.MenuCheck pKey, pValue
          return empty
       case "size"
          if pValue is an integer and pValue >= kMenuSizeMin and pValue <= kMenuSizeMax then return pValue
+         return empty
+      case "letters"
+         if pValue is among the items of "vector,font" then return toLower(pValue)
+         return empty
+      case "vector style"
+         repeat for each item tItem in kVectorStyles
+            if pValue is tItem then return tItem
+         end repeat
+         return empty
+      case "line width"
+         if pValue is an integer and pValue >= 1 and pValue <= kMenuLineMax then return pValue
+         return empty
+      case "letter spacing"
+         if pValue is an integer and pValue >= 0 and pValue <= kMenuSpaceMax then return pValue
          return empty
       case "line height"
          if pValue is "auto" then return "auto"

@@ -8,6 +8,9 @@
 ## LOOK   font, size, B I U 3D, align, line height, anchor. Up / Down in a box steps its value
 ##        Normal / Lit: which look Color, Shadow and Glow change. Lit = the item the arrows or the mouse are on (s1-05)
 ## PICTURE  the mouse or the arrow keys move the lit item, a click or Enter picks it (it only says what was picked)
+## TABS   Game | Menu | Overlay, and inside Menu: Font | Vector (the owner's sketch of 13 Dec, evening). The open inner tab is the
+##        kind of lettering the menu has: Vector = lines we draw (a new menu), Font = a font of this computer. Each keeps its own
+##        settings when the other is open; size, B I U 3D, align, heights and colours are shared
 ## GAME   File > Load... > Game: one of our games plays in the picture under the menu, steered by the keys of the recordings
 ##        made for the GIFs (no recording: a usual play). It runs in a hidden stack "MkGame", script game_under.livecodescript.
 ##        Escape stops and starts it. The status line says its frames a second: the test of effects over a moving game
@@ -43,7 +46,9 @@ constant kMkSizeMin = 6       -- as in lib_screens
 constant kMkSizeMax = 200
 constant kMkHeightMax = 400
 constant kMkEffectMax = 40
-constant kBoxes = "Size,Height,Font,Size_Shadow,Size_Glow"
+constant kBoxes = "Size,Height,Font,Size_Shadow,Size_Glow,VectorFont,LineWidth,Spacing"
+constant kMkLineMax = 12       -- as in lib_screens
+constant kMkSpaceMax = 60
 
 local sC            -- the long id of the card everything is on
 local sMenu         -- the menu screen (the array lib_screens describes)
@@ -75,6 +80,7 @@ on preOpenStack
    Mk.AddNew
    put the long id of card "Maker" of me into sC
    go card "Maker"
+   Mk.Tab "Menu"
    Mk.New
 end preOpenStack
 
@@ -108,7 +114,7 @@ function Mk.UseScreens
       start using stack tLib
       try
          put Screens.NewMenu() into tMenu
-         if tMenu["lit glow"] is not empty then return empty
+         if tMenu["letters"] is not empty then return empty
       catch tErr
       end try
       stop using stack "LIB_SCREENS"
@@ -289,6 +295,7 @@ end Mk.Build
 command Mk.AddNew
    if "look" is not among the items of the uMakerParts of me then Mk.AddLook
    if "game" is not among the items of the uMakerParts of me then Mk.AddGame
+   if "tabs" is not among the items of the uMakerParts of me then Mk.AddTabs
 end Mk.AddNew
 
 command Mk.PartDone pPart
@@ -318,6 +325,127 @@ command Mk.AddGame
    set the lockMessages to tWas
    unlock screen
 end Mk.AddGame
+
+-- the owner's layout of 13 Dec, evening (the sketch Menu_Maker_Sketch12132026843Pm): tabs for Game, Menu and Overlay, in Menu
+-- tabs for Font and Vector, every look control in Menu_Properties_Group. This is the one step that moves controls: the places are
+-- the owner's. The line width and spacing boxes (Vector_Line_Group) and what is on Game and Overlay are ours, in free places
+command Mk.AddTabs
+   local tWas, tCard, tLine, tName, tIds
+   put the long id of card "Maker" of me into tCard
+   set the defaultStack to the short name of me
+   lock screen
+   put the lockMessages into tWas
+   set the lockMessages to true
+   go card "Maker"
+   repeat for each line tLine in Mk.SketchPlaces()
+      put item 1 of tLine into tName
+      if there is a button tName of tCard then
+         set the rect of button tName of tCard to item 2 to 5 of tLine
+         if tName is not among the items of "FileMenu,FontMore" then
+            put tName & comma & "button" & return after tIds
+         end if
+      else if there is a field tName of tCard then
+         set the rect of field tName of tCard to item 2 to 5 of tLine
+         if tName is not "Font" then
+            put tName & comma & "field" & return after tIds
+         end if
+      end if
+   end repeat
+   if there is a field "List" of tCard then set the textSize of field "List" of tCard to 14
+   -- the two font boxes lie in the same place: one shows at a time
+   get Mk.Field("VectorFont", "100,100,222,124", "The way the letters are drawn, with lines; Up / Down goes through them")
+   get Mk.Button("VectorFontMore", "v", "222,100,244,124", "Every way to draw them")
+   Mk.Group "Font_List_Group", "Font,field" & return & "FontMore,button"
+   Mk.Group "Vector_Font_List_Group", "VectorFont,field" & return & "VectorFontMore,button"
+   get Mk.Label("L_LineWidth", "Line", "14,410,94,434", "right")
+   get Mk.Field("LineWidth", "100,410,152,434", "How thick the lines of the letters are, 1 to 12; Up / Down steps it")
+   get Mk.Button("LineWidthLess", "-", "156,410,178,434", "Thinner")
+   get Mk.Button("LineWidthMore", "+", "178,410,200,434", "Thicker")
+   get Mk.Label("L_Spacing", "Spacing", "14,440,94,464", "right")
+   get Mk.Field("Spacing", "100,440,152,464", "Pixels more between the letters, 0 to 60; Up / Down steps it")
+   get Mk.Button("SpacingLess", "-", "156,440,178,464", "Closer (Shift: 10)")
+   get Mk.Button("SpacingMore", "+", "178,440,200,464", "Further apart (Shift: 10)")
+   Mk.Group "Vector_Line_Group", "L_LineWidth,field" & return & "LineWidth,field" & return & "LineWidthLess,button" & return & "LineWidthMore,button" & return & \
+         "L_Spacing,field" & return & "Spacing,field" & return & "SpacingLess,button" & return & "SpacingMore,button"
+   Mk.Group "Menu_Properties_Group", tIds & "Font_List_Group,group" & return & "Vector_Font_List_Group,group" & return & "Vector_Line_Group,group"
+   if there is a field "GameList" of tCard then
+      set the rect of field "GameList" of tCard to 14, 72, 397, 628
+      set the visible of field "GameList" of tCard to true
+      set the tabStops of field "GameList" of tCard to 220
+      Mk.Group "Game_Properties_Group", "GameList,field"
+   end if
+   get Mk.Label("OverlayNote", "Overlays come in a later step: a layer of its own that works together with the menu.", "14,80,397,140", "left")
+   set the dontWrap of field "OverlayNote" of tCard to false
+   Mk.Group "Overlay_Properties_Group", "OverlayNote,field"
+   -- the tabs lie under everything
+   reset the templateButton
+   set the style of the templateButton to "menu"
+   set the menuMode of the templateButton to "tabbed"
+   set the showName of the templateButton to false
+   create button "Font Renderer Tab Menu"
+   set the text of it to "Font" & return & "Vector"
+   set the rect of it to 6, 70, 404, 638
+   set the menuHistory of it to 2
+   set the layer of it to 1
+   create button "Layers Tab Menu"
+   set the text of it to "Game" & return & "Menu" & return & "Overlay"
+   set the rect of it to 2, 36, 407, 638
+   set the menuHistory of it to 2
+   set the layer of it to 1
+   -- and what opens over the rest lies on top
+   if there is a field "FontList" of tCard then
+      set the rect of field "FontList" of tCard to 100, 124, 397, 628
+      set the layer of field "FontList" of tCard to top
+   end if
+   if there is a button "MkPopup" of tCard then set the layer of button "MkPopup" of tCard to top
+   put tCard into sC
+   Mk.Tab "Menu"
+   if there is a card "About" of me then set the text of field "AboutText" of card "About" of me to Mk.AboutWords()
+   Mk.PartDone "tabs"
+   reset the templateButton
+   reset the templateField
+   set the lockMessages to tWas
+   unlock screen
+end Mk.AddTabs
+
+-- where the owner put each control
+function Mk.SketchPlaces
+   local tOut
+   put "FileMenu,8,4,64,28;L_Font,14,100,94,124;Font,100,100,222,124;FontMore,222,100,244,124;L_Size,14,130,94,154;" & \
+         "Size,100,130,152,154;SizeLess,156,130,178,154;SizeMore,178,130,200,154;L_Style,14,160,94,184;Style_bold,100,160,126,184;" & \
+         "Style_italic,126,160,152,184;Style_underline,152,160,178,184;Style_3d,178,160,204,184;L_Align,14,190,94,214;" & \
+         "Align_left,100,190,130,214;Align_center,132,190,162,214;Align_right,164,190,194,214;L_Height,14,220,94,244;" & \
+         "Height,100,220,152,244;HeightLess,156,220,178,244;HeightMore,178,220,200,244;HeightFixed,204,220,244,244;" & \
+         "L_Anchor,14,250,94,274;Anchor,100,250,244,274;LineUp,257,100,281,124;LineDown,281,100,305,124;LineNow,343,100,397,124;" & \
+         "List,255,132,397,312;L_Look,14,290,94,314;Look_normal,100,290,172,314;Look_lit,172,290,244,314;L_Color,14,320,94,344;" & \
+         "Color_color,100,320,172,344;L_Shadow,14,350,94,374;On_Shadow,100,350,134,374;Color_Shadow,138,350,186,374;" & \
+         "Size_Shadow,192,350,244,374;L_Glow,14,380,94,404;On_Glow,100,380,134,404;Color_Glow,138,380,186,404;" & \
+         "Size_Glow,192,380,244,404" into tOut
+   replace ";" with return in tOut
+   return tOut
+end Mk.SketchPlaces
+
+-- controls of this card into a group: "name,kind" lines; those the owner deleted are left out
+command Mk.Group pName, pLines
+   local tLine, tDo, tOwner, tFirst
+   repeat for each line tLine in pLines
+      if item 2 of tLine is "button" and there is not a button (item 1 of tLine) then next repeat
+      if item 2 of tLine is "field" and there is not a field (item 1 of tLine) then next repeat
+      if item 2 of tLine is "group" and there is not a group (item 1 of tLine) then next repeat
+      if tDo is empty then
+         put item 2 of tLine && quote & item 1 of tLine & quote into tOwner
+      else
+         put " and " after tDo
+      end if
+      put item 2 of tLine && quote & item 1 of tLine & quote after tDo
+   end repeat
+   if tDo is empty then exit Mk.Group
+   do "put the short id of" && tOwner && "into tFirst"
+   do "group" && tDo
+   -- a new group is not always the last one: ask its first control
+   put the owner of control id tFirst of this card into tOwner
+   set the name of tOwner to pName
+end Mk.Group
 
 command Mk.AddLook
    local tWas, tTop, tKind, tB, tCard, tNew, tName
@@ -369,12 +497,12 @@ function Mk.AboutWords
    put "Sunday, December 13, 2026" & return & "Menu_Screen_Maker" & return & "Menu Screen Maker (the list, its look, and the lit item)" & return & return & \
          "Makes the menus a game shows on its screen: type the list, pick the look, see it at the size the game shows it, save it." & return & return & \
          "-  Type in the list: a line is an item, an empty line is a gap" & return & \
-         "-  ^ v above it move the line the cursor is in up and down" & return & \
-         "-  Tab indents a line: it will be on a page of the item above it (those pages come in a later step)" & return & \
+         "-  ^ v above it move the line the cursor is in. Tab indents it: a page of the item above (those pages come later)" & return & \
          "-  Up and Down in the Font, Size and Line height boxes step through them" & return & \
+         "-  The open tab is what the menu uses: Vector (letters made of lines, the same everywhere) or Font (this computer's)" & return & \
          "-  Normal / Lit says which look Color, Shadow and Glow change; Lit is the item you are on" & return & \
          "-  In the picture: the mouse or the arrow keys move the lit item, a click or Enter picks it" & return & \
-         "-  File > Load... > Game plays one of our games under the menu; Escape stops and starts it, (no game) takes it away" & return & \
+         "-  The Game tab (or File > Load... > Game) plays one of our games under the menu; Escape stops and starts it, (no game) takes it away" & return & \
          "-  File > Save keeps it as a text file you can also edit by hand (Ctrl S; Ctrl O loads, Ctrl N starts over)" & return & return & \
          "Not here yet: what an item does when it is picked; games that load these files." & return & return & \
          "Did it work? Tell Claude what you saw, or leave a note. Nothing else is watching this window." into tText
@@ -390,6 +518,69 @@ command Mk.BuildAbout
    set the textColor of field "AboutText" to kText
    get Mk.Button("AboutBack", "Back to the maker", "60,560,260,596", empty)
 end Mk.BuildAbout
+
+-------------------------------------------------------------------- the tabs
+
+-- Game, Menu or Overlay: its group shows, the others hide
+command Mk.Tab pTab
+   local tWas, tAt, tItem
+   put itemOffset(pTab, "Game,Menu,Overlay") into tAt
+   if tAt is 0 or sC is empty then exit Mk.Tab
+   lock screen
+   put the lockMessages into tWas
+   set the lockMessages to true       -- choosing a tab by script also sends menuPick
+   if there is a button "Layers Tab Menu" of sC then set the menuHistory of button "Layers Tab Menu" of sC to tAt
+   repeat for each item tItem in "Game,Menu,Overlay"
+      if there is a group (tItem & "_Properties_Group") of sC then set the visible of group (tItem & "_Properties_Group") of sC to tItem is pTab
+   end repeat
+   if there is a button "Font Renderer Tab Menu" of sC then set the visible of button "Font Renderer Tab Menu" of sC to pTab is "Menu"
+   if there is a field "FontList" of sC then set the visible of field "FontList" of sC to false
+   set the lockMessages to tWas
+   unlock screen
+end Mk.Tab
+
+function Mk.TabNow
+   if sC is empty or there is not a button "Layers Tab Menu" of sC then return "Menu"
+   return item (the menuHistory of button "Layers Tab Menu" of sC) of "Game,Menu,Overlay"
+end Mk.TabNow
+
+-- a tab the owner chose
+command Mk.TabPicked pTab
+   focus on nothing       -- a box still being typed in keeps its value
+   if pTab is "Game" then
+      Mk.ShowGames
+   else
+      Mk.Tab pTab
+   end if
+end Mk.TabPicked
+
+-- Font or Vector: the kind of lettering, with its own controls
+command Mk.Letters pKind
+   focus on nothing
+   Mk.ShowFonts false
+   Mk.Set "letters", pKind
+end Mk.Letters
+
+command Mk.ShowLetters
+   local tWas, tVector
+   put sMenu["letters"] is "vector" into tVector
+   put the lockMessages into tWas
+   set the lockMessages to true
+   if there is a button "Font Renderer Tab Menu" of sC then
+      if tVector then
+         set the menuHistory of button "Font Renderer Tab Menu" of sC to 2
+      else
+         set the menuHistory of button "Font Renderer Tab Menu" of sC to 1
+      end if
+   end if
+   if there is a group "Font_List_Group" of sC then set the visible of group "Font_List_Group" of sC to not tVector
+   if there is a group "Vector_Font_List_Group" of sC then set the visible of group "Vector_Font_List_Group" of sC to tVector
+   if there is a group "Vector_Line_Group" of sC then set the visible of group "Vector_Line_Group" of sC to tVector
+   set the lockMessages to tWas
+   Mk.PutField "VectorFont", sMenu["vector style"]
+   Mk.PutField "LineWidth", sMenu["line width"]
+   Mk.PutField "Spacing", sMenu["letter spacing"]
+end Mk.ShowLetters
 
 -------------------------------------------------------------------- the menu screen
 
@@ -601,6 +792,7 @@ command Mk.Show
    lock screen
    Screens.BuildMenu sMenu, sC, the rect of graphic "Picture" of sC
    Screens.MenuHost the long id of me, "Mk.PicturePicked"
+   Mk.ShowLetters
    Mk.PutField "Font", sMenu["font"]
    Mk.PutField "Size", sMenu["size"]
    Mk.PutField "Height", Screens.MenuPitch(sMenu)
@@ -771,6 +963,16 @@ command Mk.Step pName, pBy
       case "Height"
          Mk.Set "line height", max(kMkSizeMin, min(kMkHeightMax, Screens.MenuPitch(sMenu) + pBy))
          break
+      case "LineWidth"
+         Mk.Set "line width", max(1, min(kMkLineMax, sMenu["line width"] + pBy))
+         break
+      case "Spacing"
+         Mk.Set "letter spacing", max(0, min(kMkSpaceMax, sMenu["letter spacing"] + pBy))
+         break
+      case "VectorFont"
+         put Screens.VectorStyles() into tFonts
+         Mk.Set "vector style", item max(1, min(the number of items of tFonts, itemOffset(sMenu["vector style"], tFonts) + pBy)) of tFonts
+         break
       case "Font"
          put Mk.Fonts() into tFonts
          put lineOffset(return & Screens.FontFor(sMenu["font"]) & return, return & tFonts & return) into tNow
@@ -788,6 +990,12 @@ function Mk.BoxValue pName
          return Screens.MenuPitch(sMenu)
       case "Font"
          return sMenu["font"]
+      case "VectorFont"
+         return sMenu["vector style"]
+      case "LineWidth"
+         return sMenu["line width"]
+      case "Spacing"
+         return sMenu["letter spacing"]
       case "Size_Shadow"
       case "Size_Glow"
          return Screens.MenuPart(sMenu[sLook & char 6 to -1 of pName], "size")
@@ -799,6 +1007,15 @@ command Mk.BoxTyped pName, pText, pDone
    switch pName
       case "Size"
          Mk.Set "size", pText
+         break
+      case "VectorFont"
+         Mk.Set "vector style", pText
+         break
+      case "LineWidth"
+         Mk.Set "line width", pText
+         break
+      case "Spacing"
+         Mk.Set "letter spacing", pText
          break
       case "Height"
          -- leaving the box untouched does not fix the height
@@ -872,7 +1089,6 @@ on mouseUp pButton
    put 1 into tBy
    if the shiftKey is down then put 10 into tBy
    if sC is empty then pass mouseUp
-   if Mk.GamesShown() and tName is not "GameList" then Mk.ShowGames false
    if the visible of field "FontList" of sC and tName is not "FontList" then
       Mk.ShowFonts false
       if tName is "FontMore" then exit mouseUp
@@ -886,6 +1102,21 @@ on mouseUp pButton
          break
       case "FontMore"
          Mk.ShowFonts true
+         break
+      case "VectorFontMore"
+         Mk.Popup "vector", Mk.VectorMenu(), "VectorFont"
+         break
+      case "LineWidthLess"
+         Mk.Step "LineWidth", -1
+         break
+      case "LineWidthMore"
+         Mk.Step "LineWidth", 1
+         break
+      case "SpacingLess"
+         Mk.Step "Spacing", - tBy
+         break
+      case "SpacingMore"
+         Mk.Step "Spacing", tBy
          break
       case "SizeLess"
          Mk.Step "Size", - tBy
@@ -964,6 +1195,7 @@ on selectionChanged
          end if
          break
       case "GameList"
+         set the itemDelimiter to tab
          if the selectedText of field "GameList" of sC is not empty then Mk.PickGame item 1 of the selectedText of field "GameList" of sC
          break
       case "FontList"
@@ -991,6 +1223,9 @@ on textChanged
       case "Font"
       case "Size_Shadow"
       case "Size_Glow"
+      case "VectorFont"
+      case "LineWidth"
+      case "Spacing"
          Mk.BoxTyped the short name of the target, the text of the target, false
          break
    end switch
@@ -1007,10 +1242,7 @@ on returnInField
       Mk.ShowFonts false
       exit returnInField
    end if
-   if the short name of the target is "GameList" then
-      Mk.ShowGames false
-      exit returnInField
-   end if
+   if the short name of the target is "GameList" then exit returnInField
    pass returnInField
 end returnInField
 
@@ -1039,10 +1271,10 @@ on arrowKey pKey
    put the short name of the target into tName
    if tName is among the items of kBoxes and pKey is among the items of "up,down" then
       switch
-         case tName is "Font" and pKey is "up"
+         case (tName is "Font" or tName is "VectorFont") and pKey is "up"
             Mk.Step tName, -1
             break
-         case tName is "Font"
+         case tName is "Font" or tName is "VectorFont"
             Mk.Step tName, 1
             break
          case pKey is "up"
@@ -1086,8 +1318,6 @@ end tabKey
 on escapeKey
    if the short name of this card of me is "About" then
       go card "Maker"
-   else if Mk.GamesShown() then
-      Mk.ShowGames false
    else if the visible of field "FontList" of sC then
       Mk.ShowFonts false
    else
@@ -1198,30 +1428,20 @@ function Mk.BestRun pName
    return tBest
 end Mk.BestRun
 
-function Mk.GamesShown
-   if sC is empty or there is not a field "GameList" of sC then return false
-   return the visible of field "GameList" of sC
-end Mk.GamesShown
-
-command Mk.ShowGames pOn
+-- the Game tab, its list fresh
+command Mk.ShowGames
    local tText, tLine, tAt
+   Mk.Tab "Game"
    if there is not a field "GameList" of sC then exit Mk.ShowGames
-   if pOn is not true then
-      set the visible of field "GameList" of sC to false
-      focus on nothing
-      exit Mk.ShowGames
-   end if
-   Mk.ShowFonts false
    if sRuns is empty then Mk.FindRuns
    put "(no game)" into tText
    repeat for each line tLine in Mk.Games()
       put return & tLine after tText
-      if sRuns[tLine] is not empty then put comma & tab & "your play" after tText
+      if sRuns[tLine] is not empty then put tab & "your play" after tText
       if tLine is sGame then put the number of lines of tText into tAt
    end repeat
    lock messages
    set the text of field "GameList" of sC to tText
-   set the visible of field "GameList" of sC to true
    if tAt is not empty then set the hilitedLine of field "GameList" of sC to tAt
    unlock messages
    focus on field "GameList" of sC
@@ -1377,7 +1597,11 @@ command Mk.Popup pFor, pItems, pUnder
    put pFor into sPopupFor
    set the text of button "MkPopup" of sC to pItems
    set the foregroundColor of button "MkPopup" of sC to Mk.MenuInk()
-   popup button "MkPopup" of sC at the bottomLeft of button pUnder of sC
+   if there is a button pUnder of sC then
+      popup button "MkPopup" of sC at the bottomLeft of button pUnder of sC
+   else
+      popup button "MkPopup" of sC at the bottomLeft of field pUnder of sC
+   end if
 end Mk.Popup
 
 function Mk.FileMenu
@@ -1387,6 +1611,18 @@ function Mk.FileMenu
    return "New" & return & "Load..." & return & tab & "Game" & return & tab & "Menu" & return & tab & "Overlay" & return & "Save" & return & "Save As..." & return & "List" & return & tab & "Import..." & return & tab & "Paste" & return & \
          tab & tBack & return & "-" & return & "About" & return & "Exit"
 end Mk.FileMenu
+
+function Mk.VectorMenu
+   local tOut, tItem
+   repeat for each item tItem in Screens.VectorStyles()
+      if tItem is sMenu["vector style"] then
+         put "!c" & tItem & return after tOut
+      else
+         put "!n" & tItem & return after tOut
+      end if
+   end repeat
+   return char 1 to -2 of tOut
+end Mk.VectorMenu
 
 function Mk.AnchorMenu
    local tOut, tRow, tCol, tName
@@ -1408,6 +1644,14 @@ function Mk.AnchorMenu
 end Mk.AnchorMenu
 
 on menuPick pItem
+   if the short name of the target is "Layers Tab Menu" then
+      Mk.TabPicked pItem
+      exit menuPick
+   end if
+   if the short name of the target is "Font Renderer Tab Menu" then
+      Mk.Letters pItem
+      exit menuPick
+   end if
    if the short name of the target is not "MkPopup" then pass menuPick
    Mk.Picked sPopupFor, pItem
 end menuPick
@@ -1420,6 +1664,10 @@ command Mk.Picked pFor, pItem
       replace "|" with space in pItem
       if pItem is "Center Center" then put "Center" into pItem
       Mk.Set "anchor", pItem
+   else if pFor is "vector" then
+      replace "!c" with empty in pItem
+      replace "!n" with empty in pItem
+      Mk.Set "vector style", pItem
    else
       Mk.FilePick pItem
    end if
@@ -1429,12 +1677,16 @@ command Mk.FilePick pItem
    local tWhy
    switch pItem
       case "New"
-         if Mk.MayLeave() then Mk.New
+         if Mk.MayLeave() then
+            Mk.New
+            Mk.Tab "Menu"
+         end if
          break
       case "Load...|Game"
-         Mk.ShowGames true
+         Mk.ShowGames
          break
       case "Load...|Overlay"
+         Mk.Tab "Overlay"
          put "Overlays come in a later step" into sSay
          Mk.ShowStatus
          break
@@ -1443,6 +1695,7 @@ command Mk.FilePick pItem
          answer file "Load a menu screen:" with Mk.StartFolder()
          if it is empty then break
          put Mk.LoadFile(it) into tWhy
+         if tWhy is empty then Mk.Tab "Menu"
          break
       case "Save"
          get Mk.SaveNow(false)
