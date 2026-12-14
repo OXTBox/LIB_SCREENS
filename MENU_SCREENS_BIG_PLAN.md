@@ -106,13 +106,13 @@ small changes. These are made another way, straight from the originals; s1-09 is
 
 ## Done
 
-- **s1-24, Fade** (14 Dec, built, waits for the owner's look; branch `menu-maker-fade`): on the Game tab the list of games is half as high, under it the
+- **s1-24, Fade** (14 Dec; the owner: "looks excellent"): on the Game tab the list of games is half as high, under it the
   slider Fade, 0 to 100. A veil as big as the picture lies over the game and under the menu, in the colour behind it, blendLevel 100 - the value.
-  A dark colour uses blendMultiply, a light one blendScreen; at 0 there is no veil at all. In the file: `fade  40` (no line = 0). The library draws it
+  Black uses blendMultiply, white blendScreen, any other colour plain ink (the owner, 14 Dec); at 0 there is no veil at all. In the file: `fade  40` (no line = 0). The library draws it
   (`Screens.BuildMenu`; `Screens.FadeMenu` changes only the veil, 0.3 ms), so a game gets it too.
   **Measured, the same in LiveCode and OXT-Beyond:** on black and on white it ends exactly at the background. On colours between, these inks don't: on 20,20,40
-  a full veil leaves the background 2,2,6 and a bright line 10,20,20; on 90,60,60 the line is still 45,60,30. Plain ink (srcCopy) ends exactly at any colour.
-  All 62 listed games start on pure black (checked), so it is built as the owner said; plain ink is a one-word change (`Screens.MenuVeil`).
+  a full veil leaves the background 2,2,6 and a bright line 10,20,20; on 90,60,60 the line is still 45,60,30.
+  Plain ink (srcCopy) ends exactly there at any colour, so it is used for those. All 62 listed games start on pure black (checked).
   In a real OXT-Beyond window the veil costs about 2 ms a drawing on a bare picture; over Dead Days and Squad Buggy held still, 0 and 50 can't be told apart.
 - **s1-04** (13 Dec): the tool is `menu_maker/Menu_Screen_Maker.livecode`, its script `maker_script.livecodescript`, put in with `put_script.py`.
   The - and + buttons are gone (the owner: typing does it); the list is 250,40,400,220, text 15, an upright bar 12 thick.

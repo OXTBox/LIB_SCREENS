@@ -23,7 +23,7 @@ try
    set the rect of graphic "Line" to 0, 0, 20, 600
    set the backgroundColor of graphic "Line" to "128,200,128"
    reset the templateGraphic
-   repeat for each item tI in "0/0/0 0 128/200/128,0/0/0 50 64/100/64,0/0/0 100 0/0/0,255/255/255 0 128/200/128,255/255/255 50 191/227/191,255/255/255 100 255/255/255"
+   repeat for each item tI in "0/0/0 0 128/200/128,0/0/0 50 64/100/64,0/0/0 100 0/0/0,255/255/255 0 128/200/128,255/255/255 50 191/227/191,90/60/60 50 109/130/94,90/60/60 100 90/60/60,20/20/40 100 20/20/40,200/210/230 100 200/210/230,255/255/255 100 255/255/255"
       put word 1 of tI into tBack
       replace "/" with comma in tBack
       set the backgroundColor of graphic "Back" to tBack
@@ -46,9 +46,9 @@ try
    put ck("30: there again, under the words, in the same colour", the blendLevel of graphic "ScreensVeil" of tG & "/" & (the layer of graphic "ScreensVeil" of tG < the layer of button "ScreensMenu_1" of tG) & "/" & the backgroundColor of graphic "ScreensVeil" of tG, "70/true/255,255,255") & return after tLog
    put ck("the menu was not made anew", the short id of button "ScreensMenu_1" of tG, tI) & return after tLog
    Screens.FadeMenu 30, "20,20,40"
-   put ck("a dark colour multiplies", the ink of graphic "ScreensVeil" of tG, "blendMultiply") & return after tLog
+   put ck("a dark colour that is not black: plain ink", the ink of graphic "ScreensVeil" of tG, "srcCopy") & return after tLog
    Screens.FadeMenu 30, "200,210,230"
-   put ck("a light one screens", the ink of graphic "ScreensVeil" of tG, "blendScreen") & return after tLog
+   put ck("a light one that is not white too", the ink of graphic "ScreensVeil" of tG, "srcCopy") & return after tLog
    Screens.FadeMenu 101
    put ck("nonsense changes nothing", the blendLevel of graphic "ScreensVeil" of tG, 70) & return after tLog
    ---------------------------------------------------------------- no colour given: the card's

@@ -1125,9 +1125,10 @@ command Screens.FadeMenu pValue, pBack
 end Screens.FadeMenu
 
 -- one graphic as big as the menu's place, the first thing in its group: over the game, under the words. It has the colour behind
--- it; a dark one multiplies (the game goes dark), a light one screens (it goes light): the other way round black and white do nothing
+-- it: black multiplies (the game goes dark), white screens (it goes light). With any other colour those two never end at the colour
+-- itself, so there it is plain ink (the owner, 14 Dec)
 command Screens.MenuVeil
-   local tG, tV, tBack, tPixel, tWas, tLayers
+   local tG, tV, tBack, tPixel, tSum, tWas, tLayers
    put the long id of group "ScreensMenu" of sMenuCard into tG
    put the lockMessages into tWas
    lock screen
@@ -1157,13 +1158,19 @@ command Screens.MenuVeil
    if tBack is not a color then put "0,0,0" into tBack
    set the rect of tV to the rect of tG
    set the backgroundColor of tV to tBack
-   -- a colour may be a name ("black"): its number tells how light it is
+   -- a colour may be a name ("black"): its number tells
    put the backgroundPixel of tV into tPixel
-   if (tPixel mod 256) + (tPixel div 256 mod 256) + (tPixel div 65536 mod 256) < 384 then
-      set the ink of tV to "blendMultiply"
-   else
-      set the ink of tV to "blendScreen"
-   end if
+   put (tPixel mod 256) + (tPixel div 256 mod 256) + (tPixel div 65536 mod 256) into tSum
+   switch tSum
+      case 0
+         set the ink of tV to "blendMultiply"
+         break
+      case 765
+         set the ink of tV to "blendScreen"
+         break
+      default
+         set the ink of tV to "srcCopy"
+   end switch
    set the blendLevel of tV to 100 - sMenuNow["fade"]
    set the lockMessages to tWas
    unlock screen
