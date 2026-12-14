@@ -56,6 +56,7 @@ try
    send "mouseUp 1" to button "HeightFixed" of tC
    put T91.F("Mk.Menu") into tA
    put ck("Fixed off: automatic, the box says so", tA["height"] & "/" & field "Height" of tC, "auto/73") & return after tLog
+   dispatch "Mk.Letters" to stack tS with "Font"
    dispatch "Mk.BoxTyped" to stack tS with "Font", "No Such", false
    put T91.F("Mk.Menu") into tA
    put ck("half a font name changes nothing", tA["font"], "Arial") & return after tLog
@@ -76,6 +77,33 @@ try
    put T91.F("Mk.Menu") into tA
    put ck("anchor: Center, once", tA["anchor"], "Center") & return after tLog
    put ck("anchor menu: the one in use is ticked", line 7 of T91.F("Mk.AnchorMenu"), tab & "!cCenter") & return after tLog
+   ---------------------------------------------------------------- the tabs, vector letters (s1-22)
+   dispatch "Mk.New" to stack tS
+   put ck("opens on Menu, Vector", T91.Tabs(tC), "2 Menu / 2 Vector_Font_List_Group") & return after tLog
+   put ck("vector boxes", field "VectorFont" of tC & "/" & field "LineWidth" of tC & "/" & field "Spacing" of tC, "Plain/2/0") & return after tLog
+   send "arrowKey down" to field "VectorFont" of tC
+   send "mouseUp 1" to button "LineWidthMore" of tC
+   send "mouseUp 1" to button "SpacingMore" of tC
+   put T91.F("Mk.Menu") into tA
+   put ck("they change the menu", tA["vector style"] & "/" & tA["line width"] & "/" & tA["letter spacing"] & "/" & field "VectorFont" of tC, "Wide/3/1/Wide") & return after tLog
+   dispatch "Mk.Picked" to stack tS with "vector", "!nDotted"
+   put T91.F("Mk.Menu") into tA
+   put ck("the v beside it, and its menu's tick", tA["vector style"] & (line 4 of T91.F("Mk.VectorMenu")), "Dotted!cDotted") & return after tLog
+   dispatch "Mk.BoxTyped" to stack tS with "LineWidth", "99", true
+   put ck("too thick goes back", field "LineWidth" of tC, 3) & return after tLog
+   dispatch "Mk.Letters" to stack tS with "Font"
+   dispatch "Mk.Set" to stack tS with "font", "DejaVu Sans"
+   put ck("Font: its boxes, its letters", T91.Tabs(tC) & (the number of graphics of group "ScreensMenu" of tC), "2 Menu / 1 Font_List_Group0") & return after tLog
+   dispatch "Mk.Letters" to stack tS with "Vector"
+   put T91.F("Mk.Menu") into tA
+   put ck("Vector again: nothing was lost", T91.Tabs(tC) & tA["vector style"] & tA["line width"] & tA["font"], "2 Menu / 2 Vector_Font_List_GroupDotted3DejaVu Sans") & return after tLog
+   dispatch "Mk.TabPicked" to stack tS with "Overlay"
+   put ck("Overlay", T91.Tabs(tC), "3 Overlay /") & return after tLog
+   dispatch "Mk.TabPicked" to stack tS with "Game"
+   put ck("Game: the list of games", T91.Tabs(tC) & line 1 of field "GameList" of tC, "1 Game /(no game)") & return after tLog
+   dispatch "Mk.TabPicked" to stack tS with "Menu"
+   put ck("Menu", T91.Tabs(tC), "2 Menu / 2 Vector_Font_List_Group") & return after tLog
+   put ck("loading the owner's font menu opens Font", T91.F("Mk.LoadFile", tP & "Data/Default/MyGame/Screens/Example.txt") & T91.Tabs(tC), "2 Menu / 1 Font_List_Group") & return after tLog
    ---------------------------------------------------------------- colours, the lit look (s1-05)
    dispatch "Mk.New" to stack tS
    send "mouseUp 1" to button "On_Glow" of tC
@@ -97,7 +125,7 @@ try
    dispatch "Mk.SetColor" to stack tS with "Shadow", "4,5,6"
    put T91.F("Mk.Menu") into tA
    put ck("Lit: only the lit look changes", tA["color"] & "/" & tA["lit color"] & "/" & tA["lit shadow"], "128,255,128/1,2,3/4,5,6  size 6") & return after tLog
-   put ck("and the picture shows it", the foregroundColor of button "ScreensMenu_1" of group "ScreensMenu" of tC, "1,2,3") & return after tLog
+   put ck("and the picture shows it", the foregroundColor of graphic "ScreensMenuLines_1" of group "ScreensMenu" of tC, "1,2,3") & return after tLog
    send "mouseUp 1" to button "Look_normal" of tC
    focus on nothing
    send "arrowKey down" to card "Maker" of stack tS
@@ -110,7 +138,7 @@ try
    send "mouseUp 1" to button "ScreensMenu_6" of group "ScreensMenu" of tC
    wait 50 milliseconds with messages
    put ck("a click picks", Screens.MenuLit() & (field "Status" of tC contains "Picked: Exit"), "6true") & return after tLog
-   put ck("nothing new over the font list", the layer of field "FontList" of tC > the layer of field "Size_Glow" of tC, true) & return after tLog
+   put ck("nothing new over the font list", the layer of field "FontList" of tC > the layer of group "Menu_Properties_Group" of tC, true) & return after tLog
    put the number of controls of tC into tV
    dispatch "Mk.AddNew" to stack tS
    put ck("added once", the number of controls of tC, tV) & return after tLog
@@ -121,7 +149,6 @@ try
    put ck("typed: in the picture", the label of button "ScreensMenu_4" of group "ScreensMenu" of tC, "Music") & return after tLog
    put Screens.MenuList(T91.F("Mk.Menu")) into field "List" of tC
    dispatch "Mk.GoLine" to stack tS with 4
-   dispatch "Mk.Set" to stack tS with "font", "DejaVu Sans"     -- one this machine has: a missing font is said first
    dispatch "Mk.Indent" to stack tS with 1
    put ck("indented: a page line", field "List" of tC, T91.L("Continue,Screen,Sound,>Music,Controls,Restart,Exit")) & return after tLog
    put ck("indented: not in the picture, and said", (there is a button "ScreensMenu_4" of group "ScreensMenu" of tC) & "/" & (field "Status" of tC contains "pages"), "false/true") & return after tLog
@@ -189,3 +216,19 @@ function T91.L pList
    replace ">" with tab in pList
    return pList
 end T91.L
+-- which tabs are open, and which groups really show
+function T91.Tabs pC
+   local tOut, tItem
+   put the menuHistory of button "Layers Tab Menu" of pC into tOut
+   repeat for each item tItem in "Game,Menu,Overlay"
+      if the visible of group (tItem & "_Properties_Group") of pC then put space & tItem after tOut
+   end repeat
+   put " /" after tOut
+   if not the visible of button "Font Renderer Tab Menu" of pC then return tOut
+   put space & the menuHistory of button "Font Renderer Tab Menu" of pC after tOut
+   repeat for each item tItem in "Font_List_Group,Vector_Font_List_Group"
+      if the visible of group tItem of pC then put space & tItem after tOut
+   end repeat
+   if the visible of group "Vector_Line_Group" of pC is not the visible of group "Vector_Font_List_Group" of pC then put " LINE GROUP?" after tOut
+   return tOut
+end T91.Tabs

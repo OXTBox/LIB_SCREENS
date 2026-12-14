@@ -21,8 +21,7 @@ try
    put ck("the list of games", (the visible of field "GameList" of tC) & (the number of lines of field "GameList" of tC > 50) & line 1 of field "GameList" of tC, "truetrue(no game)") & return after tLog
    put ck("and no complaint", field "Status" of tC contains "No games", false) & return after tLog
    put ck("no tests in it", field "GameList" of tC contains "Simple_Test", false) & return after tLog
-   send "escapeKey" to tC
-   put ck("Escape closes it", the visible of field "GameList" of tC, false) & return after tLog
+   put ck("on the Game tab", the menuHistory of button "Layers Tab Menu" of tC & (the visible of group "Game_Properties_Group" of tC) & (the visible of group "Menu_Properties_Group" of tC), "1truefalse") & return after tLog
    put ck("no such game: said", T93.F("Mk.LoadGame", "Nothing"), "no such game") & return after tLog
    ---------------------------------------------------------------- one game
    put ck("DotMaze loads", T93.F2("Mk.LoadGame", "DotMaze", tOut & "/keys.txt"), empty) & return after tLog

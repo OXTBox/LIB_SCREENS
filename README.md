@@ -33,6 +33,9 @@ The picture is drawn by the library, with the call a game will use:
 
 **File > Load... > Game** plays one of our games in the picture, under the menu (needs LIB_GAMES and xt3D_Raylib_Livecode_Bridge beside this folder).
 
-Tests: `tests/t90_menu_maker_library.txt`, `tests/t91_menu_maker.txt`, `tests/t92_maker_keeps_layout.py`, `tests/t93_game_under_menu.txt` (about 90 s an engine).
+Tabs: Game | Menu | Overlay, and in Menu Font | Vector. A new menu has **vector letters** (lines our script draws, the same on every computer; see
+`VECTOR_TEXT_PLAN.md`); Font uses a font of this computer, and falls back to vector letters when it is missing.
+
+Tests: `tests/t94_vector_letters.txt`, `tests/t90_menu_maker_library.txt`, `tests/t91_menu_maker.txt`, `tests/t92_maker_keeps_layout.py`, `tests/t93_game_under_menu.txt` (about 90 s an engine).
 
 License: GPL-3.0 (see LICENSE).

@@ -20,29 +20,32 @@ screens (Antack's, for one) are already drawn this way. Lines are also what all 
 `Screens.BuildMenu` draws see-through buttons with a font today. The Maker does not load the engine unless a game plays, so the letters have to be
 in LIB_SCREENS itself.
 
-## The window
-Tabs, drawn by us (not the engine's tab control), in the options column: **VECTOR | FONT**, and later **SCRIPT** (s1-14) in the same row.
+## The window (the owner's sketch of 13 Dec, evening, replaces our first idea; BUILT)
+From the stack `Menu_Maker_Sketch12132026843Pm` (read with LIB_XTJSON, now in `LIB_LLMOUT/Read/LIB_XTJSON`). The tabs are the engine's own:
+- **Game | Menu | Overlay**: Menu is the one it opens with and shows `Menu_Properties_Group`.
+- Inside Menu, **Font | Vector**: Vector is the one a new menu has. The tab that is open is the kind of lettering the menu uses. Only the box beside
+  Font changes (`Font_List_Group` / `Vector_Font_List_Group`); size, B I U 3D, align, line height, anchor, the list and the colours are shared.
+- Changing tabs keeps the other side's settings. Loading a menu opens the tab it was made with.
 
-- **VECTOR** (a new menu starts here): Font = the list of styles; size, spacing between letters, line thickness, align, line height, anchor; then Look of
-  Normal / Lit with Color, Shadow and Glow as now.
-- **FONT**: today's controls, exactly as the owner placed them.
-- The tab that is open is the kind of lettering the menu has. Changing tabs keeps the other side's settings, so going back loses nothing.
-- The owner's controls are never moved. The tabs need a place: ask, or put them where there is room (beside File, x 70 to 244, y 8 to 32).
-  Controls that only FONT has (Font, v, Style) hide in VECTOR mode, and the vector ones lie in the same places.
+Ours, where the sketch said nothing: the list of games is on the Game tab; Overlay says it comes later; Line (thickness) and Spacing lie under Glow
+(`Vector_Line_Group`, Vector only). SCRIPT (s1-14) can be a tab beside Font | Vector.
 
 ## Styles to start with (the list's labels; the owner names and picks them by eye)
 Plain, Bold (doubled lines), Wide, Tall, Slanted, Double (an outline round the line), 3D wire (the letter twice, its corners joined),
 Dotted (dots at the corners and along the lines), Broken (stencil gaps), Blocks (from LIB_BIT, outlined). Each style is one small handler that
 turns a letter's strokes into other strokes, so a new one is a few lines. **Begin with Plain, Bold, Wide, Slanted and 3D wire, show them, then go on.**
 
-## How it is built
+**Built (13 Dec):** the sketch has B I U 3D in Vector too, so Bold (lines twice as thick), Slanted (I), a line under it (U) and 3D wire (3D, its back darker) are
+those buttons and go with every style. The list has **Plain, Wide, Tall, Dotted, Broken**. Not yet: Double, Blocks.
+
+## How it is built (done, tests t90 to t94)
 1. **Letters in LIB_SCREENS**: one table (the Sequencer's set, the engine's strokes unchanged), plus `&`. A character nobody has drawn becomes a small
    box, and the status line says which one. Small letters show as capitals.
 2. **`Screens.VectorPoints(text, size, style...)`**: the points of a line of text, and its width. Pure script, no engine needed.
 3. **The builder**: in vector mode an item is a line graphic (the letters) plus a see-through rectangle that takes the mouse, because an unfilled
    graphic only feels a click on its lines. Names, lit item, keys, picks, shrinking to fit, shadow and glow stay as they are:
    a glow on a line graphic is what the engine's own glow does. 3D of the FONT side (dark copies) is not used here.
-4. **The file**: a first line `letters      vector` or `letters      font`, and `vector style`, `line width`, `letter spacing`. Old files have no
+4. **The file**: a line `letters      vector` under `screen 1` or `letters      font`, and `vector style`, `line width`, `letter spacing`. Old files have no
    `letters` line: they stay FONT menus, as the owner designed them.
 5. **The fallback**: a FONT menu whose fonts are all missing is drawn in vector letters, Plain, at the same size, and the status line says so. The file
    is not changed. Today another font is drawn instead.
@@ -50,7 +53,8 @@ turns a letter's strokes into other strokes, so a new one is a few lines. **Begi
 Tests: every character has a shape; widths and align; the fallback with a made-up font name; old files load and look as before; t92 (the owner's
 layout) and t93 (games under the menu) still pass. Then look at it in a real window, with a game under it, and measure the frame rate.
 
-About 3 hours. Branch `menu-maker-vector`, from main.
+Measured in OXT-Beyond on Windows, 13 Dec: over Antack, 60 high, 3D, all items glowing, Dotted: 30 fps, as without a menu. A menu is built in about 2 ms.
+Branch `menu-maker-vector`. Not tried: LiveCode's own editor, the Python window, xRay.
 
 ## Font files, later (tube s1-23): what is known
 Fonts can travel without an install. `start using font file <file>` loads one for our program only; `stop using font file` lets it go.
