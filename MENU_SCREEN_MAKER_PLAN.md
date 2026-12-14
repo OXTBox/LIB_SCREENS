@@ -3,7 +3,7 @@
 A small tool for making a game's on-screen menus: type the list, pick the look, see the menu as the game will show
 it, save it. Making the screens comes first; loading them into games comes later (the owner, 12 Dec).
 
-**Step 1 is built (13 Dec, branch `menu-maker-1`), waits for the owner's look.** Open `menu_maker/Menu_Screen_Maker_Launcher.livecode`.
+**Steps 1 and 2 are built (13 Dec).** Open `menu_maker/Menu_Screen_Maker_Launcher.livecode`.
 The owner's answers of 13 Dec are at the end.
 
 ## The owner's sketch: Example_Menu_Screen_Maker
