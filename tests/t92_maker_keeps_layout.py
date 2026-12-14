@@ -63,9 +63,9 @@ end repeat'''
 open(S, 'wb').write(subprocess.run(['git', '-C', L, 'show', 'df63d3a:menu_maker/Menu_Screen_Maker.livecode'], capture_output=True).stdout)
 RECTS = ALL.split('\n', 1)[1]
 was = set(x('beyond', f'local i\nput empty into tLog\nlock messages\ngo invisible stack "{S}"\n' + RECTS).split('\n'))
-out = put(); ck('the older stack gets the new controls', '13 new ones' in out, out)
+out = put(); ck('the older stack gets the new controls', '14 new ones' in out, out)
 now = set(x('beyond', 'local i\n' + ALL).split('\n'))
-ck('every older control is where it was', len(was) > 25 and was <= now and len(now - was) == 13, f'{len(was)} {was - now} {now - was}')
+ck('every older control is where it was', len(was) > 25 and was <= now and len(now - was) == 14, f'{len(was)} {was - now} {now - was}')
 out = put(); ck('a second time adds nothing', out.endswith('untouched'), out)
 x('beyond', f'''go invisible stack "{S}"
 delete button "Color_Glow" of card 1 of this stack

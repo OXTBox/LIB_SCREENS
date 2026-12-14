@@ -31,6 +31,8 @@ The picture is drawn by the library, with the call a game will use:
     Screens.MenuHost the long id of me, "MyGame.Picked"     -- hears the item's line and id
     get Screens.MenuKey("down")                            -- true: the key was for the menu
 
-Tests: `tests/t90_menu_maker_library.txt`, `tests/t91_menu_maker.txt`, `tests/t92_maker_keeps_layout.py`.
+**File > Load... > Game** plays one of our games in the picture, under the menu (needs LIB_GAMES and xt3D_Raylib_Livecode_Bridge beside this folder).
+
+Tests: `tests/t90_menu_maker_library.txt`, `tests/t91_menu_maker.txt`, `tests/t92_maker_keeps_layout.py`, `tests/t93_game_under_menu.txt` (about 90 s an engine).
 
 License: GPL-3.0 (see LICENSE).
