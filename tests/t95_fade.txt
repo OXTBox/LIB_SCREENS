@@ -1,0 +1,129 @@
+-- LIB_SCREENS s1-24 (14 Dec 2026): Fade, the veil between the game and the menu: the library, what is really drawn, the file, the Maker's slider.
+-- Run: python3 -I ~/projects/OXT-BEYOND/tests/oxt_headless.py --engine both ~/projects/LIB_SCREENS/tests/t95_fade.txt
+local tP, tS, tC, tA, tB, tG, tV, tT, tI, tErr, tBack, tWant, tN
+put $HOME & "/projects/LIB_SCREENS/" into tP
+try
+   start using stack (tP & "default/lib_screens.livecodescript")
+   create invisible stack "T95"
+   set the rect of stack "T95" to 0, 0, 900, 600
+   put the long id of card 1 of stack "T95" into tC
+   set the defaultStack to "T95"
+   put Screens.NewMenu() into tA
+   Screens.BuildMenu tA, tC
+   put ck("a new menu: 0, and no veil", tA["fade"] & (there is a graphic "ScreensVeil" of group "ScreensMenu" of tC), "0false") & return after tLog
+   ---------------------------------------------------------------- drawn: a game's background and one of its lines, at the left edge
+   reset the templateGraphic
+   set the style of the templateGraphic to "rectangle"
+   set the filled of the templateGraphic to true
+   set the lineSize of the templateGraphic to 0
+   create graphic "Back"
+   set the rect of graphic "Back" to 0, 0, 900, 600
+   create graphic "Line"
+   set the rect of graphic "Line" to 0, 0, 20, 600
+   set the backgroundColor of graphic "Line" to "128,200,128"
+   reset the templateGraphic
+   repeat for each item tI in "0/0/0 0 128/200/128,0/0/0 50 64/100/64,0/0/0 100 0/0/0,255/255/255 0 128/200/128,255/255/255 50 191/227/191,255/255/255 100 255/255/255"
+      put word 1 of tI into tBack
+      replace "/" with comma in tBack
+      set the backgroundColor of graphic "Back" to tBack
+      put word 2 of tI into tA["fade"]
+      Screens.BuildMenu tA, tC, empty, tBack
+      put word 3 of tI into tWant
+      replace "/" with comma in tWant
+      put ck("drawn on" && tBack & ", fade" && word 2 of tI, T95.Near(T95.Pixel(tC, 5, 300), tWant) & T95.Near(T95.Pixel(tC, 40, 300), tBack), "truetrue") & return after tLog
+   end repeat
+   ---------------------------------------------------------------- the menu is not faded, and lies over it
+   put the long id of group "ScreensMenu" of tC into tG
+   put ck("the first thing in the menu's group", the layer of graphic "ScreensVeil" of tG, the layer of tG + 1) & return after tLog
+   put the rect of button "ScreensMenu_1" of tG into tT
+   put ck("no item of the menu", Screens.MenuLineOf(the long id of graphic "ScreensVeil" of tG), 0) & return after tLog
+   ---------------------------------------------------------------- only the veil, for a slider
+   Screens.FadeMenu 0
+   put ck("0: gone", there is a graphic "ScreensVeil" of tG, false) & return after tLog
+   put the short id of button "ScreensMenu_1" of tG into tI
+   Screens.FadeMenu 30
+   put ck("30: there again, under the words, in the same colour", the blendLevel of graphic "ScreensVeil" of tG & "/" & (the layer of graphic "ScreensVeil" of tG < the layer of button "ScreensMenu_1" of tG) & "/" & the backgroundColor of graphic "ScreensVeil" of tG, "70/true/255,255,255") & return after tLog
+   put ck("the menu was not made anew", the short id of button "ScreensMenu_1" of tG, tI) & return after tLog
+   Screens.FadeMenu 30, "20,20,40"
+   put ck("a dark colour multiplies", the ink of graphic "ScreensVeil" of tG, "blendMultiply") & return after tLog
+   Screens.FadeMenu 30, "200,210,230"
+   put ck("a light one screens", the ink of graphic "ScreensVeil" of tG, "blendScreen") & return after tLog
+   Screens.FadeMenu 101
+   put ck("nonsense changes nothing", the blendLevel of graphic "ScreensVeil" of tG, 70) & return after tLog
+   ---------------------------------------------------------------- no colour given: the card's
+   set the backgroundColor of tC to "black"
+   Screens.BuildMenu tA, tC
+   put ck("the card's own colour, by its name", the ink of graphic "ScreensVeil" of group "ScreensMenu" of tC && the backgroundColor of graphic "ScreensVeil" of group "ScreensMenu" of tC, "blendMultiply black") & return after tLog
+   set the backgroundColor of tC to "white"
+   Screens.BuildMenu tA, tC
+   put ck("white", the ink of graphic "ScreensVeil" of group "ScreensMenu" of tC, "blendScreen") & return after tLog
+   Screens.BuildMenu tA, tC, "50,40,500,340"
+   put ck("as big as the place given", the rect of graphic "ScreensVeil" of group "ScreensMenu" of tC, "50,40,500,340") & return after tLog
+   put the lockMessages into tT
+   Screens.FadeMenu 0
+   put ck("the caller's message lock is left alone", the lockMessages, tT) & return after tLog
+   Screens.ClearMenu tC
+   Screens.FadeMenu 50
+   put ck("no menu: nothing happens", the number of groups of tC, 0) & return after tLog
+   ---------------------------------------------------------------- the file
+   put Screens.ReadMenu("screen 1" & return & "fade 40" & return & "item a") into tB
+   put ck("read", tB["fade"] & tB["notes"], 40) & return after tLog
+   put ck("written", "fade         40" is among the lines of Screens.MenuText(tB), true) & return after tLog
+   put Screens.ReadMenu("screen 1" & return & "item a") into tB
+   put ck("an older file has none", tB["fade"] & tB["notes"], 0) & return after tLog
+   put Screens.ReadMenu("screen 1" & return & "fade lots" & return & "item a") into tB
+   put ck("nonsense is named", tB["fade"] && (tB["notes"] contains "line 2: fade"), "0 true") & return after tLog
+   delete stack "T95"
+   stop using stack (tP & "default/lib_screens.livecodescript")
+   ---------------------------------------------------------------- the Maker's slider
+   go invisible stack (tP & "menu_maker/Menu_Screen_Maker.livecode")
+   put "Menu_Screen_Maker" into tS
+   set the defaultStack to tS
+   put the long id of card "Maker" of stack tS into tC
+   put ck("opens at 0, nothing to save", the thumbPosition of scrollbar "Fade" of tC & field "FadeNow" of tC & (field "Status" of tC contains "not saved"), "00false") & return after tLog
+   put ck("hidden on the Menu tab", the visible of group "Game_Properties_Group" of tC, false) & return after tLog
+   set the thumbPosition of scrollbar "Fade" of tC to 40
+   send "scrollbarDrag 40" to scrollbar "Fade" of tC
+   put ck("moved to 40", the blendLevel of graphic "ScreensVeil" of group "ScreensMenu" of tC & "/" & field "FadeNow" of tC, "60/40") & return after tLog
+   put ck("something to save, and it says where Fade shows", (field "Status" of tC contains "not saved") & (field "Status" of tC contains "pick one"), "truetrue") & return after tLog
+   dispatch "Mk.Set" to stack tS with "size", 40
+   put ck("the menu made anew keeps it", the blendLevel of graphic "ScreensVeil" of group "ScreensMenu" of tC & "/" & the thumbPosition of scrollbar "Fade" of tC, "60/40") & return after tLog
+   focus on nothing
+   put Screens.MenuLit() into tN
+   send "arrowKey down" to tC
+   put ck("the arrow keys are still the menu's", Screens.MenuLit(), tN + 1) & return after tLog
+   send "mouseUp 1" to graphic "ScreensVeil" of group "ScreensMenu" of tC
+   put ck("a click on the veil is a click on the picture: no pick", field "Status" of tC contains "Picked", false) & return after tLog
+   dispatch function "Mk.SaveFile" to stack tS with (tP & "tests/_out_t91/fade.txt")
+   dispatch "Mk.New" to stack tS
+   put ck("New: back to 0", the thumbPosition of scrollbar "Fade" of tC & field "FadeNow" of tC & (there is a graphic "ScreensVeil" of group "ScreensMenu" of tC), "00false") & return after tLog
+   dispatch function "Mk.LoadFile" to stack tS with (tP & "tests/_out_t91/fade.txt")
+   put ck("loaded: 40 again, nothing to save", the thumbPosition of scrollbar "Fade" of tC & "/" & the blendLevel of graphic "ScreensVeil" of group "ScreensMenu" of tC & (field "Status" of tC contains "not saved"), "40/60false") & return after tLog
+   put the milliseconds into tT
+   repeat with tI = 1 to 100
+      send "scrollbarDrag" && tI to scrollbar "Fade" of tC
+   end repeat
+   put "INFO one move of the slider takes" && (the milliseconds - tT) / 100 && "ms" & return after tLog
+   dispatch "closeStackRequest" to stack tS
+catch tErr
+   put "FAIL threw: " & line 1 to 6 of tErr & return after tLog
+end try
+return tLog
+--HANDLERS--
+function T95.Pixel pCard, pX, pY
+   local tP, tD, tAt
+   export snapshot from rect "0,0,60,600" of pCard to tP as PNG
+   create image "Im"
+   set the text of image "Im" to tP
+   put the imageData of image "Im" into tD
+   delete image "Im"
+   put (pY * 60 + pX) * 4 into tAt
+   return byteToNum(byte tAt + 2 of tD) & comma & byteToNum(byte tAt + 3 of tD) & comma & byteToNum(byte tAt + 4 of tD)
+end T95.Pixel
+function T95.Near pA, pB
+   local i
+   repeat with i = 1 to 3
+      if abs(item i of pA - item i of pB) > 2 then return pA
+   end repeat
+   return true
+end T95.Near

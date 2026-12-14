@@ -58,12 +58,15 @@ script "LIB_SCREENS"
 ##   ["style"] any of bold,italic,underline,3d   ["align"] left / center / right   ["height"] auto, or pixels a line
 ##   ["color"] r,g,b   ["shadow"] ["glow"] "r,g,b  size n", with "  off" after it when it is not drawn
 ##   ["lit color"] ["lit shadow"] ["lit glow"]   the same three for the lit item: the one the arrows or the mouse are on
+##   ["fade"] 0..100: how strongly a veil lies over the game, under the menu (s1-24; 0: there is none)
 ##   ["items"][n] ["label"] ["id"] ["level"] (1 = a line of the page of the item above) ["rest"]
 ##   Screens.NewMenu()                       the starting one
-##   Screens.BuildMenu pMenu, pCard [, pRect]  draws it in group "ScreensMenu", inside pRect (empty: the whole card);
+##   Screens.BuildMenu pMenu, pCard [, pRect, pBack]  draws it in group "ScreensMenu", inside pRect (empty: the whole card);
+##                                           pBack: the colour behind it, for the veil (empty: the card's own);
 ##                                           smaller when it would not fit. Screens.MenuNotes() says what to know
 ##                                           letters "font" and none of its fonts here: vector letters, Plain
 ##   Screens.VectorWord(pText, pSize, pStyle, pLine, pSpace)   the lines of a piece of text in vector letters
+##   Screens.FadeMenu pValue [, pBack]       only the veil of the menu on the screen: quick enough for a slider over a game
 ##   Screens.ClearMenu pCard                 gone
 ##   Screens.MenuHost pTarget, pMessage      who hears a pick: the message, with the item's line and its id
 ##   Screens.MenuKey(pKey)                   up, down, home, end (names or raw key numbers) move the lit item, return / enter
@@ -858,7 +861,7 @@ end Screens.GlowStep
 
 -------------------------------------------------------------------- menu screens from a file (s1-03 step 1)
 
-constant kMenuKeys = "screen,letters,anchor,font,vector style,size,style,align,line height,line width,letter spacing,color,shadow,glow,lit color,lit shadow,lit glow,item,gap"
+constant kMenuKeys = "screen,letters,anchor,font,vector style,size,style,align,line height,line width,letter spacing,color,shadow,glow,lit color,lit shadow,lit glow,fade,item,gap"
 constant kMenuEffectMax = 40
 constant kMenuAnchors = "Top Left,Top Center,Top Right,Center Left,Center,Center Right,Bottom Left,Bottom Center,Bottom Right"
 constant kMenuStyles = "bold,italic,underline,3d"
@@ -871,7 +874,7 @@ constant kMenuSpaceMax = 60       -- and how far apart its letters
 
 local sFonts, sMenuNotes
 local sMenuNow, sMenuCard, sMenuRows, sMenuFit, sMenuLit      -- the menu on the screen: one at a time
-local sMenuTarget, sMenuMsg
+local sMenuTarget, sMenuMsg, sMenuBack
 
 function Screens.NewMenu
    local tA, tLabel, i
@@ -891,6 +894,7 @@ function Screens.NewMenu
    put "255,240,120" into tA["lit color"]
    put "110,50,0  size 6  off" into tA["lit shadow"]
    put "255,120,0  size 10" into tA["lit glow"]
+   put 0 into tA["fade"]
    repeat for each item tLabel in "Continue,Screen,Sound,Controls,Restart,Exit"
       add 1 to i
       put tLabel into tA["items"][i]["label"]
@@ -939,7 +943,7 @@ command Screens.DropMenu pCard
    end if
 end Screens.DropMenu
 
-command Screens.BuildMenu pMenu, pCard, pRect
+command Screens.BuildMenu pMenu, pCard, pRect, pBack
    local tG, tFont, tStyle, t3D, tSize, tPitch, tRows, tName, tAt, tN, tWide, tTall, tDepth, tFree, tW, tH, tTop, tLeft, tFit, tMargin, tY, tWas, tVector, tVec, tWord, tLine, tSpace, tBox, d, i
    put empty into sMenuNotes
    if pCard is empty or not exists(pCard) then exit Screens.BuildMenu
@@ -1102,9 +1106,68 @@ command Screens.BuildMenu pMenu, pCard, pRect
    repeat with i = 1 to tN
       Screens.MenuDress tRows[i], tRows[i] is sMenuLit
    end repeat
+   put pBack into sMenuBack
+   Screens.MenuVeil
    set the lockMessages to tWas
    unlock screen
 end Screens.BuildMenu
+
+-------------------------------------------------------------------- the veil between the game and the menu (s1-24, the owner's idea)
+
+-- pValue 0..100; pBack empty: the colour it had. Touches nothing but the veil
+command Screens.FadeMenu pValue, pBack
+   if not Screens.MenuShown() then exit Screens.FadeMenu
+   put Screens.MenuCheck("fade", pValue) into pValue
+   if pValue is empty then exit Screens.FadeMenu
+   put pValue into sMenuNow["fade"]
+   if pBack is not empty then put pBack into sMenuBack
+   Screens.MenuVeil
+end Screens.FadeMenu
+
+-- one graphic as big as the menu's place, the first thing in its group: over the game, under the words. It has the colour behind
+-- it; a dark one multiplies (the game goes dark), a light one screens (it goes light): the other way round black and white do nothing
+command Screens.MenuVeil
+   local tG, tV, tBack, tPixel, tWas, tLayers
+   put the long id of group "ScreensMenu" of sMenuCard into tG
+   put the lockMessages into tWas
+   lock screen
+   set the lockMessages to true
+   if sMenuNow["fade"] is not an integer or sMenuNow["fade"] <= 0 then
+      if there is a graphic "ScreensVeil" of tG then delete graphic "ScreensVeil" of tG
+      set the lockMessages to tWas
+      unlock screen
+      exit Screens.MenuVeil
+   end if
+   if there is not a graphic "ScreensVeil" of tG then
+      reset the templateGraphic
+      set the style of the templateGraphic to "rectangle"
+      set the filled of the templateGraphic to true
+      set the lineSize of the templateGraphic to 0
+      set the traversalOn of the templateGraphic to false
+      create graphic "ScreensVeil" in tG
+      reset the templateGraphic
+      put the relayerGroupedControls into tLayers
+      set the relayerGroupedControls to true
+      set the layer of graphic "ScreensVeil" of tG to the layer of tG + 1
+      set the relayerGroupedControls to tLayers
+   end if
+   put the long id of graphic "ScreensVeil" of tG into tV
+   put sMenuBack into tBack
+   if tBack is not a color then put the effective backgroundColor of sMenuCard into tBack
+   if tBack is not a color then put "0,0,0" into tBack
+   set the rect of tV to the rect of tG
+   set the backgroundColor of tV to tBack
+   -- a colour may be a name ("black"): its number tells how light it is
+   put the backgroundPixel of tV into tPixel
+   if (tPixel mod 256) + (tPixel div 256 mod 256) + (tPixel div 65536 mod 256) < 384 then
+      set the ink of tV to "blendMultiply"
+   else
+      set the ink of tV to "blendScreen"
+   end if
+   set the blendLevel of tV to 100 - sMenuNow["fade"]
+   set the lockMessages to tWas
+   unlock screen
+end Screens.MenuVeil
 
 -------------------------------------------------------------------- the lit item, keys and picks (s1-05)
 
@@ -1827,6 +1890,9 @@ function Screens.MenuCheck pKey, pValue
          return empty
       case "size"
          if pValue is an integer and pValue >= kMenuSizeMin and pValue <= kMenuSizeMax then return pValue
+         return empty
+      case "fade"
+         if pValue is an integer and pValue >= 0 and pValue <= 100 then return pValue + 0
          return empty
       case "letters"
          if pValue is among the items of "vector,font" then return toLower(pValue)
