@@ -37,6 +37,7 @@ turns a letter's strokes into other strokes, so a new one is a few lines. **Begi
 
 **Built (13 Dec):** the sketch has B I U 3D in Vector too, so Bold (lines twice as thick), Slanted (I), a line under it (U) and 3D wire (3D, its back darker) are
 those buttons and go with every style. The list has **Plain, Wide, Tall, Dotted, Broken**. Not yet: Double, Blocks.
+The owner, 13 Dec: "All styles stay, those are really great, so versatile"; Line and Spacing are in a good place.
 
 ## How it is built (done, tests t90 to t94)
 1. **Letters in LIB_SCREENS**: one table (the Sequencer's set, the engine's strokes unchanged), plus `&`. A character nobody has drawn becomes a small

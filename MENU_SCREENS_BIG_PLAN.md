@@ -104,6 +104,20 @@ small changes. These are made another way, straight from the originals; s1-09 is
 5. Nothing a menu item does ever happens in the main design view; a pick only says what it would do.
 6. Vector letters are the default and the fallback (s1-22). Font files that travel with a game come later (s1-23).
 
+## Next: Fade, a veil between the game and the menu (s1-24, the owner's word, 13 Dec, for 14 Dec)
+
+On the **Game tab**: the list of games half as high, and under it a slider **Fade**, 0 to 100.
+- The slider drives one graphic, as big as the game's whole window, **above the game's drawing and under the menu**.
+- Its colour is the background colour of the stack / card it lies on: it looks that up and takes the same.
+- Its ink suits that colour: **blendMultiply** or **blendScreen**. As I read it: a dark background multiplies (the game goes dark), a light one screens
+  (it goes light). Look at both over a game before settling it.
+- Its blendLevel is **100 - the slider's value**: 0 = the veil can't be seen, 100 = the veil at full strength.
+
+To settle while building, none of it blocks: in the Maker "the whole window" is the picture (900 x 600), or the veil would lie over the tools. The picture is
+a black graphic, so there the colour is the picture's. The value belongs to the menu, so it goes in the file (`fade  40`; no line = 0) and the library draws
+the veil (`Screens.BuildMenu`), so a game gets it too. Check that ink and blendLevel work together in OXT-Beyond and LiveCode, and measure the frame rate:
+it is a see-through layer over the whole game. t93 wants the order picture, game, veil, menu; `Mk.AddTabs` is done once, so the slider is a new part (`Mk.AddFade`).
+
 ## Done
 
 - **s1-04** (13 Dec): the tool is `menu_maker/Menu_Screen_Maker.livecode`, its script `maker_script.livecodescript`, put in with `put_script.py`.
@@ -114,7 +128,7 @@ small changes. These are made another way, straight from the originals; s1-09 is
   `glow  0,200,0  size 10  off` ("off" keeps the colour and size). A new menu starts with a yellow lit item with an orange glow.
   Measured with no window: shadow and glow on all six items add about 3 ms to a full drawing of 900 x 600 (20 to 23 ms, saving the
   picture included). Over a moving game: see the next entry. The colour chooser works (the owner).
-- **s1-22** (13 Dec, night; waits for the owner's look): the owner's own tabs, Game | Menu | Overlay and in Menu Font | Vector, every control where their
+- **s1-22** (13 Dec, night; the owner: "super great", every style stays, Line and Spacing sit well): the owner's own tabs, Game | Menu | Overlay and in Menu Font | Vector, every control where their
   sketch has it, and vector letters as the default and the fallback. `VECTOR_TEXT_PLAN.md` says what is built. The list of games is on the Game tab now.
 - **A game under the menu** (13 Dec, the owner's idea, the owner: "everything is looking excellent"): File > Load... has Game, Menu and Overlay. Game
   lists our games; the one picked plays in the picture under the menu, steered by the keys of the GIF recordings (`LIB_GIF/RUNNER_LOGS`, on
