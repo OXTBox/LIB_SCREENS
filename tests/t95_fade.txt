@@ -2,6 +2,7 @@
 -- Run: python3 -I ~/projects/OXT-BEYOND/tests/oxt_headless.py --engine both ~/projects/LIB_SCREENS/tests/t95_fade.txt
 local tP, tS, tC, tA, tB, tG, tV, tT, tI, tErr, tBack, tWant, tN
 put $HOME & "/projects/LIB_SCREENS/" into tP
+if there is not a folder (tP & "tests/_out_t95") then create folder (tP & "tests/_out_t95")
 try
    start using stack (tP & "default/lib_screens.livecodescript")
    create invisible stack "T95"
@@ -94,10 +95,10 @@ try
    put ck("the arrow keys are still the menu's", Screens.MenuLit(), tN + 1) & return after tLog
    send "mouseUp 1" to graphic "ScreensVeil" of group "ScreensMenu" of tC
    put ck("a click on the veil is a click on the picture: no pick", field "Status" of tC contains "Picked", false) & return after tLog
-   dispatch function "Mk.SaveFile" to stack tS with (tP & "tests/_out_t91/fade.txt")
+   dispatch function "Mk.SaveFile" to stack tS with (tP & "tests/_out_t95/fade.txt")
    dispatch "Mk.New" to stack tS
    put ck("New: back to 0", the thumbPosition of scrollbar "Fade" of tC & field "FadeNow" of tC & (there is a graphic "ScreensVeil" of group "ScreensMenu" of tC), "00false") & return after tLog
-   dispatch function "Mk.LoadFile" to stack tS with (tP & "tests/_out_t91/fade.txt")
+   dispatch function "Mk.LoadFile" to stack tS with (tP & "tests/_out_t95/fade.txt")
    put ck("loaded: 40 again, nothing to save", the thumbPosition of scrollbar "Fade" of tC & "/" & the blendLevel of graphic "ScreensVeil" of group "ScreensMenu" of tC & (field "Status" of tC contains "not saved"), "40/60false") & return after tLog
    put the milliseconds into tT
    repeat with tI = 1 to 100
