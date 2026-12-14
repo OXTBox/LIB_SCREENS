@@ -1,0 +1,117 @@
+-- LIB_SCREENS (13 Dec 2026): File > Load... > Game, a real game in the Menu Screen Maker's picture, steered by recorded keys.
+-- Run: python3 -I ~/projects/OXT-BEYOND/tests/oxt_headless.py --engine both ~/projects/LIB_SCREENS/tests/t93_game_under_menu.txt
+-- The recording is made up here (the real ones, LIB_GIF/RUNNER_LOGS, are never in git).
+local tP, tS, tC, tOut, tErr, tG, tV, tL, tT, i, tKeys, tName, tR, tBad, tLine
+global gNoMouse
+put $HOME & "/projects/LIB_SCREENS/" into tP
+put tP & "tests/_out_t93" into tOut
+if there is not a folder tOut then create folder tOut
+put "# game: X" & cr & "1000" & tab & "key down 65361" & cr & "1500" & tab & "key down 65361" & cr & "1501" & tab & "key up 65361" & cr & "1502" & tab & "key down 65361" & cr & "1800" & tab & "key up 65361" & cr & \
+      "1600" & tab & "key down 119" & cr & "1700" & tab & "key down 119" & cr & "1750" & tab & "key down 65307" & cr & "2000" & tab & "click 1 450,300 Play X" & cr & "2100" & tab & "click 1 880,12 PlayerMenuDots" & cr into url ("binfile:" & tOut & "/keys.txt")
+try
+   go invisible stack (tP & "menu_maker/Menu_Screen_Maker.livecode")
+   put "Menu_Screen_Maker" into tS
+   set the defaultStack to tS
+   put the long id of card "Maker" of stack tS into tC
+   put the customKeys of stack tS into tV
+   put ck("File > Load... as asked", line 2 to 5 of T93.F("Mk.FileMenu"), "Load..." & return & tab & "Game" & return & tab & "Menu" & return & tab & "Overlay") & return after tLog
+   dispatch "Mk.Picked" to stack tS with "file", "Load...|Overlay"
+   put ck("Overlay: said", field "Status" of tC contains "later step", true) & return after tLog
+   dispatch "Mk.Picked" to stack tS with "file", "Load...|Game"
+   put ck("the list of games", (the visible of field "GameList" of tC) & (the number of lines of field "GameList" of tC > 50) & line 1 of field "GameList" of tC, "truetrue(no game)") & return after tLog
+   put ck("and no complaint", field "Status" of tC contains "No games", false) & return after tLog
+   put ck("no tests in it", field "GameList" of tC contains "Simple_Test", false) & return after tLog
+   send "escapeKey" to tC
+   put ck("Escape closes it", the visible of field "GameList" of tC, false) & return after tLog
+   put ck("no such game: said", T93.F("Mk.LoadGame", "Nothing"), "no such game") & return after tLog
+   ---------------------------------------------------------------- one game
+   put ck("DotMaze loads", T93.F2("Mk.LoadGame", "DotMaze", tOut & "/keys.txt"), empty) & return after tLog
+   dispatch function "Under.ReadKeys" to stack "MkGame" with tOut & "/keys.txt"
+   put the result into tKeys
+   put ckText("the recording, read", tKeys, "0,800,65361" & cr & "600,1300,119" & cr & "1000,click,450,300,1" & cr & "end,2100") & return after tLog
+   wait 2300 milliseconds with messages
+   put the long id of group "MkGame" of tC into tG
+   put ck("over the picture, under the menu", the layer of graphic "Picture" of tC < the layer of tG and the layer of tG < the layer of group "ScreensMenu" of tC, true) & return after tLog
+   put ck("its place", the rect of tG, the rect of graphic "Picture" of tC) & return after tLog
+   put 0 into tT
+   repeat with i = 2 to the number of graphics of tG
+      if the points of graphic i of tG is empty then next repeat
+      add 1 to tT
+      put the loc of graphic i of tG into tL
+      if not (tL is within the rect of tG) then put the short name of graphic i of tG && tL & comma after tBad
+   end repeat
+   put ck("it draws, inside the picture", (tT > 1) & tBad, true) & return after tLog
+   put ck("frames a second in the status line", matchText(field "Status" of tC, "DotMaze \(your play\) [0-9]+ fps, [0-9]+ ms"), true) & return after tLog
+   put "INFO " & field "Status" of tC & return after tLog
+   put ck("no game may take the pointer", gNoMouse, true) & return after tLog
+   put ck("the window's own script and properties are as they were", the customKeys of stack tS & the number of controls of card "About" of stack tS, tV & 2) & return after tLog
+   -- the menu keeps working over it
+   put Screens.MenuLit() into tV
+   focus on nothing
+   send "arrowKey down" to tC
+   put ck("the arrow keys are the menu's", Screens.MenuLit(), tV + 1) & return after tLog
+   send "mouseUp 1" to button "On_Glow" of tC
+   put ck("the menu made anew is still on top", the layer of tG < the layer of group "ScreensMenu" of tC, true) & return after tLog
+   send "rawKeyDown 65307" to tC
+   wait 300 milliseconds with messages
+   put T93.Points(tG) into tV
+   wait 300 milliseconds with messages
+   put ck("Escape: it stands still, and stays loaded", (T93.Points(tG) is tV) & (there is a stack "MkGame"), "truetrue") & return after tLog
+   send "rawKeyDown 65307" to tC
+   wait 900 milliseconds with messages
+   put ck("Escape again: it goes on", T93.Points(tG) is tV, false) & return after tLog
+   dispatch "Mk.PickGame" to stack tS with "(no game)"
+   put ck("(no game): nothing left", (there is a group "MkGame" of tC) & (there is a stack "MkGame") & ("VibeEngineXt3d" is among the lines of the stacksInUse) & gNoMouse, "falsefalsefalse") & return after tLog
+   put ck("and the status line", field "Status" of tC contains "DotMaze", false) & return after tLog
+   ---------------------------------------------------------------- every game
+   put empty into tBad
+   put 0 into tT
+   repeat for each line tName in T93.F("Mk.Games")
+      put T93.F2("Mk.LoadGame", tName, empty) into tR
+      if tR is empty then
+         wait 1300 milliseconds with messages
+         put field "Status" of tC into tLine
+         if tLine contains "fps" then
+            add 1 to tT
+            put T93.Own() into tV
+            put "INFO " & tName && char (offset("(", tLine)) to -1 of tLine && tV & return after tLog
+         else
+            put "INFO PROBLEM " & tName & ": " & tLine & return after tLog
+            put tName & comma after tBad
+         end if
+      else
+         put "INFO PROBLEM " & tName & " does not start: " & tR & return after tLog
+         put tName & comma after tBad
+      end if
+      dispatch "Mk.DropGame" to stack tS
+   end repeat
+   put "INFO games that play: " & tT & return after tLog
+   put ck("games that do not play here", tBad, empty) & return after tLog
+   dispatch "closeStackRequest" to stack tS
+   wait 100 milliseconds with messages
+   put ck("closed: the game went too", there is a stack "MkGame", false) & return after tLog
+catch tErr
+   put "FAIL threw: " & line 1 to 6 of tErr & return after tLog
+end try
+return tLog
+--HANDLERS--
+function T93.F pName, pParam
+   dispatch function pName to stack "Menu_Screen_Maker" with pParam
+   return the result
+end T93.F
+function T93.F2 pName, pParam, pMore
+   dispatch function pName to stack "Menu_Screen_Maker" with pParam, pMore
+   return the result
+end T93.F2
+function T93.Points pG
+   local tOut, i
+   repeat with i = 1 to the number of graphics of pG
+      put the points of graphic i of pG after tOut
+   end repeat
+   return md5Digest(tOut)
+end T93.Points
+-- controls the game made on its own hidden card: not seen in the picture
+function T93.Own
+   if the number of controls of card 1 of stack "MkGame" is 0 then return empty
+   return "OWN CONTROLS" && the number of controls of card 1 of stack "MkGame"
+end T93.Own

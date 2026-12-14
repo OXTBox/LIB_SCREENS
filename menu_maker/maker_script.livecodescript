@@ -8,6 +8,9 @@
 ## LOOK   font, size, B I U 3D, align, line height, anchor. Up / Down in a box steps its value
 ##        Normal / Lit: which look Color, Shadow and Glow change. Lit = the item the arrows or the mouse are on (s1-05)
 ## PICTURE  the mouse or the arrow keys move the lit item, a click or Enter picks it (it only says what was picked)
+## GAME   File > Load... > Game: one of our games plays in the picture under the menu, steered by the keys of the recordings
+##        made for the GIFs (no recording: a usual play). It runs in a hidden stack "MkGame", script game_under.livecodescript.
+##        Escape stops and starts it. The status line says its frames a second: the test of effects over a moving game
 ## FILE   New, Load, Save, Save As, List > Import / Paste / Put back, About, Exit (Ctrl N, O, S too)
 ## THIS FILE is the script of Menu_Screen_Maker.livecode, which holds the window: the owner moves and sizes its
 ##        controls there and saves. `python3 -I put_script.py` puts this text into it and touches nothing else.
@@ -50,6 +53,9 @@ local sLine         -- the list line the cursor was in last
 local sBefore       -- the list as it was before Import or Paste
 local sSay          -- the last thing done, shown above the picture
 local sPopupFor
+local sGame, sGameFrom, sGameSays      -- the game under the menu, what steers it, how it goes
+local sRuns         -- [game] the recording of the owner's play that steers it (LIB_GIF/RUNNER_LOGS)
+local sLibsBefore   -- the libraries in use before the first game
 local sLook         -- which look the colours change: empty = Normal, "lit " = Lit (the start of the file's names)
 
 -------------------------------------------------------------------- open and close
@@ -58,6 +64,7 @@ on preOpenStack
    local tWhy
    set the title of me to "FOR OWNER | Menu Screen Maker: type the list, pick the look"
    set the topLeft of me to 200, 32
+   Mk.NoGame true
    put Mk.UseScreens() into tWhy
    if tWhy is not empty then
       answer tWhy
@@ -70,6 +77,11 @@ on preOpenStack
    go card "Maker"
    Mk.New
 end preOpenStack
+
+on closeStack
+   Mk.NoGame
+   pass closeStack
+end closeStack
 
 on closeStackRequest
    if not Mk.MayLeave() then exit closeStackRequest
@@ -275,9 +287,40 @@ end Mk.Build
 
 -- the controls of later steps, each step's once, in places that were free; never touches a control that is there
 command Mk.AddNew
-   local tDone, tWas, tTop, tKind, tB, tCard, tNew, tName
+   if "look" is not among the items of the uMakerParts of me then Mk.AddLook
+   if "game" is not among the items of the uMakerParts of me then Mk.AddGame
+end Mk.AddNew
+
+command Mk.PartDone pPart
+   local tDone
    put the uMakerParts of me into tDone
-   if "look" is among the items of tDone then exit Mk.AddNew
+   if tDone is not empty then put comma after tDone
+   set the uMakerParts of me to tDone & pPart
+end Mk.PartDone
+
+-- the list of our games, opened from File > Load... > Game, over the look as the font list is (hidden until then)
+command Mk.AddGame
+   local tWas
+   set the defaultStack to the short name of me
+   lock screen
+   put the lockMessages into tWas
+   set the lockMessages to true
+   go card "Maker"
+   get Mk.Field("GameList", "8,40,240,640", empty)
+   set the visible of field "GameList" to false
+   set the lockText of field "GameList" to true
+   set the listBehavior of field "GameList" to true
+   set the vScrollbar of field "GameList" to true
+   set the tabStops of field "GameList" to 150
+   Mk.PartDone "game"
+   if there is a card "About" of me then set the text of field "AboutText" of card "About" of me to Mk.AboutWords()
+   reset the templateField
+   set the lockMessages to tWas
+   unlock screen
+end Mk.AddGame
+
+command Mk.AddLook
+   local tWas, tTop, tKind, tB, tCard, tNew, tName
    put the long id of card "Maker" of me into tCard
    set the defaultStack to the short name of me
    lock screen
@@ -314,13 +357,12 @@ command Mk.AddNew
    end repeat
    -- the About card's words tell of them too
    if there is a card "About" of me then set the text of field "AboutText" of card "About" of me to Mk.AboutWords()
-   if tDone is not empty then put comma after tDone
-   set the uMakerParts of me to tDone & "look"
+   Mk.PartDone "look"
    reset the templateButton
    reset the templateField
    set the lockMessages to tWas
    unlock screen
-end Mk.AddNew
+end Mk.AddLook
 
 function Mk.AboutWords
    local tText
@@ -332,6 +374,7 @@ function Mk.AboutWords
          "-  Up and Down in the Font, Size and Line height boxes step through them" & return & \
          "-  Normal / Lit says which look Color, Shadow and Glow change; Lit is the item you are on" & return & \
          "-  In the picture: the mouse or the arrow keys move the lit item, a click or Enter picks it" & return & \
+         "-  File > Load... > Game plays one of our games under the menu; Escape stops and starts it, (no game) takes it away" & return & \
          "-  File > Save keeps it as a text file you can also edit by hand (Ctrl S; Ctrl O loads, Ctrl N starts over)" & return & return & \
          "Not here yet: what an item does when it is picked; games that load these files." & return & return & \
          "Did it work? Tell Claude what you saw, or leave a note. Nothing else is watching this window." into tText
@@ -693,6 +736,7 @@ command Mk.ShowStatus
    if Mk.Changed() then put ", not saved" after tText
    put line 1 of Screens.MenuNotes() into tNote
    if tNote is empty and sSay is empty then put Mk.PageNote() into tNote
+   if sGame is not empty then put "   |   " & sGame && sGameSays after tText
    if sSay is not empty then put "   |   " & sSay after tText
    if tNote is not empty then put "   |   " & tNote after tText
    set the text of field "Status" of sC to tText
@@ -828,6 +872,7 @@ on mouseUp pButton
    put 1 into tBy
    if the shiftKey is down then put 10 into tBy
    if sC is empty then pass mouseUp
+   if Mk.GamesShown() and tName is not "GameList" then Mk.ShowGames false
    if the visible of field "FontList" of sC and tName is not "FontList" then
       Mk.ShowFonts false
       if tName is "FontMore" then exit mouseUp
@@ -878,7 +923,7 @@ on mouseUp pButton
             -- the arrow keys go to the picture from here on. A moment later: leaving a box can make the picture anew, and
             -- this click's own button with it
             send "Mk.PictureClick" && Screens.MenuLineOf(the long id of the target) to me in 0 milliseconds
-         else if tName is "Picture" then
+         else if tName is "Picture" or tName begins with "UG_" then
             focus on nothing
          else if tName begins with "Look_" then
             Mk.Look char 6 to -1 of tName
@@ -917,6 +962,9 @@ on selectionChanged
             Mk.GoLine tLine
             Mk.ShowLine
          end if
+         break
+      case "GameList"
+         if the selectedText of field "GameList" of sC is not empty then Mk.PickGame item 1 of the selectedText of field "GameList" of sC
          break
       case "FontList"
          if the selectedText of field "FontList" of sC is not empty then
@@ -957,6 +1005,10 @@ on returnInField
    end if
    if the short name of the target is "FontList" then
       Mk.ShowFonts false
+      exit returnInField
+   end if
+   if the short name of the target is "GameList" then
+      Mk.ShowGames false
       exit returnInField
    end if
    pass returnInField
@@ -1034,10 +1086,24 @@ end tabKey
 on escapeKey
    if the short name of this card of me is "About" then
       go card "Maker"
-   else
+   else if Mk.GamesShown() then
+      Mk.ShowGames false
+   else if the visible of field "FontList" of sC then
       Mk.ShowFonts false
+   else
+      Mk.PauseGame
    end if
 end escapeKey
+
+-- with a game loaded the engine is in the message path: its Escape would end the game, its Caps Lock turn its view with the mouse
+on rawKeyDown pKey
+   if sGame is not empty and pKey is 65509 then exit rawKeyDown
+   if sGame is not empty and pKey is 65307 then
+      escapeKey
+      exit rawKeyDown
+   end if
+   pass rawKeyDown
+end rawKeyDown
 
 on commandKeyDown pKey
    -- with the edit tool the keys are the IDE's: Ctrl S there saves this window, not the menu
@@ -1047,7 +1113,7 @@ on commandKeyDown pKey
          Mk.FilePick "Save"
          break
       case "o"
-         Mk.FilePick "Load..."
+         Mk.FilePick "Load...|Menu"
          break
       case "n"
          Mk.FilePick "New"
@@ -1056,6 +1122,242 @@ on commandKeyDown pKey
          pass commandKeyDown
    end switch
 end commandKeyDown
+
+-------------------------------------------------------------------- a game under the menu
+
+function Mk.Projects
+   local tF
+   put Mk.Folder() into tF
+   set the itemDelimiter to "/"
+   return item 1 to -3 of tF
+end Mk.Projects
+
+function Mk.GameFile pName
+   return Mk.Projects() & "/LIB_GAMES/Vibecode3D_Games/Vibecode3D_Play_" & pName & ".livecodescript"
+end Mk.GameFile
+
+-- our games, the tests left out (LIB_GIF/tags/game_styles.txt)
+function Mk.Games
+   local tFiles, tStyles, tOut, tName, tFile, tDir
+   put Mk.Projects() & "/LIB_GAMES/Vibecode3D_Games" into tDir
+   if there is not a folder tDir then return empty
+   put files(tDir) into tFiles
+   filter tFiles with "Vibecode3D_Play_*.livecodescript"
+   put Mk.ReadText(Mk.Projects() & "/LIB_GIF/tags/game_styles.txt") into tStyles
+   filter tStyles with ("*" & tab & "*tests*")
+   repeat for each line tFile in tFiles
+      put char 17 to -16 of tFile into tName
+      if return & tStyles contains (return & tName & tab) then next repeat
+      put tName & return after tOut
+   end repeat
+   sort lines of tOut
+   return char 1 to -2 of tOut
+end Mk.Games
+
+function Mk.ReadText pFile
+   local tText
+   if there is not a file pFile then return empty
+   put textDecode(url ("binfile:" & pFile), "UTF-8") into tText
+   replace numToChar(13) & numToChar(10) with numToChar(10) in tText
+   return tText
+end Mk.ReadText
+
+-- every game's recordings (files, a line each): those of the newest Sequential Runner log that has a GIF of it.
+-- tags/hand_names.txt: recordings that show another game than their name says
+command Mk.FindRuns
+   local tRoot, tDirs, tDir, tFiles, tFile, tName, tRight, tNew
+   put empty into sRuns
+   put Mk.Projects() & "/LIB_GIF/RUNNER_LOGS" into tRoot
+   if there is not a folder tRoot then exit Mk.FindRuns
+   put Mk.ReadText(Mk.Projects() & "/LIB_GIF/tags/hand_names.txt") into tRight
+   put folders(tRoot) into tDirs
+   filter tDirs with "20*"
+   sort lines of tDirs descending
+   repeat for each line tDir in tDirs
+      put files(tRoot & "/" & tDir) into tFiles
+      put empty into tNew
+      repeat for each line tFile in tFiles
+         if not matchText(tFile, "^[0-9]+_(.+)_[0-9]+\.gif$", tName) then next repeat
+         if tRight contains (tDir & "/" & tFile & tab) then next repeat
+         if sRuns[tName] is not empty and tNew[tName] is empty then next repeat
+         put true into tNew[tName]
+         put tRoot & "/" & tDir & "/" & char 1 to -5 of tFile & ".txt" & return after sRuns[tName]
+      end repeat
+   end repeat
+end Mk.FindRuns
+
+-- the one of them with the most presses
+function Mk.BestRun pName
+   local tFile, tSize, tMost, tBest
+   repeat for each line tFile in sRuns[pName]
+      put the number of lines of Mk.ReadText(tFile) into tSize
+      if tSize <= tMost + 0 then next repeat
+      put tSize into tMost
+      put tFile into tBest
+   end repeat
+   return tBest
+end Mk.BestRun
+
+function Mk.GamesShown
+   if sC is empty or there is not a field "GameList" of sC then return false
+   return the visible of field "GameList" of sC
+end Mk.GamesShown
+
+command Mk.ShowGames pOn
+   local tText, tLine, tAt
+   if there is not a field "GameList" of sC then exit Mk.ShowGames
+   if pOn is not true then
+      set the visible of field "GameList" of sC to false
+      focus on nothing
+      exit Mk.ShowGames
+   end if
+   Mk.ShowFonts false
+   if sRuns is empty then Mk.FindRuns
+   put "(no game)" into tText
+   repeat for each line tLine in Mk.Games()
+      put return & tLine after tText
+      if sRuns[tLine] is not empty then put comma & tab & "your play" after tText
+      if tLine is sGame then put the number of lines of tText into tAt
+   end repeat
+   lock messages
+   set the text of field "GameList" of sC to tText
+   set the visible of field "GameList" of sC to true
+   if tAt is not empty then set the hilitedLine of field "GameList" of sC to tAt
+   unlock messages
+   focus on field "GameList" of sC
+   if the number of lines of tText < 2 then
+      put "No games found: LIB_GAMES is not beside LIB_SCREENS" into sSay
+      Mk.ShowStatus
+   end if
+end Mk.ShowGames
+
+command Mk.PickGame pName
+   local tWhy
+   if pName is "(no game)" then
+      Mk.NoGame
+   else if pName is not sGame then
+      put Mk.LoadGame(pName) into tWhy
+      put empty into sSay
+      if tWhy is not empty then put pName && "does not play here:" && tWhy into sSay
+   end if
+   Mk.ShowStatus
+end Mk.PickGame
+
+-- the game in the picture, under the menu. Empty, or why not
+function Mk.LoadGame pName, pKeysFile
+   local tScript, tHost, tEngine, tRect, tKeys, tWhy, tErr, tWas
+   Mk.DropGame
+   if sRuns is empty then Mk.FindRuns
+   put Mk.ReadText(Mk.GameFile(pName)) into tScript
+   if tScript is empty then return "no such game"
+   put Mk.ReadText(Mk.Folder() & "/game_under.livecodescript") into tHost
+   if tHost is empty then return "game_under.livecodescript is not beside this window"
+   put Mk.Projects() & "/xt3D_Raylib_Livecode_Bridge/testbench/vibe_engine_xt3d.livecodescript" into tEngine
+   if there is not a file tEngine then return "no engine:" && tEngine
+   if sLibsBefore is empty then put the stacksInUse & return & "-" into sLibsBefore
+   try
+      if "VibeEngineXt3d" is not among the lines of the stacksInUse then start using stack tEngine
+   catch tErr
+      return "the engine did not load:" && line 1 of tErr
+   end try
+   -- a script can't press keys: the game asks our function for them instead
+   replace "the keysDown" with "Under.Keys()" in tScript
+   put the rect of graphic "Picture" of sC into tRect
+   put the lockMessages into tWas
+   set the lockMessages to true
+   create invisible stack "MkGame"
+   set the destroyStack of stack "MkGame" to true
+   set the rect of stack "MkGame" to 0, 0, item 3 of tRect - item 1 of tRect, item 4 of tRect - item 2 of tRect
+   set the lockMessages to tWas
+   set the defaultStack to the short name of me
+   set the script of stack "MkGame" to tHost
+   put the result into tWhy
+   set the name of card 1 of stack "MkGame" to "Play." & pName
+   set the script of card 1 of stack "MkGame" to tScript
+   if tWhy is empty then put the result into tWhy
+   if tWhy is empty then
+      set the uGame of stack "MkGame" to pName
+      if pKeysFile is empty then put Mk.BestRun(pName) into pKeysFile
+      if pKeysFile is not empty then
+         dispatch function "Under.ReadKeys" to stack "MkGame" with pKeysFile
+         put the result into tKeys
+      end if
+      put pName into sGame
+      put "a usual play" into sGameFrom
+      if tKeys is not empty then put "your play" into sGameFrom
+      put "(" & sGameFrom & ")" into sGameSays
+      dispatch "Under.Play" to stack "MkGame" with Mk.GameFile(pName), sC, tRect, tKeys, the long id of me
+      put the result into tWhy
+   end if
+   set the defaultStack to the short name of me
+   if tWhy is not empty then Mk.DropGame
+   return tWhy
+end Mk.LoadGame
+
+command Mk.DropGame
+   local tErr, tWas
+   put empty into sGame
+   put empty into sGameSays
+   if there is not a stack "MkGame" then exit Mk.DropGame
+   try
+      dispatch "Under.Stop" to stack "MkGame"
+   catch tErr
+   end try
+   put the lockMessages into tWas
+   set the lockMessages to true
+   delete stack "MkGame"
+   set the lockMessages to tWas
+end Mk.DropGame
+
+-- no game, and what the games brought in goes too. pLeft: also the picture of one that was saved with this window
+command Mk.NoGame pLeft
+   local tLib, tErr
+   global gNoMouse
+   Mk.DropGame
+   if pLeft is true and there is a card "Maker" of me then
+      if there is a group "MkGame" of card "Maker" of me then delete group "MkGame" of card "Maker" of me
+   end if
+   if sLibsBefore is empty then exit Mk.NoGame
+   repeat for each line tLib in the stacksInUse
+      if tLib is among the lines of sLibsBefore then next repeat
+      try
+         stop using stack tLib
+      catch tErr
+      end try
+   end repeat
+   put empty into sLibsBefore
+   put empty into gNoMouse
+end Mk.NoGame
+
+command Mk.PauseGame
+   local tPaused
+   if sGame is empty or there is not a stack "MkGame" then exit Mk.PauseGame
+   dispatch function "Under.Paused" to stack "MkGame"
+   put the result into tPaused
+   dispatch "Under.Pause" to stack "MkGame" with not tPaused
+end Mk.PauseGame
+
+-- once a second from the hidden stack
+command Mk.GameSays pWhat, pValue, pMore
+   if sGame is empty or sC is empty or not exists(sC) then exit Mk.GameSays
+   switch pWhat
+      case "plays"
+         put "(" & sGameFrom & ")" && pValue && "fps," && pMore && "ms a frame" into sGameSays
+         -- a few games put fields or pictures of their own on their card: those are on the hidden one
+         if the number of controls of card 1 of stack "MkGame" > 0 then put ", parts of it can't show here" after sGameSays
+         break
+      case "still"
+         put "(stands still: Escape goes on)" into sGameSays
+         break
+      case "over"
+         put "(" & sGameFrom & ") over, starts again" into sGameSays
+         break
+      case "error"
+         put "stopped, an error in" && pValue into sGameSays
+         break
+   end switch
+   Mk.ShowStatus
+end Mk.GameSays
 
 -------------------------------------------------------------------- menus and dialogs
 
@@ -1082,7 +1384,7 @@ function Mk.FileMenu
    local tBack
    put "Put back the old list" into tBack
    if sBefore is empty then put "(" before tBack
-   return "New" & return & "Load..." & return & "Save" & return & "Save As..." & return & "List" & return & tab & "Import..." & return & tab & "Paste" & return & \
+   return "New" & return & "Load..." & return & tab & "Game" & return & tab & "Menu" & return & tab & "Overlay" & return & "Save" & return & "Save As..." & return & "List" & return & tab & "Import..." & return & tab & "Paste" & return & \
          tab & tBack & return & "-" & return & "About" & return & "Exit"
 end Mk.FileMenu
 
@@ -1129,7 +1431,14 @@ command Mk.FilePick pItem
       case "New"
          if Mk.MayLeave() then Mk.New
          break
-      case "Load..."
+      case "Load...|Game"
+         Mk.ShowGames true
+         break
+      case "Load...|Overlay"
+         put "Overlays come in a later step" into sSay
+         Mk.ShowStatus
+         break
+      case "Load...|Menu"
          if not Mk.MayLeave() then break
          answer file "Load a menu screen:" with Mk.StartFolder()
          if it is empty then break

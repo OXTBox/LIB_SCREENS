@@ -109,4 +109,19 @@ small changes. These are made another way, straight from the originals; s1-09 is
   Anchor. The lit item, its keys, the mouse and the pick are in `lib_screens`, so a game gets them too. In the file:
   `glow  0,200,0  size 10  off` ("off" keeps the colour and size). A new menu starts with a yellow lit item with an orange glow.
   Measured with no window: shadow and glow on all six items add about 3 ms to a full drawing of 900 x 600 (20 to 23 ms, saving the
-  picture included). Not measured: over a moving game in a real window. Not tried: the colour chooser.
+  picture included). Over a moving game: see the next entry. The colour chooser works (the owner).
+- **A game under the menu** (13 Dec, the owner's idea, branch `menu-maker-game`, waits for the owner's look): File > Load... has Game, Menu and Overlay. Game
+  lists our games; the one picked plays in the picture under the menu, steered by the keys of the GIF recordings (`LIB_GIF/RUNNER_LOGS`, on
+  this PC only; a game without one gets a usual play). Escape stops and starts it, `(no game)` takes it away. The status line says its frames a
+  second. The game runs in a hidden stack (`menu_maker/game_under.livecodescript`), on the engine as it is; its script is not changed, only
+  `the keysDown` is read from the recording in the copy that plays. All 62 listed games start and play (t93, both engines). No sound.
+  ConeProbe3D, CorridorLab, LanternLadders and Thrmnlra also use controls of their own, which can't show there yet.
+  **Measured in a real OXT-Beyond window, effects on all six items off / on:** Dot Maze Lean 30 / 30 frames a second, Squad Buggy 28 / 30,
+  Dead Days 13 / 13. The effects cost nothing that shows.
+
+## Later: overlays (the owner, 13 Dec)
+
+File > Load... > Overlay is in the menu and says it comes later. The idea: a layer between or over the game and the menu that can work with the menu, the
+mouse and the developer console, opened with a right click (Control click) or a three dot menu. To decide with the owner first: what an
+overlay is made of (a menu file, a picture, a stack?), what it may do to the game, and who gets the mouse when they lie on each other. The
+hidden stack already has the game's own engine, so the console (`LIB_ig3d/livecode/lib_console`) can run its lines there.
