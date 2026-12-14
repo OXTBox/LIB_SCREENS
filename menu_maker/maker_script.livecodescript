@@ -1,0 +1,1212 @@
+######################################################################################
+## MENU SCREEN MAKER  (LIB_SCREENS, Sunday, December 13, 2026, Claude Opus, from the owner's sketch
+## Example_Menu_Screen_Maker; the plan is ../MENU_SCREEN_MAKER_PLAN.md, this is its step 1)
+## Type a game's on-screen menu as a list, pick the look, see it as the game will show it, save it.
+##
+## LIST   a line is an item, an empty line a gap. ^ v move the line the cursor is in.
+##        Tab indents a line (a page of the item above: those pages come in step 3), Shift-Tab takes it back
+## LOOK   font, size, B I U 3D, align, line height, anchor. Up / Down in a box steps its value
+##        Normal / Lit: which look Color, Shadow and Glow change. Lit = the item the arrows or the mouse are on (s1-05)
+## PICTURE  the mouse or the arrow keys move the lit item, a click or Enter picks it (it only says what was picked)
+## FILE   New, Load, Save, Save As, List > Import / Paste / Put back, About, Exit (Ctrl N, O, S too)
+## THIS FILE is the script of Menu_Screen_Maker.livecode, which holds the window: the owner moves and sizes its
+##        controls there and saves. `python3 -I put_script.py` puts this text into it and touches nothing else.
+##        So: only Mk.Build may place or style a control, and it runs once, when there is no window yet. Controls of a
+##        later step are added by Mk.AddNew, once (the window's uMakerParts remembers it): one the owner deletes stays away.
+## NEEDS  ../default/lib_screens.livecodescript: it draws the picture (Screens.BuildMenu), and a game will
+##        call the same handler, so what you see here is what the game shows
+## ENGINE plain xTalk controls on a card: NOT Vibecode3D (Engine 1), NOT xRay (Engine 2)
+##
+## Every control's work is one Mk. command that takes its values (Mk.Set, Mk.ListTyped, Mk.MoveLine, Mk.LoadFile,
+## Mk.SaveFile...); the dialogs are only in Mk.FilePick and Mk.MayLeave, so tests call the rest without a window.
+######################################################################################
+
+constant kW = 1320
+constant kH = 650
+constant kPictL = 410
+constant kPictT = 40
+constant kPictW = 900
+constant kPictH = 600
+constant kBg = "24,24,30"
+constant kPanel = "44,44,54"
+constant kPaper = "14,14,18"
+constant kText = "225,225,230"
+constant kDim = "150,150,162"
+constant kBorder = "84,84,100"
+constant kOn = "60,110,170"
+constant kPick = "130,190,245"    -- behind chosen text, which the engine draws dark
+constant kWarn = "255,200,90"
+constant kMkSizeMin = 6       -- as in lib_screens
+constant kMkSizeMax = 200
+constant kMkHeightMax = 400
+constant kMkEffectMax = 40
+constant kBoxes = "Size,Height,Font,Size_Shadow,Size_Glow"
+
+local sC            -- the long id of the card everything is on
+local sMenu         -- the menu screen (the array lib_screens describes)
+local sFile         -- where it is saved, empty: nowhere yet
+local sSaved        -- its text when it was last saved or loaded: differs = something to save
+local sLine         -- the list line the cursor was in last
+local sBefore       -- the list as it was before Import or Paste
+local sSay          -- the last thing done, shown above the picture
+local sPopupFor
+local sLook         -- which look the colours change: empty = Normal, "lit " = Lit (the start of the file's names)
+
+-------------------------------------------------------------------- open and close
+
+on preOpenStack
+   local tWhy
+   set the title of me to "FOR OWNER | Menu Screen Maker: type the list, pick the look"
+   set the topLeft of me to 200, 32
+   put Mk.UseScreens() into tWhy
+   if tWhy is not empty then
+      answer tWhy
+      exit preOpenStack
+   end if
+   set the defaultStack to the short name of me
+   if there is not a card "Maker" of me then Mk.Build
+   Mk.AddNew
+   put the long id of card "Maker" of me into sC
+   go card "Maker"
+   Mk.New
+end preOpenStack
+
+on closeStackRequest
+   if not Mk.MayLeave() then exit closeStackRequest
+   set the destroyStack of me to true
+   close stack (the mainStack of me)
+end closeStackRequest
+
+function Mk.Folder
+   local tF
+   put the effective filename of me into tF
+   set the itemDelimiter to "/"
+   delete the last item of tF
+   return tF
+end Mk.Folder
+
+-- the library, fresh enough to have the builder (the engine keeps the first copy it loaded, however old). Empty, or why not
+function Mk.UseScreens
+   local tLib, tTry, tMenu, tErr
+   put Mk.Folder() into tLib
+   set the itemDelimiter to "/"
+   put item 1 to -2 of tLib & "/default/lib_screens.livecodescript" into tLib
+   if there is not a file tLib then return "Not found:" && tLib
+   repeat with tTry = 1 to 2
+      start using stack tLib
+      try
+         put Screens.NewMenu() into tMenu
+         if tMenu["lit glow"] is not empty then return empty
+      catch tErr
+      end try
+      stop using stack "LIB_SCREENS"
+      delete stack "LIB_SCREENS"
+   end repeat
+   return "This copy of lib_screens has no menu builder:" && tLib
+end Mk.UseScreens
+
+-------------------------------------------------------------------- building the window
+
+command Mk.Template pType
+   switch pType
+      case "button"
+         reset the templateButton
+         set the style of the templateButton to "rectangle"
+         set the opaque of the templateButton to true
+         set the threeD of the templateButton to false
+         set the showBorder of the templateButton to true
+         set the borderColor of the templateButton to kBorder
+         set the backgroundColor of the templateButton to kPanel
+         set the foregroundColor of the templateButton to kText
+         set the textColor of the templateButton to kText
+         set the hiliteColor of the templateButton to kOn
+         set the autoHilite of the templateButton to false
+         set the traversalOn of the templateButton to false
+         set the showFocusBorder of the templateButton to false
+         set the textSize of the templateButton to 13
+         set the textStyle of the templateButton to "plain"
+         break
+      case "field"
+         reset the templateField
+         set the opaque of the templateField to true
+         set the threeD of the templateField to false
+         set the showBorder of the templateField to true
+         set the showFocusBorder of the templateField to false
+         set the borderColor of the templateField to kBorder
+         set the backgroundColor of the templateField to kPaper
+         set the foregroundColor of the templateField to kText
+         set the textColor of the templateField to kText
+         set the hiliteColor of the templateField to kPick
+         set the textSize of the templateField to 13
+         set the textStyle of the templateField to "plain"
+         set the margins of the templateField to "5,7,4,2"
+         set the dontWrap of the templateField to true
+         break
+      case "graphic"
+         reset the templateGraphic
+         set the style of the templateGraphic to "rectangle"
+         set the filled of the templateGraphic to true
+         set the lineSize of the templateGraphic to 1
+         set the foregroundColor of the templateGraphic to kBorder
+         set the backgroundColor of the templateGraphic to "0,0,0"
+         break
+   end switch
+end Mk.Template
+
+function Mk.Button pName, pLabel, pRect, pTip
+   Mk.Template "button"
+   create button pName
+   set the label of it to pLabel
+   set the rect of it to pRect
+   set the toolTip of it to pTip
+   return it
+end Mk.Button
+
+function Mk.Field pName, pRect, pTip
+   Mk.Template "field"
+   create field pName
+   set the rect of it to pRect
+   set the toolTip of it to pTip
+   return it
+end Mk.Field
+
+function Mk.Label pName, pText, pRect, pAlign
+   Mk.Template "field"
+   create field pName
+   set the rect of it to pRect
+   set the opaque of it to false
+   set the showBorder of it to false
+   set the lockText of it to true
+   set the traversalOn of it to false
+   set the textColor of it to kDim
+   set the textAlign of it to pAlign
+   set the text of it to pText
+   return it
+end Mk.Label
+
+command Mk.Build
+   local tB, tX, tItem
+   set the defaultStack to the short name of me
+   lock screen
+   lock messages
+   set the rect of me to 200, 32, 200 + kW, 32 + kH
+   set the resizable of me to false
+   set the backgroundColor of me to kBg
+   set the name of card 1 of me to "Maker"
+   go card "Maker"
+   -- the bar
+   get Mk.Button("FileMenu", "File", "8,8,64,32", empty)
+   get Mk.Label("Status", empty, kPictL & ",8," & (kPictL + kPictW) & ",36", "left")
+   -- the look
+   get Mk.Label("L_Font", "Font", "4,44,84,68", "right")
+   get Mk.Field("Font", "90,44,212,68", "Type a font, or Up / Down to go through them; a second one after a comma is used where the first is missing")
+   get Mk.Button("FontMore", "v", "212,44,234,68", "Every font on this computer")
+   get Mk.Label("L_Size", "Size", "4,74,84,98", "right")
+   get Mk.Field("Size", "90,74,142,98", "Up / Down steps it")
+   get Mk.Button("SizeLess", "-", "146,74,168,98", "Smaller (Shift: 10)")
+   get Mk.Button("SizeMore", "+", "168,74,190,98", "Bigger (Shift: 10)")
+   get Mk.Label("L_Style", "Style", "4,104,84,128", "right")
+   put 90 into tX
+   repeat for each item tItem in "bold,italic,underline,3d"
+      put Mk.Button("Style_" & tItem, toUpper(char 1 of tItem), tX & ",104," & (tX + 26) & ",128", tItem) into tB
+      if tItem is "3d" then
+         set the label of tB to "3D"
+      else
+         set the textStyle of tB to tItem
+      end if
+      add 26 to tX
+   end repeat
+   get Mk.Label("L_Align", "Align", "4,134,84,158", "right")
+   put 90 into tX
+   -- the owner's trick: three tiny lines of text, aligned the way the button means
+   repeat for each item tItem in "left,center,right"
+      put Mk.Button("Align_" & tItem, tItem && "justified" & return & "text looks" & return & "best" && tItem && "justified", \
+            tX & ",134," & (tX + 30) & ",158", tItem) into tB
+      set the textAlign of tB to tItem
+      set the textSize of tB to 2
+      set the textStyle of tB to "bold"
+      add 32 to tX
+   end repeat
+   get Mk.Label("L_Height", "Line height", "4,164,84,188", "right")
+   get Mk.Field("Height", "90,164,142,188", "Pixels from one line to the next; Up / Down steps it")
+   get Mk.Button("HeightLess", "-", "146,164,168,188", "Closer (Shift: 10)")
+   get Mk.Button("HeightMore", "+", "168,164,190,188", "Further apart (Shift: 10)")
+   get Mk.Button("HeightFixed", "Fixed", "194,164,234,188", "On: always this height. Off: it follows the font size")
+   set the textSize of button "HeightFixed" to 11
+   get Mk.Label("L_Anchor", "Anchor", "4,194,84,218", "right")
+   get Mk.Button("Anchor", "Center", "90,194,234,218", "Where on the screen the menu sits")
+   -- the list
+   get Mk.Button("LineUp", "^", "250,8,274,32", "Move this line up")
+   get Mk.Button("LineDown", "v", "274,8,298,32", "Move this line down")
+   get Mk.Label("LineNow", empty, "352,8,406,32", "right")
+   set the textSize of field "LineNow" to 11
+   get Mk.Field("List", "250,40,400,220", empty)
+   set the textSize of field "List" to 15
+   set the tabStops of field "List" to 20
+   set the vScrollbar of field "List" to true        -- the owner's numbers, 13 Dec
+   set the scrollbarWidth of field "List" to 12
+   -- the picture: the game's window, at its real size
+   Mk.Template "graphic"
+   create graphic "Picture"
+   set the rect of graphic "Picture" to kPictL, kPictT, kPictL + kPictW, kPictT + kPictH
+   -- every font, opened from the v beside the font's name (over the look and the list)
+   get Mk.Field("FontList", "90,70,390,500", empty)
+   set the lockText of field "FontList" to true
+   set the listBehavior of field "FontList" to true
+   set the vScrollbar of field "FontList" to true
+   set the traversalOn of field "FontList" to true
+   set the visible of field "FontList" to false
+   -- one popup for every menu (filled and coloured just before it opens)
+   reset the templateButton
+   set the style of the templateButton to "menu"
+   set the menuMode of the templateButton to "popup"
+   set the visible of the templateButton to false
+   set the foregroundColor of the templateButton to Mk.MenuInk()
+   create button "MkPopup"
+   Mk.AddNew
+   Mk.BuildAbout
+   go card "Maker"
+   reset the templateButton
+   reset the templateField
+   reset the templateGraphic
+   unlock messages
+   unlock screen
+end Mk.Build
+
+-- the controls of later steps, each step's once, in places that were free; never touches a control that is there
+command Mk.AddNew
+   local tDone, tWas, tTop, tKind, tB, tCard, tNew, tName
+   put the uMakerParts of me into tDone
+   if "look" is among the items of tDone then exit Mk.AddNew
+   put the long id of card "Maker" of me into tCard
+   set the defaultStack to the short name of me
+   lock screen
+   put the lockMessages into tWas
+   set the lockMessages to true
+   go card "Maker"
+   get Mk.Label("L_Look", "Look of", "4,234,84,258", "right")
+   get Mk.Button("Look_normal", "Normal", "90,234,162,258", "Color, Shadow and Glow change every item")
+   get Mk.Button("Look_lit", "Lit", "162,234,234,258", "Color, Shadow and Glow change the lit item: the one the arrows or the mouse are on")
+   get Mk.Label("L_Color", "Color", "4,264,84,288", "right")
+   get Mk.Button("Color_color", empty, "90,264,162,288", "Choose the color of the words")
+   put "L_Look,Look_normal,Look_lit,L_Color,Color_color" into tNew
+   put 294 into tTop
+   repeat for each item tKind in "Shadow,Glow"
+      get Mk.Label("L_" & tKind, tKind, 4 & comma & tTop & ",84," & (tTop + 24), "right")
+      get Mk.Button("On_" & tKind, "On", 90 & comma & tTop & ",124," & (tTop + 24), tKind && "on or off")
+      get Mk.Button("Color_" & tKind, empty, 128 & comma & tTop & ",176," & (tTop + 24), "Choose its color")
+      get Mk.Field("Size_" & tKind, 182 & comma & tTop & ",234," & (tTop + 24), "Its size, 1 to 40; Up / Down steps it")
+      put ",L_" & tKind & ",On_" & tKind & ",Color_" & tKind & ",Size_" & tKind after tNew
+      add 30 to tTop
+   end repeat
+   -- an empty label shows the button's name instead
+   repeat for each item tName in "Color_color,Color_Shadow,Color_Glow"
+      set the showName of button tName of tCard to false
+   end repeat
+   -- under the font list, which opens over this place
+   repeat for each item tName in tNew
+      if there is a button tName of tCard then
+         put the long id of button tName of tCard into tB
+      else
+         put the long id of field tName of tCard into tB
+      end if
+      if the layer of tB > the layer of field "FontList" of tCard then set the layer of tB to the layer of field "FontList" of tCard
+   end repeat
+   -- the About card's words tell of them too
+   if there is a card "About" of me then set the text of field "AboutText" of card "About" of me to Mk.AboutWords()
+   if tDone is not empty then put comma after tDone
+   set the uMakerParts of me to tDone & "look"
+   reset the templateButton
+   reset the templateField
+   set the lockMessages to tWas
+   unlock screen
+end Mk.AddNew
+
+function Mk.AboutWords
+   local tText
+   put "Sunday, December 13, 2026" & return & "Menu_Screen_Maker" & return & "Menu Screen Maker (the list, its look, and the lit item)" & return & return & \
+         "Makes the menus a game shows on its screen: type the list, pick the look, see it at the size the game shows it, save it." & return & return & \
+         "-  Type in the list: a line is an item, an empty line is a gap" & return & \
+         "-  ^ v above it move the line the cursor is in up and down" & return & \
+         "-  Tab indents a line: it will be on a page of the item above it (those pages come in a later step)" & return & \
+         "-  Up and Down in the Font, Size and Line height boxes step through them" & return & \
+         "-  Normal / Lit says which look Color, Shadow and Glow change; Lit is the item you are on" & return & \
+         "-  In the picture: the mouse or the arrow keys move the lit item, a click or Enter picks it" & return & \
+         "-  File > Save keeps it as a text file you can also edit by hand (Ctrl S; Ctrl O loads, Ctrl N starts over)" & return & return & \
+         "Not here yet: what an item does when it is picked; games that load these files." & return & return & \
+         "Did it work? Tell Claude what you saw, or leave a note. Nothing else is watching this window." into tText
+   return tText
+end Mk.AboutWords
+
+command Mk.BuildAbout
+   create card "About"
+   go card "About"
+   get Mk.Label("AboutText", Mk.AboutWords(), "60,40,1260,520", "left")
+   set the dontWrap of field "AboutText" to false
+   set the textSize of field "AboutText" to 18
+   set the textColor of field "AboutText" to kText
+   get Mk.Button("AboutBack", "Back to the maker", "60,560,260,596", empty)
+end Mk.BuildAbout
+
+-------------------------------------------------------------------- the menu screen
+
+-- one part of the look: the same names and checks as the file ("font", "size", "line height"...)
+command Mk.Set pKey, pValue
+   local tValue
+   put Screens.MenuCheck(pKey, pValue) into tValue
+   if tValue is empty then return "no"
+   switch pKey
+      case "line height"
+         put tValue into sMenu["height"]
+         break
+      case "style"
+         if tValue is "plain" then put empty into tValue
+         put tValue into sMenu["style"]
+         break
+      default
+         put tValue into sMenu[pKey]
+   end switch
+   put empty into sSay
+   Mk.Show
+   return empty
+end Mk.Set
+
+function Mk.Menu
+   return sMenu
+end Mk.Menu
+
+command Mk.Use pMenu, pFile
+   -- a box still being typed in would put its value into the new one
+   if there is a card "Maker" of me and the short name of this card of me is "Maker" then focus on nothing
+   put pMenu into sMenu
+   put pFile into sFile
+   put Screens.MenuText(sMenu) into sSaved
+   put empty into sBefore
+   put 1 into sLine
+   Screens.ClearMenu sC       -- the new one starts with its first item lit
+   Mk.FillList
+   Mk.Show
+end Mk.Use
+
+command Mk.New
+   put empty into sSay
+   Mk.Use Screens.NewMenu(), empty
+end Mk.New
+
+function Mk.Changed
+   return Screens.MenuText(sMenu) is not sSaved
+end Mk.Changed
+
+-- empty, or why not
+function Mk.LoadFile pFile
+   local tMenu
+   put Screens.LoadMenu(pFile) into tMenu
+   if tMenu["error"] is not empty then return tMenu["error"]
+   put empty into sSay
+   if tMenu["notes"] is not empty then put line 1 of tMenu["notes"] into sSay
+   delete variable tMenu["notes"]
+   Mk.Use tMenu, pFile
+   return empty
+end Mk.LoadFile
+
+function Mk.SaveFile pFile
+   local tWhy
+   -- from now on every item keeps the name it is saved under
+   put Screens.MenuIds(sMenu) into sMenu
+   Screens.SaveMenu pFile, sMenu
+   put the result into tWhy
+   if tWhy is not empty then return tWhy
+   put pFile into sFile
+   put Screens.MenuText(sMenu) into sSaved
+   put "Saved" into sSay
+   Mk.Show
+   return empty
+end Mk.SaveFile
+
+-------------------------------------------------------------------- the list
+
+command Mk.ListTyped pText
+   put Screens.SetMenuList(sMenu, pText) into sMenu
+   put empty into sSay
+   Mk.Show
+end Mk.ListTyped
+
+function Mk.Count
+   return the number of elements of sMenu["items"]
+end Mk.Count
+
+-- the last line that goes with line pLine: itself, or the last of the indented ones under it
+function Mk.BlockEnd pLine
+   local tEnd
+   put pLine into tEnd
+   repeat while tEnd < Mk.Count() and sMenu["items"][tEnd + 1]["level"] > sMenu["items"][pLine]["level"]
+      add 1 to tEnd
+   end repeat
+   return tEnd
+end Mk.BlockEnd
+
+-- the items in another order (a comma list of line numbers)
+command Mk.Order pOrder
+   local tItems, tNew, tNum, i
+   put sMenu["items"] into tItems
+   repeat for each item tNum in pOrder
+      add 1 to i
+      put tItems[tNum] into tNew[i]
+   end repeat
+   put tNew into sMenu["items"]
+   put Screens.MenuLevels(sMenu) into sMenu
+end Mk.Order
+
+function Mk.Range pFrom, pTo
+   local tOut, i
+   repeat with i = pFrom to pTo
+      put i & comma after tOut
+   end repeat
+   return tOut
+end Mk.Range
+
+command Mk.GoLine pLine
+   put max(1, min(pLine, Mk.Count())) into sLine
+end Mk.GoLine
+
+-- -1: above the line before it, 1: below the one after it, taking its own indented lines along; stays on its page
+command Mk.MoveLine pBy
+   local tFrom, tEnd, tOther, tOtherEnd, tLevel
+   if Mk.Count() is 0 then exit Mk.MoveLine
+   put empty into sSay
+   put sLine into tFrom
+   put Mk.BlockEnd(tFrom) into tEnd
+   put sMenu["items"][tFrom]["level"] into tLevel
+   if pBy < 0 then
+      put tFrom - 1 into tOther
+      repeat while tOther >= 1 and sMenu["items"][tOther]["level"] > tLevel
+         subtract 1 from tOther
+      end repeat
+      if tOther < 1 or sMenu["items"][tOther]["level"] < tLevel then exit Mk.MoveLine
+      Mk.Order Mk.Range(1, tOther - 1) & Mk.Range(tFrom, tEnd) & Mk.Range(tOther, tFrom - 1) & Mk.Range(tEnd + 1, Mk.Count())
+      put tOther into sLine
+   else
+      put tEnd + 1 into tOther
+      if tOther > Mk.Count() then exit Mk.MoveLine
+      if sMenu["items"][tOther]["level"] < tLevel then exit Mk.MoveLine
+      put Mk.BlockEnd(tOther) into tOtherEnd
+      Mk.Order Mk.Range(1, tFrom - 1) & Mk.Range(tOther, tOtherEnd) & Mk.Range(tFrom, tEnd) & Mk.Range(tOtherEnd + 1, Mk.Count())
+      put tFrom + tOtherEnd - tEnd into sLine
+   end if
+   Mk.FillList
+   Mk.Show
+end Mk.MoveLine
+
+command Mk.Indent pBy
+   if Mk.Count() is 0 then exit Mk.Indent
+   put empty into sSay
+   put max(0, sMenu["items"][sLine]["level"] + pBy) into sMenu["items"][sLine]["level"]
+   put Screens.MenuLevels(sMenu) into sMenu
+   Mk.FillList
+   Mk.Show
+end Mk.Indent
+
+-- a whole list at once; the one before it can be put back
+command Mk.WholeList pText, pFrom
+   if word 1 of pText is empty then
+      put pFrom && "has no text in it" into sSay
+      Mk.Show
+      exit Mk.WholeList
+   end if
+   put sMenu["items"] into sBefore
+   -- empty lines at the end are not gaps
+   repeat while pText is not empty and word 1 of the last line of pText is empty
+      delete the last line of pText
+   end repeat
+   put Screens.SetMenuList(sMenu, pText) into sMenu
+   put 1 into sLine
+   put "The list is from" && pFrom && "(File > List > Put back brings the old one)" into sSay
+   Mk.FillList
+   Mk.Show
+end Mk.WholeList
+
+command Mk.PutBack
+   local tNow
+   if sBefore is empty then exit Mk.PutBack
+   put sMenu["items"] into tNow
+   put sBefore into sMenu["items"]
+   put tNow into sBefore
+   put 1 into sLine
+   put "The list from before is back" into sSay
+   Mk.FillList
+   Mk.Show
+end Mk.PutBack
+
+-- the list's text, only when something else than typing changed it
+command Mk.FillList
+   lock screen
+   lock messages
+   set the text of field "List" of sC to Screens.MenuList(sMenu)
+   unlock messages
+   unlock screen
+end Mk.FillList
+
+-- the cursor back in the line a button worked on
+command Mk.SelectLine
+   if Mk.Count() > 0 then select after line sLine of field "List" of sC
+end Mk.SelectLine
+
+-------------------------------------------------------------------- showing it all
+
+command Mk.Show
+   local tItem
+   lock screen
+   Screens.BuildMenu sMenu, sC, the rect of graphic "Picture" of sC
+   Screens.MenuHost the long id of me, "Mk.PicturePicked"
+   Mk.PutField "Font", sMenu["font"]
+   Mk.PutField "Size", sMenu["size"]
+   Mk.PutField "Height", Screens.MenuPitch(sMenu)
+   Mk.Light "HeightFixed", sMenu["height"] is not "auto"
+   if sMenu["height"] is "auto" then
+      set the textColor of field "Height" of sC to kDim
+   else
+      set the textColor of field "Height" of sC to kText
+   end if
+   repeat for each item tItem in "bold,italic,underline,3d"
+      Mk.Light "Style_" & tItem, tItem is among the items of sMenu["style"]
+   end repeat
+   repeat for each item tItem in "left,center,right"
+      Mk.Light "Align_" & tItem, tItem is sMenu["align"]
+   end repeat
+   set the label of button "Anchor" of sC to sMenu["anchor"] && "  v"
+   Mk.ShowLook
+   Mk.ShowLine
+   Mk.ShowStatus
+   unlock screen
+end Mk.Show
+
+-- Color, Shadow and Glow of the look that is chosen
+command Mk.ShowLook
+   local tKind
+   Mk.Light "Look_normal", sLook is empty
+   Mk.Light "Look_lit", sLook is not empty
+   Mk.Swatch "Color_color", sMenu[sLook & "color"]
+   repeat for each item tKind in "Shadow,Glow"
+      Mk.Light "On_" & tKind, Screens.MenuPart(sMenu[sLook & tKind], "on")
+      Mk.Swatch "Color_" & tKind, Screens.MenuPart(sMenu[sLook & tKind], "color")
+      Mk.PutField "Size_" & tKind, Screens.MenuPart(sMenu[sLook & tKind], "size")
+   end repeat
+end Mk.ShowLook
+
+command Mk.Swatch pButton, pColor
+   if there is a button pButton of sC then set the backgroundColor of button pButton of sC to pColor
+end Mk.Swatch
+
+command Mk.Look pLook
+   -- a size still being typed belongs to the look it was typed for
+   focus on nothing
+   put empty into sLook
+   if pLook is "lit" then put "lit " into sLook
+   Mk.ShowLook
+end Mk.Look
+
+-- one part of the shadow or glow of the look that is chosen. A new colour or size also turns it on
+command Mk.SetEffect pKind, pPart, pValue
+   local tColor, tSize, tOn, tNow
+   put sMenu[sLook & pKind] into tNow
+   put Screens.MenuPart(tNow, "color") into tColor
+   put Screens.MenuPart(tNow, "size") into tSize
+   put "on" into tOn
+   switch pPart
+      case "color"
+         put pValue into tColor
+         break
+      case "size"
+         put pValue into tSize
+         break
+      case "on"
+         if pValue is not true then put "off" into tOn
+         break
+   end switch
+   Mk.Set sLook & pKind, tColor && "size" && tSize && tOn
+end Mk.SetEffect
+
+-- the colour a swatch holds: pWhat is color, Shadow or Glow
+function Mk.ColorOf pWhat
+   if pWhat is "color" then return sMenu[sLook & "color"]
+   return Screens.MenuPart(sMenu[sLook & pWhat], "color")
+end Mk.ColorOf
+
+command Mk.SetColor pWhat, pColor
+   if pWhat is "color" then
+      Mk.Set sLook & "color", pColor
+   else
+      Mk.SetEffect pWhat, "color", pColor
+   end if
+end Mk.SetColor
+
+command Mk.ChooseColor pWhat
+   answer color with Mk.ColorOf(pWhat)
+   if it is empty then exit Mk.ChooseColor
+   Mk.SetColor pWhat, it
+end Mk.ChooseColor
+
+-- the library tells us what was picked in the picture. Nothing happens here but saying so
+command Mk.PicturePicked pLine
+   put "Picked:" && sMenu["items"][pLine]["label"] into sSay
+   Mk.ShowStatus
+end Mk.PicturePicked
+
+-- never into the box being typed in
+command Mk.PutField pName, pText
+   if Mk.Focus() is pName or there is not a field pName of sC then exit Mk.PutField
+   if the text of field pName of sC is not pText then set the text of field pName of sC to pText
+end Mk.PutField
+
+function Mk.Focus
+   local tNow
+   put the focusedObject into tNow
+   if tNow is empty then return empty
+   return the short name of tNow
+end Mk.Focus
+
+command Mk.Light pButton, pOn
+   if there is not a button pButton of sC then exit Mk.Light
+   if pOn then
+      set the backgroundColor of button pButton of sC to kOn
+   else
+      set the backgroundColor of button pButton of sC to kPanel
+   end if
+end Mk.Light
+
+command Mk.ShowLine
+   if Mk.Count() is 0 then
+      set the text of field "LineNow" of sC to empty
+   else
+      set the text of field "LineNow" of sC to sLine && "of" && Mk.Count()
+   end if
+end Mk.ShowLine
+
+command Mk.ShowStatus
+   local tText, tNote
+   set the itemDelimiter to "/"
+   if sFile is empty then
+      put "New menu screen" into tText
+   else
+      put item -1 of sFile into tText
+   end if
+   if Mk.Changed() then put ", not saved" after tText
+   put line 1 of Screens.MenuNotes() into tNote
+   if tNote is empty and sSay is empty then put Mk.PageNote() into tNote
+   if sSay is not empty then put "   |   " & sSay after tText
+   if tNote is not empty then put "   |   " & tNote after tText
+   set the text of field "Status" of sC to tText
+   if Screens.MenuNotes() is empty then
+      set the textColor of field "Status" of sC to kDim
+   else
+      set the textColor of field "Status" of sC to kWarn
+   end if
+end Mk.ShowStatus
+
+function Mk.PageNote
+   local i
+   repeat with i = 1 to Mk.Count()
+      if sMenu["items"][i]["level"] > 0 then return "Indented lines are pages of their own: saved, but not in the picture yet"
+   end repeat
+   return empty
+end Mk.PageNote
+
+-------------------------------------------------------------------- the boxes
+
+-- up / down: the next value (the font's box: the next font)
+command Mk.Step pName, pBy
+   local tFonts, tNow
+   switch pName
+      case "Size"
+         Mk.Set "size", max(kMkSizeMin, min(kMkSizeMax, sMenu["size"] + pBy))
+         break
+      case "Size_Shadow"
+      case "Size_Glow"
+         Mk.SetEffect char 6 to -1 of pName, "size", max(1, min(kMkEffectMax, Mk.BoxValue(pName) + pBy))
+         break
+      case "Height"
+         Mk.Set "line height", max(kMkSizeMin, min(kMkHeightMax, Screens.MenuPitch(sMenu) + pBy))
+         break
+      case "Font"
+         put Mk.Fonts() into tFonts
+         put lineOffset(return & Screens.FontFor(sMenu["font"]) & return, return & tFonts & return) into tNow
+         Mk.Set "font", line max(1, min(the number of lines of tFonts, tNow + pBy)) of tFonts
+         break
+   end switch
+   set the text of field pName of sC to Mk.BoxValue(pName)
+end Mk.Step
+
+function Mk.BoxValue pName
+   switch pName
+      case "Size"
+         return sMenu["size"]
+      case "Height"
+         return Screens.MenuPitch(sMenu)
+      case "Font"
+         return sMenu["font"]
+      case "Size_Shadow"
+      case "Size_Glow"
+         return Screens.MenuPart(sMenu[sLook & char 6 to -1 of pName], "size")
+   end switch
+end Mk.BoxValue
+
+-- pDone false: while typing, only what already makes sense; true: Return or leaving the box
+command Mk.BoxTyped pName, pText, pDone
+   switch pName
+      case "Size"
+         Mk.Set "size", pText
+         break
+      case "Height"
+         -- leaving the box untouched does not fix the height
+         if pDone is true and pText is Screens.MenuPitch(sMenu) then break
+         if pText is empty then put "auto" into pText
+         if pDone is not true and pText is "auto" then break
+         Mk.Set "line height", pText
+         break
+      case "Size_Shadow"
+      case "Size_Glow"
+         -- leaving the box untouched does not turn it on
+         if pText is not Mk.BoxValue(pName) then Mk.SetEffect char 6 to -1 of pName, "size", pText
+         break
+      case "Font"
+         if pDone is true or Screens.FontFor(pText) is not empty then Mk.Set "font", pText
+         break
+   end switch
+   if pDone is true then set the text of field pName of sC to Mk.BoxValue(pName)
+end Mk.BoxTyped
+
+-- the real fonts, sorted (the names in brackets are the system's own, and @ ones are for writing downwards)
+function Mk.Fonts
+   local tFonts
+   put the fontNames into tFonts
+   filter tFonts without "(*"
+   filter tFonts without "@*"
+   filter tFonts without empty
+   sort lines of tFonts
+   return tFonts
+end Mk.Fonts
+
+command Mk.ShowFonts pOn
+   local tFonts, tNow
+   if pOn then
+      put Mk.Fonts() into tFonts
+      lock messages
+      set the text of field "FontList" of sC to tFonts
+      put lineOffset(return & Screens.FontFor(sMenu["font"]) & return, return & tFonts & return) into tNow
+      set the visible of field "FontList" of sC to true
+      if tNow > 0 then
+         set the hilitedLine of field "FontList" of sC to tNow
+         set the vScroll of field "FontList" of sC to max(0, (tNow - 6) * the effective textHeight of field "FontList" of sC)
+      end if
+      unlock messages
+      focus on field "FontList" of sC
+   else if the visible of field "FontList" of sC then
+      set the visible of field "FontList" of sC to false
+      focus on nothing
+   end if
+end Mk.ShowFonts
+
+command Mk.ToggleStyle pStyle
+   local tStyle
+   put sMenu["style"] into tStyle
+   if pStyle is among the items of tStyle then
+      delete item itemOffset(pStyle, tStyle) of tStyle
+   else
+      if tStyle is not empty then put comma after tStyle
+      put pStyle after tStyle
+   end if
+   if tStyle is empty then put "plain" into tStyle
+   Mk.Set "style", tStyle
+end Mk.ToggleStyle
+
+-------------------------------------------------------------------- mouse and keys
+
+on mouseUp pButton
+   local tName, tBy
+   if pButton is not 1 then pass mouseUp
+   put the short name of the target into tName
+   put 1 into tBy
+   if the shiftKey is down then put 10 into tBy
+   if sC is empty then pass mouseUp
+   if the visible of field "FontList" of sC and tName is not "FontList" then
+      Mk.ShowFonts false
+      if tName is "FontMore" then exit mouseUp
+   end if
+   switch tName
+      case "FileMenu"
+         Mk.Popup "file", Mk.FileMenu(), "FileMenu"
+         break
+      case "Anchor"
+         Mk.Popup "anchor", Mk.AnchorMenu(), "Anchor"
+         break
+      case "FontMore"
+         Mk.ShowFonts true
+         break
+      case "SizeLess"
+         Mk.Step "Size", - tBy
+         break
+      case "SizeMore"
+         Mk.Step "Size", tBy
+         break
+      case "HeightLess"
+         Mk.Step "Height", - tBy
+         break
+      case "HeightMore"
+         Mk.Step "Height", tBy
+         break
+      case "HeightFixed"
+         if sMenu["height"] is "auto" then
+            Mk.Set "line height", Screens.MenuPitch(sMenu)
+         else
+            Mk.Set "line height", "auto"
+         end if
+         set the text of field "Height" of sC to Mk.BoxValue("Height")
+         break
+      case "LineUp"
+         Mk.MoveLine -1
+         Mk.SelectLine
+         break
+      case "LineDown"
+         Mk.MoveLine 1
+         Mk.SelectLine
+         break
+      case "AboutBack"
+         go card "Maker"
+         break
+      default
+         if Screens.MenuLineOf(the long id of the target) > 0 then
+            -- the arrow keys go to the picture from here on. A moment later: leaving a box can make the picture anew, and
+            -- this click's own button with it
+            send "Mk.PictureClick" && Screens.MenuLineOf(the long id of the target) to me in 0 milliseconds
+         else if tName is "Picture" then
+            focus on nothing
+         else if tName begins with "Look_" then
+            Mk.Look char 6 to -1 of tName
+         else if tName begins with "On_" then
+            Mk.SetEffect char 4 to -1 of tName, "on", not Screens.MenuPart(sMenu[sLook & char 4 to -1 of tName], "on")
+         else if tName begins with "Color_" then
+            Mk.ChooseColor char 7 to -1 of tName
+         else if tName begins with "Style_" then
+            Mk.ToggleStyle char 7 to -1 of tName
+         else if tName begins with "Align_" then
+            Mk.Set "align", char 7 to -1 of tName
+         else
+            pass mouseUp
+         end if
+   end switch
+end mouseUp
+
+command Mk.PictureClick pLine
+   focus on nothing
+   Screens.PickMenu pLine
+end Mk.PictureClick
+
+on mouseEnter
+   if sC is not empty and the short name of the target begins with "ScreensMenu" then
+      Screens.LightMenu Screens.MenuLineOf(the long id of the target)
+   end if
+   pass mouseEnter
+end mouseEnter
+
+on selectionChanged
+   local tLine
+   switch the short name of the target
+      case "List"
+         put word 2 of the selectedLine into tLine
+         if tLine is an integer then
+            Mk.GoLine tLine
+            Mk.ShowLine
+         end if
+         break
+      case "FontList"
+         if the selectedText of field "FontList" of sC is not empty then
+            Mk.Set "font", the selectedText of field "FontList" of sC
+         end if
+         break
+   end switch
+   pass selectionChanged
+end selectionChanged
+
+on textChanged
+   local tLine
+   switch the short name of the target
+      case "List"
+         put word 2 of the selectedLine into tLine
+         Mk.ListTyped the text of field "List" of sC
+         if tLine is an integer then
+            Mk.GoLine tLine
+            Mk.ShowLine
+         end if
+         break
+      case "Size"
+      case "Height"
+      case "Font"
+      case "Size_Shadow"
+      case "Size_Glow"
+         Mk.BoxTyped the short name of the target, the text of the target, false
+         break
+   end switch
+   pass textChanged
+end textChanged
+
+on returnInField
+   if the short name of the target is among the items of kBoxes then
+      Mk.BoxTyped the short name of the target, the text of the target, true
+      select the text of the target
+      exit returnInField
+   end if
+   if the short name of the target is "FontList" then
+      Mk.ShowFonts false
+      exit returnInField
+   end if
+   pass returnInField
+end returnInField
+
+on enterInField
+   if the short name of the target is among the items of kBoxes then
+      Mk.BoxTyped the short name of the target, the text of the target, true
+      select the text of the target
+      exit enterInField
+   end if
+   pass enterInField
+end enterInField
+
+on closeField
+   if the short name of the target is among the items of kBoxes then Mk.BoxTyped the short name of the target, the text of the target, true
+   pass closeField
+end closeField
+
+on exitField
+   if the short name of the target is among the items of kBoxes then set the text of the target to Mk.BoxValue(the short name of the target)
+   pass exitField
+end exitField
+
+-- an arrow key no script takes flips to the next card: here it only works in a field
+on arrowKey pKey
+   local tName
+   put the short name of the target into tName
+   if tName is among the items of kBoxes and pKey is among the items of "up,down" then
+      switch
+         case tName is "Font" and pKey is "up"
+            Mk.Step tName, -1
+            break
+         case tName is "Font"
+            Mk.Step tName, 1
+            break
+         case pKey is "up"
+            Mk.Step tName, 1
+            break
+         default
+            Mk.Step tName, -1
+      end switch
+      exit arrowKey
+   end if
+   if word 1 of the target is "field" then pass arrowKey
+   if Mk.KeysToPicture() then get Screens.MenuKey(pKey)
+end arrowKey
+
+-- the keys move the picture's lit item when no box has them
+function Mk.KeysToPicture
+   if sC is empty or the short name of this card of me is not "Maker" then return false
+   return word 1 of the focusedObject is not "field"
+end Mk.KeysToPicture
+
+on returnKey
+   if Mk.KeysToPicture() and Screens.MenuKey("return") then exit returnKey
+   pass returnKey
+end returnKey
+
+on enterKey
+   if Mk.KeysToPicture() and Screens.MenuKey("enter") then exit enterKey
+   pass enterKey
+end enterKey
+
+on tabKey
+   if the short name of the target is not "List" then pass tabKey
+   if the shiftKey is down then
+      Mk.Indent -1
+   else
+      Mk.Indent 1
+   end if
+   Mk.SelectLine
+end tabKey
+
+on escapeKey
+   if the short name of this card of me is "About" then
+      go card "Maker"
+   else
+      Mk.ShowFonts false
+   end if
+end escapeKey
+
+on commandKeyDown pKey
+   -- with the edit tool the keys are the IDE's: Ctrl S there saves this window, not the menu
+   if the tool is not "browse tool" then pass commandKeyDown
+   switch pKey
+      case "s"
+         Mk.FilePick "Save"
+         break
+      case "o"
+         Mk.FilePick "Load..."
+         break
+      case "n"
+         Mk.FilePick "New"
+         break
+      default
+         pass commandKeyDown
+   end switch
+end commandKeyDown
+
+-------------------------------------------------------------------- menus and dialogs
+
+-- a popup menu's text: white in OXT-Beyond, black in LiveCode (owner, 12 Dec 2026; its background is not ours).
+-- Asked just before every popup command, so a built app gets the colour of the engine it runs in.
+function Mk.MenuInk
+   local tErr
+   try
+      if the version contains "Beyond" then return "255,255,255"
+   catch tErr
+      -- the Python window has no "the version"
+   end try
+   return "0,0,0"
+end Mk.MenuInk
+
+command Mk.Popup pFor, pItems, pUnder
+   put pFor into sPopupFor
+   set the text of button "MkPopup" of sC to pItems
+   set the foregroundColor of button "MkPopup" of sC to Mk.MenuInk()
+   popup button "MkPopup" of sC at the bottomLeft of button pUnder of sC
+end Mk.Popup
+
+function Mk.FileMenu
+   local tBack
+   put "Put back the old list" into tBack
+   if sBefore is empty then put "(" before tBack
+   return "New" & return & "Load..." & return & "Save" & return & "Save As..." & return & "List" & return & tab & "Import..." & return & tab & "Paste" & return & \
+         tab & tBack & return & "-" & return & "About" & return & "Exit"
+end Mk.FileMenu
+
+function Mk.AnchorMenu
+   local tOut, tRow, tCol, tName
+   repeat for each item tRow in "Top,Center,Bottom"
+      put tRow & return after tOut
+      repeat for each item tCol in "Left,Center,Right"
+         put tRow && tCol into tName
+         if tRow is tCol then put tRow into tName
+         put tab after tOut
+         if tName is sMenu["anchor"] then
+            put "!c" after tOut
+         else
+            put "!n" after tOut
+         end if
+         put tCol & return after tOut
+      end repeat
+   end repeat
+   return char 1 to -2 of tOut
+end Mk.AnchorMenu
+
+on menuPick pItem
+   if the short name of the target is not "MkPopup" then pass menuPick
+   Mk.Picked sPopupFor, pItem
+end menuPick
+
+command Mk.Picked pFor, pItem
+   if pFor is "anchor" then
+      -- should an engine hand over the tick's mark with the words
+      replace "!c" with empty in pItem
+      replace "!n" with empty in pItem
+      replace "|" with space in pItem
+      if pItem is "Center Center" then put "Center" into pItem
+      Mk.Set "anchor", pItem
+   else
+      Mk.FilePick pItem
+   end if
+end Mk.Picked
+
+command Mk.FilePick pItem
+   local tWhy
+   switch pItem
+      case "New"
+         if Mk.MayLeave() then Mk.New
+         break
+      case "Load..."
+         if not Mk.MayLeave() then break
+         answer file "Load a menu screen:" with Mk.StartFolder()
+         if it is empty then break
+         put Mk.LoadFile(it) into tWhy
+         break
+      case "Save"
+         get Mk.SaveNow(false)
+         break
+      case "Save As..."
+         get Mk.SaveNow(true)
+         break
+      case "List|Import..."
+         answer file "Import a list (a text file, a line an item):" with Mk.StartFolder()
+         if it is empty then break
+         set the itemDelimiter to "/"
+         Mk.WholeList textDecode(url ("binfile:" & it), "UTF-8"), item -1 of it
+         break
+      case "List|Paste"
+         Mk.WholeList the clipboardData["text"], "the clipboard"
+         break
+      case "List|Put back the old list"
+         Mk.PutBack
+         break
+      case "About"
+         go card "About"
+         break
+      case "Exit"
+         send "closeStackRequest" to me in 10 milliseconds
+         break
+   end switch
+   if tWhy is not empty then answer tWhy
+end Mk.FilePick
+
+-- true: saved
+function Mk.SaveNow pAs
+   local tFile, tWhy
+   put sFile into tFile
+   if tFile is empty or pAs is true then
+      if tFile is empty then put Mk.StartFolder() & "/Pause.txt" into tFile
+      ask file "Save the menu screen as:" with tFile
+      if it is empty then return false
+      put it into tFile
+      if not (tFile ends with ".txt") then
+         put ".txt" after tFile
+         if there is a file tFile then
+            answer "There is already a" && tFile & "." & return & "Save over it?" with "Cancel" or "Save over it"
+            if it is not "Save over it" then return false
+         end if
+      end if
+   end if
+   put Mk.SaveFile(tFile) into tWhy
+   if tWhy is not empty then
+      answer tWhy
+      return false
+   end if
+   return true
+end Mk.SaveNow
+
+-- true when nothing is lost by going on
+function Mk.MayLeave
+   if sC is empty or not Mk.Changed() then return true
+   answer "This menu screen is not saved." with "Cancel" or "Don't save" or "Save"
+   if it is "Don't save" then return true
+   if it is "Save" then return Mk.SaveNow(false)
+   return false
+end Mk.MayLeave
+
+-- where the dialogs start: the last file's folder, else LIB_SCREENS/Data/Default/MyGame/Screens (made when missing)
+function Mk.StartFolder
+   local tRoot, tItem
+   set the itemDelimiter to "/"
+   if sFile is not empty then return item 1 to -2 of sFile
+   put Mk.Folder() into tRoot
+   put item 1 to -2 of tRoot into tRoot
+   repeat for each item tItem in "Data/Default/MyGame/Screens"
+      put "/" & tItem after tRoot
+      if there is not a folder tRoot then create folder tRoot
+   end repeat
+   return tRoot
+end Mk.StartFolder

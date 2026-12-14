@@ -1,0 +1,112 @@
+# Menu screens: the big plan (13 Dec 2026)
+
+The owner, 13 Dec, after trying step 1: "looking good", and yes to every idea on the list: lists filled while playing, long lists
+that scroll, grey items, "Are you sure?", a name to type, pictures beside items, more screens. The example for pictures: **an
+in-engine scrolling list of our games, with our GIFs.**
+
+Step 1 (the list, its look, the picture, save and load) is built. This page has the rest, one tube bubble a step, in tube order.
+It takes the place of steps 2 to 6 in `MENU_SCREEN_MAKER_PLAN.md`; the design, file format and house rules there still hold.
+
+## The steps
+
+| Tube | Step | You can then | Needs | Min |
+|---|---|---|---|---|
+| s1-04 | **The tool keeps your layout** | move and resize its controls, save, and they stay | - | 30 |
+| s1-05 | **Colours, shadow, glow, and the lit item** | set them for Normal and Lit; walk the picture with arrows, Enter and the mouse | - | 120 |
+| s1-06 | **Ready-made actions, grey items** | say what an item does; Continue is grey when there is nothing to continue | 05 | 90 |
+| s1-07 | **Long lists scroll** | make a menu longer than the screen: keys, wheel and a thin bar move it | 05 | 75 |
+| s1-08 | **Lists that fill themselves** | write one line, "a line for each level", and see it filled | 06, 07 | 75 |
+| s1-09 | **Small GIFs of our games** | look at a page of small copies and say if they are good enough | - | 45 |
+| s1-10 | **Pictures beside items** | put a still or a GIF left, right or above an item | 07, 09 | 90 |
+| s1-11 | **GAME LIST, Vibecode3D** | scroll our games with their GIFs, pick one, play it, come back to the list | 06 to 10 | 120 |
+| s1-12 | **GAME LIST, xRay** | the same list in the raylib engine | 11 | 120 |
+| s1-13 | **Pages, Back, "Are you sure?"** | open Sound from the menu and come back; get asked before Restart or Exit | 06 | 75 |
+| s1-14 | **My script** | write an item's own script in the SCRIPT tab, checked before it is used | 13 | 90 |
+| s1-15 | **A name to type** | type a name for a saved game or a high score | 13 | 45 |
+| s1-16 | **Games use these files** | play a game whose pause screen comes from a file, looking as it does today | 13 | 90 |
+| s1-17 | **Settings on a screen** | step volume, window size and glow with left / right; they are remembered | 13, 16 | 75 |
+| s1-18 | **More screens, ready made** | start from game over, levels, characters, load / save, difficulty, high scores, how to play, credits | 08, 13, 15 | 90 |
+| s1-19 | **The Python window** | see the same screens there, with effects and moving GIFs | 11 | 120 |
+
+About 22 hours in all; about 13 to the end of the game list in both engines. s1-02 (title cards) comes right after these: it is one more
+ready-made screen by then. Each step is a branch and ends in something to open and try.
+
+## The game list (s1-07 to s1-12)
+
+    +------------------------------------------------------------+
+    |  [GIF]  Dead Days           <- still, a little dark         |
+    | >[GIF]  DOT MAZE            <- lit: its GIF plays           |
+    |  [GIF]  Eagle Dive                                         ||
+    |  [GIF]  Fare Dash                                          ||  <- thin bar
+    |   All   Road   Ball   Maze   Flight   Racing  ...           |
+    +------------------------------------------------------------+
+
+- **It is a menu screen like any other**: a text file made with the Maker, filled by "a line for each game". Nothing in it is
+  special to games: the same file kinds make a level picker or a character picker.
+- **Where it runs:** a game of its own (`LIB_GAMES/Vibecode3D_Games`, name to choose: GameList for now) in the Game Player, with a
+  slow 3D scene behind it. Picking opens the game in the same program (`GL.Open`, as the Sequential Runner already does), and
+  leaving the game brings the list back at the same line. Like an arcade cabinet.
+- **The list:** the game scripts in LIB_GAMES (67 files today), styles from `LIB_GIF/tags/game_styles.txt` as filter pages,
+  title and keys from each game's script (`GL.Info`).
+- **The GIFs:** the owner's own recordings, `GIF_HAND_12_11_2026-0002_TRIMMED` (71 GIFs of games, a few are second takes). A game
+  without one gets a plain card with its name. The originals are never changed.
+
+### What was measured (13 Dec)
+
+| | |
+|---|---|
+| The originals | 480 x 320, 9 KB to 1.9 MB; 4,556 frames together, 2.7 GB if every frame were unpacked at once |
+| Twelve originals playing at once in a scrolling list, OXT-Beyond | **not known**: the test never came back and held OXT-Beyond for many minutes. Loading, playing or something else: s1-10 finds out, one GIF at a time, with a time limit |
+| A small copy (240 x 160, 10 pictures a second, first 4 s, 64 colours) | 13 KB (Dot Maze), 72 KB (Grid Sprint), 161 KB (Dead Days) |
+
+The design doesn't lean on it, whatever the cause: **small copies, and only the lit item's GIF plays.** The others show one still picture. Only the lines
+on the screen and a few either side are loaded. s1-10 begins by measuring that: a step of the scroll must stay under 33 ms (30 a
+second) before the list is built on it. If playing even one GIF is too slow in XT, its frames become one long picture strip,
+and the list shows one window of it at a time.
+
+A warning from 11 Dec: the owner found the half-size copies of the gallery ugly ("look awful"). Those threw away colours and
+small changes. These are made another way, straight from the originals; s1-09 is the owner's look at them **before** anything uses them.
+
+- **Vibecode3D (XT):** image objects in the menu's group; the still is the first good frame, the GIF is put in when the item is lit.
+- **xRay:** raylib textures; the bridge can already step through a GIF's frames (`xt3d_LoadImageAnim`). A small GIF of 40 frames is
+  6 MB unpacked, so the lit one and its two neighbours are kept.
+
+## The other steps, in short
+
+- **s1-04.** A script file can't keep a moved control: on 13 Dec the owner's changes (a smaller list, a thin bar under it) were lost on
+  save, and were put into the script by hand. The tool becomes a real stack file, as the Priority Tube is: the stack holds the layout,
+  the script stays a text file in git and is put into it. Its script must never move a control that is already there.
+- **s1-05.** Very few controls (the owner's word): shadow and glow each on/off, colour, size. A glow on a 3D menu goes on the
+  deepest copy. The lit item's look is the second set. Text effects over a moving game are measured here.
+- **s1-06.** The actions are lines in a text file the tool reads. The same names as the three dot menu, ending in the same handler.
+  An action no game answers says so. Grey: an item can say what it needs (`needs: saved game`); the game answers yes or no, and
+  the arrows skip grey lines.
+- **s1-07.** The lit line always stays in view; Page Up / Down, Home and End too. Lines are reused, not made anew: a list
+  of 300 costs no more than one of 10. The file says how many lines show (`lines 8`), or as many as fit.
+- **s1-08.** `item  levels/*  a line for each: level`. The game (or the player) answers with names, and a picture for each if it has
+  one. The tool fills it with made-up lines so that it can be designed. An empty list shows one grey line ("No saved games").
+- **s1-13.** Indented lines become their own page, with Back; Escape goes back too. Yes / No is one shared page with No lit first.
+- **s1-14.** A script is tried on a spare hidden button first: a wrong one replaces the good one without a sound otherwise.
+- **s1-15.** Keys go to the name box, not the game; Escape leaves it; names are made safe for file names.
+- **s1-16.** First the pause screen of today, rebuilt as a file and compared with the old one. A user's own file wins over ours.
+- **s1-18.** Saving and loading a game, characters and the level editor are not things every game can do today. The screens come
+  first; a game joins by answering them.
+- **s1-19.** Known gap: a stack's GIF stands still in the Python window (first frame only).
+
+## The owner's answers (13 Dec)
+
+1. The list is called **GAMES** on the screen.
+2. In it: every game with a style in `game_styles.txt`, except "tests"; Comfy games later.
+3. A game opens in the same program, so the list comes back when it ends.
+4. It does not take the Library's place: it is "a type of player but not always the best type of player for the job".
+
+## Done
+
+- **s1-04** (13 Dec): the tool is `menu_maker/Menu_Screen_Maker.livecode`, its script `maker_script.livecodescript`, put in with `put_script.py`.
+  The - and + buttons are gone (the owner: typing does it); the list is 250,40,400,220, text 15, an upright bar 12 thick.
+  A later step that needs new controls adds only those, once, and never moves what is there.
+- **s1-05** (13 Dec; the owner: "looking great"): Look of Normal / Lit, Color, Shadow and Glow (on, colour, size 1 to 40) under
+  Anchor. The lit item, its keys, the mouse and the pick are in `lib_screens`, so a game gets them too. In the file:
+  `glow  0,200,0  size 10  off` ("off" keeps the colour and size). A new menu starts with a yellow lit item with an orange glow.
+  Measured with no window: shadow and glow on all six items add about 3 ms to a full drawing of 900 x 600 (20 to 23 ms, saving the
+  picture included). Not measured: over a moving game in a real window. Not tried: the colour chooser.
