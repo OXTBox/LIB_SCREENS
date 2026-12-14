@@ -104,22 +104,16 @@ small changes. These are made another way, straight from the originals; s1-09 is
 5. Nothing a menu item does ever happens in the main design view; a pick only says what it would do.
 6. Vector letters are the default and the fallback (s1-22). Font files that travel with a game come later (s1-23).
 
-## Next: Fade, a veil between the game and the menu (s1-24, the owner's word, 13 Dec, for 14 Dec)
-
-On the **Game tab**: the list of games half as high, and under it a slider **Fade**, 0 to 100.
-- The slider drives one graphic, as big as the game's whole window, **above the game's drawing and under the menu**.
-- Its colour is the background colour of the stack / card it lies on: it looks that up and takes the same.
-- Its ink suits that colour: **blendMultiply** or **blendScreen**. As I read it: a dark background multiplies (the game goes dark), a light one screens
-  (it goes light). Look at both over a game before settling it.
-- Its blendLevel is **100 - the slider's value**: 0 = the veil can't be seen, 100 = the veil at full strength.
-
-To settle while building, none of it blocks: in the Maker "the whole window" is the picture (900 x 600), or the veil would lie over the tools. The picture is
-a black graphic, so there the colour is the picture's. The value belongs to the menu, so it goes in the file (`fade  40`; no line = 0) and the library draws
-the veil (`Screens.BuildMenu`), so a game gets it too. Check that ink and blendLevel work together in OXT-Beyond and LiveCode, and measure the frame rate:
-it is a see-through layer over the whole game. t93 wants the order picture, game, veil, menu; `Mk.AddTabs` is done once, so the slider is a new part (`Mk.AddFade`).
-
 ## Done
 
+- **s1-24, Fade** (14 Dec, built, waits for the owner's look; branch `menu-maker-fade`): on the Game tab the list of games is half as high, under it the
+  slider Fade, 0 to 100. A veil as big as the picture lies over the game and under the menu, in the colour behind it, blendLevel 100 - the value.
+  A dark colour uses blendMultiply, a light one blendScreen; at 0 there is no veil at all. In the file: `fade  40` (no line = 0). The library draws it
+  (`Screens.BuildMenu`; `Screens.FadeMenu` changes only the veil, 0.3 ms), so a game gets it too.
+  **Measured, the same in LiveCode and OXT-Beyond:** on black and on white it ends exactly at the background. On colours between, these inks don't: on 20,20,40
+  a full veil leaves the background 2,2,6 and a bright line 10,20,20; on 90,60,60 the line is still 45,60,30. Plain ink (srcCopy) ends exactly at any colour.
+  All our games are black or near it as far as seen, so it is built as the owner said; plain ink is a one-word change (`Screens.MenuVeil`).
+  In a real OXT-Beyond window the veil costs about 2 ms a drawing; Dot Maze Lean stays at 30 frames. Dead Days swings from 7 to 17 with and without it.
 - **s1-04** (13 Dec): the tool is `menu_maker/Menu_Screen_Maker.livecode`, its script `maker_script.livecodescript`, put in with `put_script.py`.
   The - and + buttons are gone (the owner: typing does it); the list is 250,40,400,220, text 15, an upright bar 12 thick.
   A later step that needs new controls adds only those, once, and never moves what is there.
