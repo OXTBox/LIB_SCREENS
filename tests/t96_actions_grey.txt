@@ -17,6 +17,8 @@ try
    ---------------------------------------------------------------- the columns
    put "screen 1" & cr & "item  go  Continue  do: continue   needs: saved game   colour: no idea" & cr & "gap" & cr & "item  easy  EASY" & cr & "item  exit  EXIT  Do:exit" & cr & "item  odd  Odd  needs: boom" into tT
    put Screens.ReadMenu(tT) into tA
+   put Screens.ReadMenu("screen 1" & cr & "item  Exit game  do: exit" & cr & "item  Go  needs: saved game  do: continue") into tB
+   put ck("by hand, without an id", tB["items"][1]["label"] & "/" & Screens.ItemPart(tB["items"][1], "do") & "/" & tB["items"][2]["label"] & "/" & Screens.ItemPart(tB["items"][2], "do") & "/" & T96.Last(Screens.MenuText(tB)), "Exit game/exit/Go/continue/go") & return after tLog
    put ck("read", Screens.ItemPart(tA["items"][1], "do") & "/" & Screens.ItemPart(tA["items"][1], "needs") & "/" & Screens.ItemPart(tA["items"][3], "do") & "/" & Screens.ItemPart(tA["items"][4], "do"), "continue/saved game//exit") & return after tLog
    put Screens.SetItemPart(tA["items"][1], "do", "load   game") into tB
    put ck("one changed, the others as they were", T96.Bars(tB["rest"]), "do: load game|needs: saved game|colour: no idea") & return after tLog
@@ -83,7 +85,15 @@ try
    put ck("no menu: nothing is grey", Screens.MenuGrey(1), false) & return after tLog
    delete stack "T96"
    ---------------------------------------------------------------- the Maker
+   -- an engine that still holds the library of before this step (OXT-Beyond does, until it is closed)
+   put url ("binfile:" & tP & "default/lib_screens.livecodescript") into tV
+   replace "Screens.MenuGrey" with "Screens.OldGrey" in tV
+   stop using stack "LIB_SCREENS"
+   delete stack "LIB_SCREENS"
+   put tV into url ("binfile:" & tOut & "/old_screens.livecodescript")
+   start using stack (tOut & "/old_screens.livecodescript")
    go invisible stack (tP & "menu_maker/Menu_Screen_Maker.livecode")
+   put ck("an older library in memory is replaced", (the effective filename of stack "LIB_SCREENS" ends with "/default/lib_screens.livecodescript") & Screens.MenuGrey(0), "truefalse") & return after tLog
    put "Menu_Screen_Maker" into tS
    set the defaultStack to tS
    put the long id of card "Maker" of stack tS into tC
@@ -168,6 +178,9 @@ catch tErr
 end try
 return tLog
 --HANDLERS--
+function T96.Last pText
+   return word 2 of the last line of pText
+end T96.Last
 function T96.F pName, pParam
    dispatch function pName to stack "Menu_Screen_Maker" with pParam
    return the result

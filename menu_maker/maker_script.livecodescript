@@ -923,7 +923,7 @@ command Mk.KeepByWords
       put sMenu["items"][i] into tItem
       delete variable tItem["id"]
       delete variable tItem["rest"]
-      repeat for each key tOld in sBefore
+      repeat with tOld = 1 to the number of elements of sBefore
          if tUsed[tOld] is true or tItem["label"] is empty or ("x" & sBefore[tOld]["label"]) is not ("x" & tItem["label"]) then next repeat
          put true into tUsed[tOld]
          put sBefore[tOld]["id"] into tItem["id"]
@@ -1242,6 +1242,7 @@ command Mk.PartMenu pButton
       Mk.ShowStatus
       exit Mk.PartMenu
    end if
+   put empty into sActions       -- the file again: a line may have been added
    if Mk.Choices("action") is empty then
       put "menu_actions.txt is not beside this window" into sSay
       Mk.ShowStatus

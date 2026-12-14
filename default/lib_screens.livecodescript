@@ -1927,6 +1927,11 @@ function Screens.ReadMenu pText
          if the number of items of tValue < 2 then
             put tValue into tItem["label"]
             put 0 into tItem["level"]
+         else if item 2 of tValue begins with "do:" or item 2 of tValue begins with "needs:" then
+            -- written by hand, without an id: "item  Exit  do: exit"
+            put item 1 of tValue into tItem["label"]
+            put item 2 to -1 of tValue into tItem["rest"]
+            put 0 into tItem["level"]
          else
             put item 2 of tValue into tItem["label"]
             put item 3 to -1 of tValue into tItem["rest"]
