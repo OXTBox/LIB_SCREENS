@@ -13,6 +13,7 @@ It takes the place of steps 2 to 6 in `MENU_SCREEN_MAKER_PLAN.md`; the design, f
 |---|---|---|---|---|
 | s1-04 | **The tool keeps your layout** | move and resize its controls, save, and they stay | - | 30 |
 | s1-05 | **Colours, shadow, glow, and the lit item** | set them for Normal and Lit; walk the picture with arrows, Enter and the mouse | - | 120 |
+| s1-22 | **Vector letters, the default** (next, before s1-06) | draw a menu in the games' own wireframe letters, in several styles, with tabs VECTOR / FONT: `VECTOR_TEXT_PLAN.md` | 05 | 180 |
 | s1-06 | **Ready-made actions, grey items** | say what an item does; Continue is grey when there is nothing to continue | 05 | 90 |
 | s1-07 | **Long lists scroll** | make a menu longer than the screen: keys, wheel and a thin bar move it | 05 | 75 |
 | s1-08 | **Lists that fill themselves** | write one line, "a line for each level", and see it filled | 06, 07 | 75 |
@@ -99,6 +100,9 @@ small changes. These are made another way, straight from the originals; s1-09 is
 2. In it: every game with a style in `game_styles.txt`, except "tests"; Comfy games later.
 3. A game opens in the same program, so the list comes back when it ends.
 4. It does not take the Library's place: it is "a type of player but not always the best type of player for the job".
+
+5. Nothing a menu item does ever happens in the main design view; a pick only says what it would do.
+6. Vector letters are the default and the fallback (s1-22). Font files that travel with a game come later (s1-23).
 
 ## Done
 
