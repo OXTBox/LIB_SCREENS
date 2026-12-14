@@ -106,6 +106,13 @@ small changes. These are made another way, straight from the originals; s1-09 is
 
 ## Done
 
+- **s1-06, what an item does and needs** (14 Dec, built, waits for the owner's look): under the list, for the item the cursor is in: `Does` and `Needs`, two menus
+  whose lines come from `menu_maker/menu_actions.txt`. In the file: `do: exit`, `needs: saved game`. Without a `do:` the game is told the item's
+  name, so EASY, MEDIUM and HARD need nothing chosen. `Missing | There` says how the picture shows the items that need something; it starts on
+  Missing, so grey is seen. Grey is made from the item's own lightness and the colour behind it: no new look control. A pick only says what it would do.
+  A renamed line keeps its action; a pasted or imported list keeps it only where the words are the same.
+  In the Game Player `Player.MenuDo` / `Player.MenuHas` answer (restart, exit, full screen, glow, controls, sounds and console end in the three dot menu's own
+  handler); nothing calls them in a real game until s1-16. Volumes and window size wait for s1-17, the lists for s1-08, Back for s1-13. Not in the xRay bench yet.
 - **s1-24, Fade** (14 Dec; the owner: "looks excellent"): on the Game tab the list of games is half as high, under it the
   slider Fade, 0 to 100. A veil as big as the picture lies over the game and under the menu, in the colour behind it, blendLevel 100 - the value.
   Black uses blendMultiply, white blendScreen, any other colour plain ink (the owner, 14 Dec); at 0 there is no veil at all. In the file: `fade  40` (no line = 0). The library draws it

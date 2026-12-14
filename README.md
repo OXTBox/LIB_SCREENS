@@ -28,7 +28,7 @@ The picture is drawn by the library, with the call a game will use:
 
     put Screens.LoadMenu("<path>/Example.txt") into tMenu
     Screens.BuildMenu tMenu, the long id of this card      -- group "ScreensMenu"; Screens.ClearMenu takes it away
-    Screens.MenuHost the long id of me, "MyGame.Picked"     -- hears the item's line and id
+    Screens.MenuHost the long id of me, "MyGame.Picked", "MyGame.Has"     -- hears the item's line, id and action; is asked what is there
     get Screens.MenuKey("down")                            -- true: the key was for the menu
 
 **File > Load... > Game** plays one of our games in the picture, under the menu (needs LIB_GAMES and xt3D_Raylib_Livecode_Bridge beside this folder).
@@ -36,9 +36,14 @@ The picture is drawn by the library, with the call a game will use:
 **Fade**, under the list of games, lays a veil between the game and the menu (0 to 100, in the background's colour). It is saved with the menu (`fade  40`);
 `Screens.BuildMenu` draws it, `Screens.FadeMenu 40` changes only the veil.
 
+**What an item does and needs** is chosen under the list, for the item the cursor is in, and kept in its line of the file:
+`item  load  Load game  do: load game  needs: saved game`. The choices are the lines of `menu_maker/menu_actions.txt`. No `do:` = the game is told the
+item's id (`easy`). An item whose need is not there is grey: the arrows and the mouse skip it. The Game Player answers with `Player.MenuDo` and
+`Player.MenuHas`, and passes on what it doesn't know to the game (`<Prefix>.MenuPick id, action`, `<Prefix>.MenuHas(need)`).
+
 Tabs: Game | Menu | Overlay, and in Menu Font | Vector. A new menu has **vector letters** (lines our script draws, the same on every computer; see
 `VECTOR_TEXT_PLAN.md`); Font uses a font of this computer, and falls back to vector letters when it is missing.
 
-Tests: `tests/t95_fade.txt`, `tests/t94_vector_letters.txt`, `tests/t90_menu_maker_library.txt`, `tests/t91_menu_maker.txt`, `tests/t92_maker_keeps_layout.py`, `tests/t93_game_under_menu.txt` (about 90 s an engine).
+Tests: `tests/t96_actions_grey.txt`, `tests/t97_player_menu_actions.txt`, `tests/t95_fade.txt`, `tests/t94_vector_letters.txt`, `tests/t90_menu_maker_library.txt`, `tests/t91_menu_maker.txt`, `tests/t92_maker_keeps_layout.py`, `tests/t93_game_under_menu.txt` (about 90 s an engine).
 
 License: GPL-3.0 (see LICENSE).

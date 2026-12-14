@@ -1,0 +1,39 @@
+# What a menu item can do and what it can need: the Menu Screen Maker's two lists (tube s1-06).
+# A line more here is a line more in its menus; nothing in the script has to change. Columns are parted by two spaces or more.
+#
+#   action  its name in a menu file ("do: exit")          the menu it is in   its words there   who does it   what it does
+#   need    its name in a menu file ("needs: saved game")                     its words there   who answers   when the item is grey
+#
+# who:  player  the Game Player, in every game (Player.MenuDo and Player.MenuHas; most are the lines of the three dot menu)
+#       game    each game for itself; no game does it yet
+#       later   comes with a later step of the menu screens
+# An item with no action tells the game its own name (EASY: "easy"), so that is not a line here.
+
+action  continue        The game      Continue        player  The game goes on
+action  restart         The game      Restart         player  The game starts over (Reset in the three dot menu)
+action  exit            The game      Exit            player  The game ends and its window closes (Quit in the three dot menu)
+action  save game       The game      Save game       game    The game is saved
+action  load game       The game      Load game       game    The saved game is loaded
+
+action  full screen     Options       Full screen     player  Full screen goes on or off
+action  window size     Options       Window size     later   The window gets another size
+action  music volume    Options       Music volume    later   The music gets louder or softer
+action  effects volume  Options       Effects volume  later   The sound effects get louder or softer
+action  glow            Options       Glow            player  The glow settings open
+action  controls        Options       Controls        player  The window to change the keys opens
+action  sounds          Options       Sounds          player  The window to choose the sounds opens
+action  console         Options       Console         player  The console opens (a tool for us, not for players)
+
+action  levels          Choose        A level         later   A list of the levels opens
+action  characters      Choose        A character     later   A list of the characters opens
+action  saved games     Choose        A saved game    later   A list of the saved games opens
+
+action  edit level      Level editor  Edit level      game    The level opens in the level editor
+action  load level      Level editor  Load level      game    A level of your own is loaded
+
+action  back            Pages         Back            later   The page before this one comes back
+
+need    saved game                    A saved game    game    Grey while there is no saved game
+need    next level                    A next level    game    Grey on the last level
+need    levels                        Levels          player  Grey in a game without levels
+need    controls                      Own controls    player  Grey in a game whose keys can't be changed

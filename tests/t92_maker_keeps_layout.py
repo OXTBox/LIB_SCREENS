@@ -84,6 +84,11 @@ ck('the rest where it was', [n for n in was if n not in places and n != 'FontLis
 ck('tabs where the sketch has them', (now['Layers Tab Menu'][0], now['Font Renderer Tab Menu'][0]) == ('2,36,407,638', '6,70,404,638'))
 ck('groups as in the sketch', [now[n][1] for n in ('Size', 'List', 'Font', 'FontMore', 'VectorFont', 'VectorFontMore', 'Font_List_Group', 'Vector_Font_List_Group', 'FileMenu')] == ['Menu_Properties_Group'] * 2 + ['Font_List_Group'] * 2 + ['Vector_Font_List_Group'] * 2 + ['Menu_Properties_Group'] * 2 + ['-'], [now[n] for n in ('Size', 'List', 'Font', 'VectorFont')])
 ck('Fade is on the Game tab, under the list, which is half as high', now['GameList'] == ('14,72,397,350', 'Game_Properties_Group') and now['Fade'] == ('62,364,353,384', 'Game_Properties_Group') and now['L_Fade'][1] == now['FadeNow'][1] == 'Game_Properties_Group', [now.get(n) for n in ('GameList', 'Fade', 'L_Fade', 'FadeNow')])
+DOES = {'L_Does': '255,320,397,342', 'Does': '255,344,397,368', 'L_Needs': '255,376,397,398', 'Needs': '255,400,397,424', 'L_There': '255,432,397,454', 'There_no': '255,456,326,480', 'There_yes': '326,456,397,480'}
+ck('what an item does and needs: under the list, in the Menu tab', all(now.get(n) == (r, 'Menu_Properties_Group') for n, r in DOES.items()), [now.get(n) for n in DOES])
+def apart(a, b):
+    (l, t, r, u), (m, v, s, w) = ([int(x) for x in q.split(',')] for q in (a, b)); return r <= m or s <= l or u <= v or w <= t
+ck('and on nothing else there', all(apart(r, now[o][0]) for r in DOES.values() for o in now if o not in DOES and now[o][1].endswith(('_Group',)) and now[o][1] not in ('Game_Properties_Group', 'Overlay_Properties_Group') and not o.endswith('_Group')), '')
 out = put(); ck('a second time adds nothing', out.endswith('untouched'), out)
 x('beyond', f'''go invisible stack "{S}"
 delete button "Color_Glow" of card 1 of this stack
