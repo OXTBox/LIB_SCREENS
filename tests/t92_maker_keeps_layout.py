@@ -83,6 +83,7 @@ ck('41 controls where the sketch has them', len(places) == 41 and all(now.get(n,
 ck('the rest where it was', [n for n in was if n not in places and n != 'FontList' and now[n][0] != was[n][0]] == [], [n for n in was if n not in places and now[n][0] != was[n][0]])
 ck('tabs where the sketch has them', (now['Layers Tab Menu'][0], now['Font Renderer Tab Menu'][0]) == ('2,36,407,638', '6,70,404,638'))
 ck('groups as in the sketch', [now[n][1] for n in ('Size', 'List', 'Font', 'FontMore', 'VectorFont', 'VectorFontMore', 'Font_List_Group', 'Vector_Font_List_Group', 'FileMenu')] == ['Menu_Properties_Group'] * 2 + ['Font_List_Group'] * 2 + ['Vector_Font_List_Group'] * 2 + ['Menu_Properties_Group'] * 2 + ['-'], [now[n] for n in ('Size', 'List', 'Font', 'VectorFont')])
+ck('Fade is on the Game tab, under the list, which is half as high', now['GameList'] == ('14,72,397,350', 'Game_Properties_Group') and now['Fade'] == ('62,364,353,384', 'Game_Properties_Group') and now['L_Fade'][1] == now['FadeNow'][1] == 'Game_Properties_Group', [now.get(n) for n in ('GameList', 'Fade', 'L_Fade', 'FadeNow')])
 out = put(); ck('a second time adds nothing', out.endswith('untouched'), out)
 x('beyond', f'''go invisible stack "{S}"
 delete button "Color_Glow" of card 1 of this stack

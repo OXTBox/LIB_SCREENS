@@ -62,6 +62,19 @@ try
    dispatch "Mk.PickGame" to stack tS with "(no game)"
    put ck("(no game): nothing left", (there is a group "MkGame" of tC) & (there is a stack "MkGame") & ("VibeEngineXt3d" is among the lines of the stacksInUse) & gNoMouse, "falsefalsefalse") & return after tLog
    put ck("and the status line", field "Status" of tC contains "DotMaze", false) & return after tLog
+   ---------------------------------------------------------------- the fade over it (s1-24)
+   put T93.F2("Mk.LoadGame", "DotMaze", tOut & "/keys.txt") into tR
+   dispatch "Mk.Fade" to stack tS with 50
+   wait 1200 milliseconds with messages
+   put the long id of group "MkGame" of tC into tG
+   put the long id of graphic "ScreensVeil" of group "ScreensMenu" of tC into tV
+   put ck("picture, game, veil, menu", the layer of graphic "Picture" of tC < the layer of tG and the layer of tG < the layer of tV and the layer of tV < the layer of button "ScreensMenu_1" of group "ScreensMenu" of tC, true) & return after tLog
+   put ck("the veil has the game's background", the backgroundColor of tV, the backgroundColor of graphic "UG_Back" of tG) & return after tLog
+   put ck("as big as the picture, half strong", the rect of tV & "/" & the blendLevel of tV, the rect of graphic "Picture" of tC & "/50") & return after tLog
+   put ck("the game plays on, no complaint", (field "Status" of tC contains "fps") & (field "Status" of tC contains "Fade shows"), "truefalse") & return after tLog
+   dispatch "Mk.PickGame" to stack tS with "(no game)"
+   put ck("the game gone: the veil has the picture's colour", the backgroundColor of graphic "ScreensVeil" of group "ScreensMenu" of tC, the backgroundColor of graphic "Picture" of tC) & return after tLog
+   dispatch "Mk.Fade" to stack tS with 0
    ---------------------------------------------------------------- every game
    put empty into tBad
    put 0 into tT

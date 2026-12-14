@@ -14,6 +14,8 @@
 ## GAME   File > Load... > Game: one of our games plays in the picture under the menu, steered by the keys of the recordings
 ##        made for the GIFs (no recording: a usual play). It runs in a hidden stack "MkGame", script game_under.livecodescript.
 ##        Escape stops and starts it. The status line says its frames a second: the test of effects over a moving game
+##        Fade (s1-24), under the list: how strongly a veil in the background's colour lies over the game, under the menu. It is
+##        kept with the menu; the library draws it
 ## FILE   New, Load, Save, Save As, List > Import / Paste / Put back, About, Exit (Ctrl N, O, S too)
 ## THIS FILE is the script of Menu_Screen_Maker.livecode, which holds the window: the owner moves and sizes its
 ##        controls there and saves. `python3 -I put_script.py` puts this text into it and touches nothing else.
@@ -114,7 +116,7 @@ function Mk.UseScreens
       start using stack tLib
       try
          put Screens.NewMenu() into tMenu
-         if tMenu["letters"] is not empty then return empty
+         if tMenu["fade"] is not empty then return empty       -- the newest thing in it
       catch tErr
       end try
       stop using stack "LIB_SCREENS"
@@ -296,6 +298,7 @@ command Mk.AddNew
    if "look" is not among the items of the uMakerParts of me then Mk.AddLook
    if "game" is not among the items of the uMakerParts of me then Mk.AddGame
    if "tabs" is not among the items of the uMakerParts of me then Mk.AddTabs
+   if "fade" is not among the items of the uMakerParts of me then Mk.AddFade
 end Mk.AddNew
 
 command Mk.PartDone pPart
@@ -408,6 +411,61 @@ command Mk.AddTabs
    unlock screen
 end Mk.AddTabs
 
+-- the Fade slider (the owner, 13 Dec): the list of games half as high as it is now, the slider under it
+command Mk.AddFade
+   local tWas, tCard, tG, tAt, tTop
+   put the long id of card "Maker" of me into tCard
+   if there is a group "Game_Properties_Group" of tCard then
+      set the defaultStack to the short name of me
+      lock screen
+      put the lockMessages into tWas
+      set the lockMessages to true
+      put the long id of group "Game_Properties_Group" of tCard into tG
+      put "14,72,397,628" into tAt
+      if there is a field "GameList" of tCard then
+         put the rect of field "GameList" of tCard into tAt
+         put item 2 of tAt + (item 4 of tAt - item 2 of tAt) div 2 into item 4 of tAt
+         set the rect of field "GameList" of tCard to tAt
+         put item 4 of tAt + 12 into tTop
+      else
+         put item 2 of tAt + 12 into tTop
+      end if
+      Mk.Template "field"
+      set the opaque of the templateField to false
+      set the showBorder of the templateField to false
+      set the lockText of the templateField to true
+      set the traversalOn of the templateField to false
+      set the textColor of the templateField to kDim
+      set the rect of the templateField to item 1 of tAt, tTop, item 1 of tAt + 44, tTop + 24
+      create field "L_Fade" in tG
+      set the text of field "L_Fade" of tG to "Fade"
+      set the textAlign of the templateField to "right"
+      set the rect of the templateField to item 3 of tAt - 40, tTop, item 3 of tAt, tTop + 24
+      create field "FadeNow" in tG
+      set the text of field "FadeNow" of tG to 0
+      reset the templateField
+      reset the templateScrollbar
+      set the style of the templateScrollbar to "scale"
+      set the showValue of the templateScrollbar to false
+      set the backgroundColor of the templateScrollbar to kPanel
+      set the foregroundColor of the templateScrollbar to kText
+      set the traversalOn of the templateScrollbar to false
+      set the rect of the templateScrollbar to item 1 of tAt + 48, tTop + 2, item 3 of tAt - 44, tTop + 22
+      create scrollbar "Fade" in tG
+      set the startValue of scrollbar "Fade" of tG to 0
+      set the endValue of scrollbar "Fade" of tG to 100
+      set the lineInc of scrollbar "Fade" of tG to 1
+      set the pageInc of scrollbar "Fade" of tG to 10
+      set the thumbPosition of scrollbar "Fade" of tG to 0
+      set the toolTip of scrollbar "Fade" of tG to "A veil over the game, under the menu: 0 = none, 100 = the game is gone"
+      reset the templateScrollbar
+      if there is a card "About" of me then set the text of field "AboutText" of card "About" of me to Mk.AboutWords()
+      set the lockMessages to tWas
+      unlock screen
+   end if
+   Mk.PartDone "fade"
+end Mk.AddFade
+
 -- where the owner put each control
 function Mk.SketchPlaces
    local tOut
@@ -494,7 +552,7 @@ end Mk.AddLook
 
 function Mk.AboutWords
    local tText
-   put "Sunday, December 13, 2026" & return & "Menu_Screen_Maker" & return & "Menu Screen Maker (the list, its look, and the lit item)" & return & return & \
+   put "Monday, December 14, 2026" & return & "Menu_Screen_Maker" & return & "Menu Screen Maker (the list, its look, and the lit item)" & return & return & \
          "Makes the menus a game shows on its screen: type the list, pick the look, see it at the size the game shows it, save it." & return & return & \
          "-  Type in the list: a line is an item, an empty line is a gap" & return & \
          "-  ^ v above it move the line the cursor is in. Tab indents it: a page of the item above (those pages come later)" & return & \
@@ -503,8 +561,9 @@ function Mk.AboutWords
          "-  Normal / Lit says which look Color, Shadow and Glow change; Lit is the item you are on" & return & \
          "-  In the picture: the mouse or the arrow keys move the lit item, a click or Enter picks it" & return & \
          "-  The Game tab (or File > Load... > Game) plays one of our games under the menu; Escape stops and starts it, (no game) takes it away" & return & \
+         "-  Fade, under the list of games, lays a veil between the game and the menu; it is saved with the menu" & return & \
          "-  File > Save keeps it as a text file you can also edit by hand (Ctrl S; Ctrl O loads, Ctrl N starts over)" & return & return & \
-         "Not here yet: what an item does when it is picked; games that load these files." & return & return & \
+         "Not here yet: what an item does when it is picked; games that load these files." & return & \
          "Did it work? Tell Claude what you saw, or leave a note. Nothing else is watching this window." into tText
    return tText
 end Mk.AboutWords
@@ -581,6 +640,49 @@ command Mk.ShowLetters
    Mk.PutField "LineWidth", sMenu["line width"]
    Mk.PutField "Spacing", sMenu["letter spacing"]
 end Mk.ShowLetters
+
+-------------------------------------------------------------------- the veil over the game (s1-24)
+
+-- the slider moved: only the veil changes, the menu is not made anew
+command Mk.Fade pValue
+   put Screens.MenuCheck("fade", pValue) into pValue
+   if pValue is empty then exit Mk.Fade
+   put pValue into sMenu["fade"]
+   put empty into sSay
+   if pValue > 0 and sGame is empty then put "Fade shows over a game: pick one in the list" into sSay
+   Mk.Veil
+   Mk.ShowFade
+   Mk.ShowStatus
+end Mk.Fade
+
+-- the veil in the colour that is behind it now (a game brings its own)
+command Mk.Veil
+   Screens.FadeMenu sMenu["fade"], Mk.Back()
+end Mk.Veil
+
+function Mk.Back
+   if there is a group "MkGame" of sC then
+      if there is a graphic "UG_Back" of group "MkGame" of sC then return the backgroundColor of graphic "UG_Back" of group "MkGame" of sC
+   end if
+   if there is a graphic "Picture" of sC then return the backgroundColor of graphic "Picture" of sC
+   return empty
+end Mk.Back
+
+command Mk.ShowFade
+   local tWas
+   Mk.PutField "FadeNow", sMenu["fade"]
+   if there is not a scrollbar "Fade" of sC then exit Mk.ShowFade
+   if round(the thumbPosition of scrollbar "Fade" of sC) is sMenu["fade"] then exit Mk.ShowFade
+   put the lockMessages into tWas
+   set the lockMessages to true
+   set the thumbPosition of scrollbar "Fade" of sC to sMenu["fade"]
+   set the lockMessages to tWas
+end Mk.ShowFade
+
+on scrollbarDrag pValue
+   if sC is empty or the short name of the target is not "Fade" then pass scrollbarDrag
+   Mk.Fade round(pValue)
+end scrollbarDrag
 
 -------------------------------------------------------------------- the menu screen
 
@@ -790,7 +892,7 @@ end Mk.SelectLine
 command Mk.Show
    local tItem
    lock screen
-   Screens.BuildMenu sMenu, sC, the rect of graphic "Picture" of sC
+   Screens.BuildMenu sMenu, sC, the rect of graphic "Picture" of sC, Mk.Back()
    Screens.MenuHost the long id of me, "Mk.PicturePicked"
    Mk.ShowLetters
    Mk.PutField "Font", sMenu["font"]
@@ -810,6 +912,7 @@ command Mk.Show
    end repeat
    set the label of button "Anchor" of sC to sMenu["anchor"] && "  v"
    Mk.ShowLook
+   Mk.ShowFade
    Mk.ShowLine
    Mk.ShowStatus
    unlock screen
@@ -1154,7 +1257,7 @@ on mouseUp pButton
             -- the arrow keys go to the picture from here on. A moment later: leaving a box can make the picture anew, and
             -- this click's own button with it
             send "Mk.PictureClick" && Screens.MenuLineOf(the long id of the target) to me in 0 milliseconds
-         else if tName is "Picture" or tName begins with "UG_" then
+         else if tName is among the items of "Picture,ScreensVeil" or tName begins with "UG_" then
             focus on nothing
          else if tName begins with "Look_" then
             Mk.Look char 6 to -1 of tName
@@ -1510,7 +1613,11 @@ function Mk.LoadGame pName, pKeysFile
       put the result into tWhy
    end if
    set the defaultStack to the short name of me
-   if tWhy is not empty then Mk.DropGame
+   if tWhy is not empty then
+      Mk.DropGame
+   else
+      Mk.Veil
+   end if
    return tWhy
 end Mk.LoadGame
 
@@ -1527,6 +1634,7 @@ command Mk.DropGame
    set the lockMessages to true
    delete stack "MkGame"
    set the lockMessages to tWas
+   if sC is not empty and exists(sC) then Mk.Veil
 end Mk.DropGame
 
 -- no game, and what the games brought in goes too. pLeft: also the picture of one that was saved with this window
@@ -1562,6 +1670,7 @@ command Mk.GameSays pWhat, pValue, pMore
    if sGame is empty or sC is empty or not exists(sC) then exit Mk.GameSays
    switch pWhat
       case "plays"
+         Mk.Veil       -- a game may change its background while it plays
          put "(" & sGameFrom & ")" && pValue && "fps," && pMore && "ms a frame" into sGameSays
          -- a few games put fields or pictures of their own on their card: those are on the hidden one
          if the number of controls of card 1 of stack "MkGame" > 0 then put ", parts of it can't show here" after sGameSays
