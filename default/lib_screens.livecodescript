@@ -911,6 +911,7 @@ local sMenuOrig, sMenuSrc, sMenuName, sMenuList   -- s1-08: the menu as written;
                                                   -- filled with; the host's function that answers "a line for each"
 local sMenuPic, sMenuPicDir, sMenuPlayMsg, sMenuPlaying   -- s1-10: [row] its picture; where pictures are; the waiting
                                                   -- message that plays the lit line's GIF; the row whose GIF plays
+local sMenuPicBytes                               -- [file] a still's bytes, read once
 local sMenuPicSize, sMenuPicFiles                 -- [file] the size of a still, measured once; [value] its files, found once a drawing
 constant kPicWait = 150     -- ms a line stays lit before its GIF is loaded (holding an arrow key loads none)
 constant kPicGap = 12       -- between a picture and its words
@@ -1230,7 +1231,11 @@ command Screens.BuildMenu pMenu, pCard, pRect, pBack
          if tPicSide is not "above" then add (tPitch - tPicH) div 2 to tY
          reset the templateGraphic
          set the style of the templateGraphic to "rectangle"
-         set the filled of the templateGraphic to false
+         -- filled (faintly), so the mouse finds it everywhere, not only on its border
+         set the filled of the templateGraphic to true
+         set the opaque of the templateGraphic to true
+         set the backgroundColor of the templateGraphic to Screens.Darker(Screens.Darker(pMenu["color"]))
+         set the blendLevel of the templateGraphic to 80
          set the lineSize of the templateGraphic to 1
          set the traversalOn of the templateGraphic to false
          set the foregroundColor of the templateGraphic to Screens.Darker(pMenu["color"])
@@ -1241,6 +1246,9 @@ command Screens.BuildMenu pMenu, pCard, pRect, pBack
          reset the templateImage
          set the traversalOn of the templateImage to false
          set the lockLoc of the templateImage to true
+         -- a size other than the pictures' own is scaled smoothly (our thin lines grey a little: the small copies are made
+         -- at the size they are shown, 240 x 160)
+         set the resizeQuality of the templateImage to "good"
          create image ("ScreensMenuPic_s" & s) in tG
          set the rect of it to tX, tY, tX + tPicW, tY + tPicH
          put the long id of it into sMenuSlots[s]["pic"]
@@ -1491,9 +1499,15 @@ end Screens.MenuFillPic
 
 -- a file into an image, unless it is there already. Its bytes are read and put in: measured 14 Dec in OXT-Beyond on Windows,
 -- from \\wsl$: "set the filename" 1.7 to 14 s for a small GIF (the engine reads it in small pieces), this way 6 to 65 ms
+-- A still's bytes are kept once read (all 71 of ours: 0.5 MB), so a scroll reads nothing; a GIF is read each time it is lit
 command Screens.MenuSetPic pImage, pFile
    if the uScreensFile of pImage is pFile then exit Screens.MenuSetPic
-   set the text of pImage to url ("binfile:" & pFile)
+   if pFile ends with ".gif" then
+      set the text of pImage to url ("binfile:" & pFile)
+   else
+      if sMenuPicBytes[pFile] is empty then put url ("binfile:" & pFile) into sMenuPicBytes[pFile]
+      set the text of pImage to sMenuPicBytes[pFile]
+   end if
    set the uScreensFile of pImage to pFile
 end Screens.MenuSetPic
 
