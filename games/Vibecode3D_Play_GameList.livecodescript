@@ -178,7 +178,7 @@ end GameList.PictureFolder
 
 -- the menu from its file (no file: the same, written here), filled, drawn under the title; lit on the last game played
 command GameList.Show
-   local tP, tMenu, tRect, tLit, i
+   local tP, tMenu, tRect, tLit, tErr, i
    put GameList.Projects() into tP
    GameList.ReadGames tP
    put Screens.LoadMenu(GameList.Here() & "/" & kMenuFile) into tMenu
@@ -188,7 +188,11 @@ command GameList.Show
    end if
    Screens.MenuPictures GameList.PictureFolder(tP)
    Screens.MenuHost the long id of me, "GameList.Pick", empty, "GameList.MenuList"
-   Screens.MenuPainted GameList.InXRay()
+   -- (an older lib_screens, still in use from before, has no painted menus: the list shows as in XT)
+   try
+      Screens.MenuPainted GameList.InXRay()
+   catch tErr
+   end try
    put 0, kTop, the width of the owner of me, the height of the owner of me into tRect
    if GameList.InXRay() and there is an image "view" of me then
       put the rect of image "view" of me into tRect
@@ -241,9 +245,19 @@ function GameList.InXRay
    end try
 end GameList.InXRay
 
+-- the bench paints the menu (an older lib_screens can't: no)
+function GameList.Painted
+   local tErr
+   try
+      return Screens.MenuIsPainted()
+   catch tErr
+      return false
+   end try
+end GameList.Painted
+
 -- the menu's control under the mouse: the engine finds it, or the library when the menu is painted by the bench
 function GameList.Under
-   if Screens.MenuIsPainted() then return Screens.MenuControlAt(the mouseH, the mouseV)
+   if GameList.Painted() then return Screens.MenuControlAt(the mouseH, the mouseV)
    if the mouseControl is empty then return empty
    return the long id of the mouseControl
 end GameList.Under
@@ -290,7 +304,7 @@ on mouseUp pButton
    local tLine, tC
    if bPaused is true or not Screens.MenuShown() then pass mouseUp
    put the long id of the target into tC
-   if Screens.MenuIsPainted() then put GameList.Under() into tC
+   if GameList.Painted() then put GameList.Under() into tC
    if tC is empty then pass mouseUp
    if the short name of tC begins with "ScreensBar" then
       Screens.MenuBarAt the mouseV
