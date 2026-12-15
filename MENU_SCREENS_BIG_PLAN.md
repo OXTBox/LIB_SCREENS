@@ -15,7 +15,7 @@ It takes the place of steps 2 to 6 in `MENU_SCREEN_MAKER_PLAN.md`; the design, f
 | s1-05 | **Colours, shadow, glow, and the lit item** | set them for Normal and Lit; walk the picture with arrows, Enter and the mouse | - | 120 |
 | s1-22 | **Vector letters, the default** (next, before s1-06) | draw a menu in the games' own wireframe letters, in several styles, with tabs VECTOR / FONT: `VECTOR_TEXT_PLAN.md` | 05 | 180 |
 | s1-06 | **Ready-made actions, grey items** | say what an item does; Continue is grey when there is nothing to continue | 05 | 90 |
-| s1-07 | **Long lists scroll** | make a menu longer than the screen: keys, wheel and a thin bar move it | 05 | 75 |
+| s1-07 | **Long lists scroll** (built 14 Dec, branch menu-maker-4) | make a menu longer than the screen: keys, wheel and a thin bar move it | 05 | 75 |
 | s1-08 | **Lists that fill themselves** | write one line, "a line for each level", and see it filled | 06, 07 | 75 |
 | s1-09 | **Small GIFs of our games** | look at a page of small copies and say if they are good enough | - | 45 |
 | s1-10 | **Pictures beside items** | put a still or a GIF left, right or above an item | 07, 09 | 90 |
