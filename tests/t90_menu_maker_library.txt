@@ -109,7 +109,7 @@ try
    put Screens.SetMenuList(tA, "Continue" & return & "Sound" & return & tab & "Music up" & return & tab & "Music up" & return & return & "Über" & return & "Save As...") into tA
    put Screens.MenuText(tA) into tT
    put tT & return into url ("binfile:" & tOut & "/shown.txt")
-   put ckText("file: ids", line 22 to 28 of tT, \
+   put ckText("file: ids", line 23 to 29 of tT, \
          "item         continue            Continue" & return & \
          "item         sound               Sound" & return & \
          "item         sound/musicup       Music up" & return & \

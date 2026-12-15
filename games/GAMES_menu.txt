@@ -21,4 +21,5 @@ fade         40
 lines        auto
 scrollbar    on
 picture      left
+picture mouseover  on
 item         games               *                   each: game  do: play game  empty: No games

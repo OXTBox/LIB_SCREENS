@@ -257,8 +257,7 @@ on mouseMove pX, pY
    if bPaused is true or not Screens.MenuShown() then pass mouseMove
    put the mouseControl into tC
    if tC is empty then pass mouseMove
-   put Screens.MenuLineOf(the long id of tC) into tLine
-   if tLine > 0 and tLine is not Screens.MenuLit() then Screens.LightMenu tLine
+   Screens.MenuHover the long id of tC
    pass mouseMove
 end mouseMove
 
@@ -269,7 +268,7 @@ on mouseUp pButton
       Screens.MenuBarAt the mouseV
       exit mouseUp
    end if
-   put Screens.MenuLineOf(the long id of the target) into tLine
+   put Screens.MenuMouseLine(the long id of the target) into tLine
    if tLine > 0 then
       Screens.PickMenu tLine
       exit mouseUp

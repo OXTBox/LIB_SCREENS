@@ -23,7 +23,8 @@
 ##        new player has). In the list field it stays one line
 ## PICTURES  right of Scroll bar (s1-10): a picture Left / Right / Above every line, or Off; "This line's picture..." picks the
 ##        line's own. "Find by name": a line without one takes the picture named after its words, in a Data folder:
-##        GUI/Menus/<menu>/<line>.png or Images/GUI/<menu>_<line>.png (.gif too; <menu> = the saved file's name). The made-up games show our small GIFs when this PC has them (LIB_GIF/GIF_LOGS, the newest GIF_SMALL_
+##        GUI/Menus/<menu>/<line>.png or Images/GUI/<menu>_<line>.png (.gif too; <menu> = the saved file's name).
+##        "Mouse over pictures" (15 Dec): the pictures take the mouse too, and the lit one wears the lit shadow and glow. The made-up games show our small GIFs when this PC has them (LIB_GIF/GIF_LOGS, the newest GIF_SMALL_
 ##        log; never in git): stills on the lines, the lit line's GIF plays. A line with none: an empty picture (no problem)
 ## ITEM   under the list (s1-06): what the item in the cursor's line does when it is picked, and what it needs. The choices are the
 ##        lines of menu_actions.txt beside this file. Nothing chosen: the game is told the item's name. Preview Init / Active: how the
@@ -1301,6 +1302,7 @@ function Mk.PictureMenu
       put Mk.Tick(Mk.PictureSide() is tSide) & tSide & return after tOut
    end repeat
    put "-" & return & Mk.Tick(sMenu["picture"] ends with "by name") & "Find by name" & return after tOut
+   put Mk.Tick(sMenu["picture mouseover"] is "on") & "Mouse over pictures" & return after tOut
    put "-" & return & "This line's picture..." & return & "No picture for this line" after tOut
    return tOut
 end Mk.PictureMenu
@@ -1323,6 +1325,16 @@ command Mk.PicturePick pItem
          break
       case "Find by name"
          Mk.SetByName not (sMenu["picture"] ends with "by name")
+         break
+      case "Mouse over pictures"
+         if sMenu["picture mouseover"] is "on" then
+            Mk.Set "picture mouseover", "off"
+            put "Mouse over pictures: off (only the words take the mouse)" into sSay
+         else
+            Mk.Set "picture mouseover", "on"
+            put "Mouse over pictures: on (a picture lights its line and wears the lit look)" into sSay
+         end if
+         Mk.ShowStatus
          break
       default
          Mk.SetPictureSide pItem
@@ -2071,10 +2083,10 @@ on mouseUp pButton
          go card "Maker"
          break
       default
-         if Screens.MenuLineOf(the long id of the target) > 0 then
+         if Screens.MenuMouseLine(the long id of the target) > 0 then
             -- the arrow keys go to the picture from here on. A moment later: leaving a box can make the picture anew, and
-            -- this click's own button with it
-            send "Mk.PictureClick" && Screens.MenuLineOf(the long id of the target) to me in 0 milliseconds
+            -- this click's own button with it (a picture counts with "picture mouseover on")
+            send "Mk.PictureClick" && Screens.MenuMouseLine(the long id of the target) to me in 0 milliseconds
          else if tName is among the items of "Picture,ScreensVeil,ScreensBar,ScreensBarThumb" or tName begins with "UG_" then
             focus on nothing
          else if tName begins with "Look_" then
@@ -2122,7 +2134,7 @@ end mouseDown
 
 on mouseEnter
    if sC is not empty and the short name of the target begins with "ScreensMenu" then
-      Screens.LightMenu Screens.MenuLineOf(the long id of the target)
+      Screens.MenuHover the long id of the target
    end if
    pass mouseEnter
 end mouseEnter

@@ -75,6 +75,11 @@ script "LIB_SCREENS"
 ##                                           never sets the pictures' size: it is drawn at the size of the others (240 x 160 when none)
 ##                                           <menu> is the menu file's name without .txt (["name"], given by LoadMenu, never written);
 ##                                           <line> its words as shown, without \ / : * ? " < > |; spaces may also be _
+##   ["picture mouseover"] on / off (the owner, 15 Dec): on, the pictures take the mouse as the words do (over one lights its
+##                                           line, a click picks it) and the lit line's picture wears the lit look's shadow and glow,
+##                                           so the arrows and the mouse show the same line. Off: only the words take the mouse
+##   Screens.MenuMouseLine(pControl)         the line the mouse is on through that control, 0: none (an off picture: none)
+##   Screens.MenuHover pControl              the host's mouseEnter / mouseMove: lights that line
 ##   Screens.MenuPictures pFolder            where pictures without a folder of their own are (the host says; empty: none)
 ##   Screens.PictureByName(pMenu, pLine)     the picture found by name: its path without .png / .gif; empty: none
 ##   Screens.MenuDataRoots pRoots            the Data folders "by name" looks in, a line each (tests; empty: Screens.DataRoots())
@@ -901,7 +906,7 @@ end Screens.GlowStep
 
 -------------------------------------------------------------------- menu screens from a file (s1-03 step 1)
 
-constant kMenuKeys = "screen,letters,anchor,font,vector style,size,style,align,line height,line width,letter spacing,color,shadow,glow,lit color,lit shadow,lit glow,fade,lines,scrollbar,picture,item,gap"
+constant kMenuKeys = "screen,letters,anchor,font,vector style,size,style,align,line height,line width,letter spacing,color,shadow,glow,lit color,lit shadow,lit glow,fade,lines,scrollbar,picture,picture mouseover,item,gap"
 constant kMenuEffectMax = 40
 constant kMenuAnchors = "Top Left,Top Center,Top Right,Center Left,Center,Center Right,Bottom Left,Bottom Center,Bottom Right"
 constant kMenuStyles = "bold,italic,underline,3d"
@@ -950,6 +955,7 @@ function Screens.NewMenu
    put "auto" into tA["lines"]
    put "on" into tA["scrollbar"]
    put "off" into tA["picture"]
+   put "off" into tA["picture mouseover"]
    repeat for each item tLabel in "Continue,Screen,Sound,Controls,Restart,Exit"
       add 1 to i
       put tLabel into tA["items"][i]["label"]
@@ -2059,6 +2065,20 @@ function Screens.MenuLineOf pControl
    return 0
 end Screens.MenuLineOf
 
+-- the line the mouse points at through pControl: a picture counts only with "picture mouseover on" (15 Dec)
+function Screens.MenuMouseLine pControl
+   if pControl is empty or not exists(pControl) then return 0
+   if the short name of pControl begins with "ScreensMenuPic_" and sMenuNow["picture mouseover"] is not "on" then return 0
+   return Screens.MenuLineOf(pControl)
+end Screens.MenuMouseLine
+
+command Screens.MenuHover pControl
+   local tLine
+   if not Screens.MenuShown() then exit Screens.MenuHover
+   put Screens.MenuMouseLine(pControl) into tLine
+   if tLine > 0 and tLine is not sMenuLit then Screens.LightMenu tLine
+end Screens.MenuHover
+
 -- can the arrows stop on it? Gaps, grey items and the lines of other pages: no
 function Screens.MenuCanLight pLine
    local i
@@ -2196,6 +2216,16 @@ command Screens.MenuDress pLine, pLit
       put Screens.MenuEffect("glow", sMenuNow[tLook & "glow"]) into tGlow
    end if
    set the foregroundColor of button tBase of tG to tColor
+   -- "picture mouseover on": the lit line's picture wears the lit look's shadow and glow too
+   if there is an image ("ScreensMenuPic_" & pLine) of tG then
+      if pLit and sMenuNow["picture mouseover"] is "on" and sMenuGrey[pLine] is not true then
+         set the dropShadow of image ("ScreensMenuPic_" & pLine) of tG to tShadow
+         set the outerGlow of image ("ScreensMenuPic_" & pLine) of tG to tGlow
+      else
+         set the dropShadow of image ("ScreensMenuPic_" & pLine) of tG to empty
+         set the outerGlow of image ("ScreensMenuPic_" & pLine) of tG to empty
+      end if
+   end if
    if there is a graphic ("ScreensMenuLines_" & pLine) of tG then
       -- vector letters; the 3D's back has the front's lines in it too, so its glow goes round the whole of it
       put "ScreensMenuLines_" & pLine into tBase
@@ -2644,6 +2674,10 @@ function Screens.MenuText pMenu
             put pMenu["picture"] into tValue
             if tValue is empty then put "off" into tValue
             break
+         case "picture mouseover"
+            put pMenu["picture mouseover"] into tValue
+            if tValue is not "on" then put "off" into tValue
+            break
          case "style"
             put pMenu["style"] into tValue
             if tValue is empty then put "plain" into tValue
@@ -2769,7 +2803,7 @@ end Screens.In
 
 -- a line's columns, tab between them: parted by a tab or two spaces, and after a word we know one space is enough
 function Screens.Columns pLine
-   local tKey
+   local tKey, tBest
    put word 1 to -1 of pLine into pLine
    repeat while pLine contains "   "
       replace "   " with "  " in pLine
@@ -2780,12 +2814,12 @@ function Screens.Columns pLine
       replace (space & tab) with tab in pLine
       replace (tab & tab) with tab in pLine
    end repeat
+   -- the longest key that fits: "picture mouseover" before "picture"
+   put empty into tBest
    repeat for each item tKey in kMenuKeys
-      if pLine begins with (tKey & space) then
-         put tab into char (the number of chars of tKey + 1) of pLine
-         exit repeat
-      end if
+      if (pLine begins with (tKey & space) or pLine begins with (tKey & tab) or pLine is tKey) and length(tKey) > length(tBest) then put tKey into tBest
    end repeat
+   if tBest is not empty and pLine begins with (tBest & space) then put tab into char (the number of chars of tBest + 1) of pLine
    return pLine
 end Screens.Columns
 
@@ -2826,6 +2860,9 @@ function Screens.MenuCheck pKey, pValue
          if pValue is an integer and pValue >= 0 and pValue <= kMenuSpaceMax then return pValue
          return empty
       case "scrollbar"
+         if pValue is among the items of "on,off" then return toLower(pValue)
+         return empty
+      case "picture mouseover"
          if pValue is among the items of "on,off" then return toLower(pValue)
          return empty
       case "picture"

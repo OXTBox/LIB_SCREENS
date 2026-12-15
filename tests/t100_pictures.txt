@@ -66,6 +66,26 @@ try
    Screens.LightMenu 3
    Screens.MenuPlayLit
    put ck("line 3 has no GIF: nothing plays", Screens.MenuPlaying() & "/" & the repeatCount of image "ScreensMenuPic_2" of tG, "0/0") & return after tLog
+   ---------------------------------------------------------------- picture mouseover (the owner, 15 Dec)
+   put ck("mouseover: off as it starts, written after picture", Screens.MenuText(tA) contains ("picture      left" & return & "picture mouseover  off"), true) & return after tLog
+   put ck("mouseover read", Screens.MenuCheck("picture mouseover", "On") & "/" & Screens.MenuCheck("picture mouseover", "maybe"), "on/") & return after tLog
+   put ck("off: a picture does not take the mouse, the words do", Screens.MenuMouseLine(the long id of image "ScreensMenuPic_2" of tG) & "/" & Screens.MenuMouseLine(the long id of button "ScreensMenu_2" of tG), "0/2") & return after tLog
+   Screens.MenuHover the long id of image "ScreensMenuPic_1" of tG
+   put ck("off: over picture 1, line 3 stays lit", Screens.MenuLit(), 3) & return after tLog
+   put the outerGlow of image "ScreensMenuPic_3" of tG into tPic
+   put ck("off: the lit picture has no glow", tPic is an array, false) & return after tLog
+   put "on" into tA["picture mouseover"]
+   Screens.BuildMenu tA, tC, empty, "0,0,0"
+   put the long id of group "ScreensMenu" of tC into tG
+   Screens.MenuHover the long id of image "ScreensMenuPic_1" of tG
+   put ck("on: over picture 1 lights line 1", Screens.MenuLit(), 1) & return after tLog
+   put the outerGlow of image "ScreensMenuPic_1" of tG into tPic
+   put ck("on: the lit picture wears the lit glow", tPic is an array and tPic["color"] is not empty, true) & return after tLog
+   get Screens.MenuKey("down")
+   put the outerGlow of image "ScreensMenuPic_1" of tG into tPic
+   put the outerGlow of image "ScreensMenuPic_2" of tG into tR
+   put ck("on: Down moves the glow to picture 2, picture 1 loses it", (tPic is an array) & "/" & (tR is an array), "false/true") & return after tLog
+   put "off" into tA["picture mouseover"]
    ---------------------------------------------------------------- right and above
    put "right" into tA["picture"]
    Screens.BuildMenu tA, tC, empty, "0,0,0"
