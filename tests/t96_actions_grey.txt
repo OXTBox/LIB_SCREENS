@@ -87,13 +87,13 @@ try
    ---------------------------------------------------------------- the Maker
    -- an engine that still holds the library of before this step (OXT-Beyond does, until it is closed)
    put url ("binfile:" & tP & "default/lib_screens.livecodescript") into tV
-   replace "Screens.MenuGrey" with "Screens.OldGrey" in tV
+   replace "Screens.PageNames" with "Screens.OldNames" in tV
    stop using stack "LIB_SCREENS"
    delete stack "LIB_SCREENS"
    put tV into url ("binfile:" & tOut & "/old_screens.livecodescript")
    start using stack (tOut & "/old_screens.livecodescript")
    go invisible stack (tP & "menu_maker/Menu_Screen_Maker.livecode")
-   put ck("an older library in memory is replaced", (the effective filename of stack "LIB_SCREENS" ends with "/default/lib_screens.livecodescript") & Screens.MenuGrey(0), "truefalse") & return after tLog
+   put ck("an older library in memory is replaced", (the effective filename of stack "LIB_SCREENS" ends with "/default/lib_screens.livecodescript") & Screens.MenuGrey(0) & (Screens.PageNames("a", "b", "c") is not empty), "truefalsetrue") & return after tLog
    put "Menu_Screen_Maker" into tS
    set the defaultStack to tS
    put the long id of card "Maker" of stack tS into tC

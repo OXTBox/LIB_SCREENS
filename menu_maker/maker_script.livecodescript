@@ -122,7 +122,7 @@ function Mk.UseScreens
       try
          put Screens.NewMenu() into tMenu
          -- the newest thing in it: an older copy has no such handler
-         if Screens.MenuGrey(0) is false and tMenu["fade"] is not empty then return empty
+         if Screens.PageNames("a", "b", empty) is ("a/default_b_card.livecode" & return & "a/default_b_group.livecodescript") and Screens.MenuGrey(0) is false and tMenu["fade"] is not empty then return empty
       catch tErr
       end try
       stop using stack "LIB_SCREENS"
