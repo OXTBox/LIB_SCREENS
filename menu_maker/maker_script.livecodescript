@@ -22,7 +22,8 @@
 ##        are the "list" lines of menu_actions.txt; the Maker answers for the game with their made-up names (Init: what a
 ##        new player has). In the list field it stays one line
 ## PICTURES  right of Scroll bar (s1-10): a picture Left / Right / Above every line, or Off; "This line's picture..." picks the
-##        line's own. The made-up games show our small GIFs when this PC has them (LIB_GIF/GIF_LOGS, the newest GIF_SMALL_
+##        line's own. "Find by name": a line without one takes the picture named after its words, in a Data folder:
+##        GUI/Menus/<menu>/<line>.png or Images/GUI/<menu>_<line>.png (.gif too; <menu> = the saved file's name). The made-up games show our small GIFs when this PC has them (LIB_GIF/GIF_LOGS, the newest GIF_SMALL_
 ##        log; never in git): stills on the lines, the lit line's GIF plays. A line with none gets a plain card
 ## ITEM   under the list (s1-06): what the item in the cursor's line does when it is picked, and what it needs. The choices are the
 ##        lines of menu_actions.txt beside this file. Nothing chosen: the game is told the item's name. Preview Init / Active: how the
@@ -1141,6 +1142,7 @@ command Mk.Show
    lock screen
    Screens.MenuHost the long id of me, "Mk.PicturePicked", "Mk.Has", "Mk.ListOf"
    Screens.MenuPictures Mk.PictureFolder()
+   put Mk.MenuName() into sMenu["name"]
    Screens.BuildMenu sMenu, sC, the rect of graphic "Picture" of sC, Mk.Back()
    Mk.ShowLetters
    Mk.PutField "Font", sMenu["font"]
@@ -1298,6 +1300,7 @@ function Mk.PictureMenu
    repeat for each item tSide in "Off,Left,Right,Above"
       put Mk.Tick(Mk.PictureSide() is tSide) & tSide & return after tOut
    end repeat
+   put "-" & return & Mk.Tick(sMenu["picture"] ends with "by name") & "Find by name" & return after tOut
    put "-" & return & "This line's picture..." & return & "No picture for this line" after tOut
    return tOut
 end Mk.PictureMenu
@@ -1318,20 +1321,59 @@ command Mk.PicturePick pItem
       case "No picture for this line"
          Mk.SetLinePicture empty
          break
+      case "Find by name"
+         Mk.SetByName not (sMenu["picture"] ends with "by name")
+         break
       default
          Mk.SetPictureSide pItem
    end switch
 end Mk.PicturePick
 
--- the menu's picture side; a size written by hand stays
+-- the menu's picture side; a size written by hand and "by name" stay
 command Mk.SetPictureSide pSide
    local tSize
    put toLower(pSide) into pSide
    if pSide is not among the items of "off,left,right,above" then exit Mk.SetPictureSide
    put word 2 of sMenu["picture"] into tSize
+   if the number of items of tSize is not 2 then put empty into tSize
    if pSide is not "off" and tSize is not empty then put "  " & tSize after pSide
+   if pSide is not "off" and sMenu["picture"] ends with "by name" then put "  by name" after pSide
    Mk.Set "picture", pSide
 end Mk.SetPictureSide
+
+-- pictures named after the lines (the owner, 14 Dec): on also turns the pictures on (left) when they were off
+command Mk.SetByName pOn
+   local tValue
+   put sMenu["picture"] into tValue
+   if word -2 to -1 of tValue is "by name" then delete word -2 to -1 of tValue
+   put word 1 to -1 of tValue into tValue
+   if tValue is empty or tValue is "off" then
+      if not pOn then exit Mk.SetByName
+      put "left" into tValue
+   end if
+   if pOn then put "  by name" after tValue
+   Mk.Set "picture", tValue
+   if pOn then
+      if Mk.MenuName() is empty then
+         put "Pictures by name: save the menu first, its file name is the folder" into sSay
+      else
+         put "Pictures by name, a Data folder: GUI/Menus/" & Mk.MenuName() & "/<line>.png or Images/GUI/" & Mk.MenuName() & "_<line>.png (.gif too)" into sSay
+      end if
+   else
+      put "Pictures by name: off" into sSay
+   end if
+   Mk.ShowStatus
+end Mk.SetByName
+
+-- the menu's name: its file's, without .txt; empty: not saved yet
+function Mk.MenuName
+   local tName
+   if sFile is empty then return empty
+   set the itemDelimiter to "/"
+   put item -1 of sFile into tName
+   if tName ends with ".txt" then delete char -4 to -1 of tName
+   return tName
+end Mk.MenuName
 
 -- the line the cursor is in gets its own picture (a file; one in the pictures folder is written by its name only)
 command Mk.SetLinePicture pFile

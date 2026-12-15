@@ -66,7 +66,14 @@ script "LIB_SCREENS"
 ##                                           The lines show a still (DotMaze.png); the lit line plays its GIF (DotMaze.gif) once it
 ##                                           has stayed lit a moment (a GIF costs up to 60 ms to load, a still about nothing).
 ##                                           A line with none gets a plain card. With no size: the size of the first picture found
+##                                           "by name" at the end ("left  by name", the owner 14 Dec): a line with no picture of its
+##                                           own takes one named after its words, in a Data folder (the player's own first, then ours):
+##                                             GUI/Menus/<menu>/<line>.png (or .gif)   or   Images/GUI/<menu>_<line>.png (or .gif)
+##                                           <menu> is the menu file's name without .txt (["name"], given by LoadMenu, never written);
+##                                           <line> its words as shown, without \ / : * ? " < > |; spaces may also be _
 ##   Screens.MenuPictures pFolder            where pictures without a folder of their own are (the host says; empty: none)
+##   Screens.PictureByName(pMenu, pLine)     the picture found by name: its path without .png / .gif; empty: none
+##   Screens.MenuDataRoots pRoots            the Data folders "by name" looks in, a line each (tests; empty: Screens.DataRoots())
 ##   Screens.PictureFiles(pValue)            a line's still and GIF, as two lines (either empty: not there)
 ##   Screens.MenuPlayLit / Screens.MenuPlaying()   the lit line's GIF now (no waiting) / the line whose GIF plays, 0: none
 ##   ["items"][n] ["label"] ["id"] ["level"] (1 = a line of the page of the item above) ["rest"]: its other columns in the
@@ -912,6 +919,7 @@ local sMenuOrig, sMenuSrc, sMenuName, sMenuList   -- s1-08: the menu as written;
 local sMenuPic, sMenuPicDir, sMenuPlayMsg, sMenuPlaying   -- s1-10: [row] its picture; where pictures are; the waiting
                                                   -- message that plays the lit line's GIF; the row whose GIF plays
 local sMenuPicBytes                               -- [file] a still's bytes, read once
+local sMenuByName, sMenuName0, sMenuRoots         -- "by name" is on; the menu's name; the Data folders to look in (tests)
 local sMenuPicSize, sMenuPicFiles                 -- [file] the size of a still, measured once; [value] its files, found once a drawing
 constant kPicWait = 150     -- ms a line stays lit before its GIF is loaded (holding an arrow key loads none)
 constant kPicGap = 12       -- between a picture and its words
@@ -1072,6 +1080,8 @@ command Screens.BuildMenu pMenu, pCard, pRect, pBack
    Screens.ResetTemplates
    -- a picture beside every line (s1-10): its size as the file says, else the size of the first still there is
    put word 1 of pMenu["picture"] into tPicSide
+   put pMenu["picture"] ends with "by name" into sMenuByName
+   put pMenu["name"] into sMenuName0
    if tPicSide is not among the items of "left,right,above" then put "off" into tPicSide
    put 0 into tPicW
    put 0 into tPicH
@@ -1081,8 +1091,8 @@ command Screens.BuildMenu pMenu, pCard, pRect, pBack
          put item 1 of tFile into tPicW0
          put item 2 of tFile into tPicH0
       else
-         repeat with i = 1 to tN
-            put line 1 of Screens.PictureFiles(sMenuPic[tRows[i]]) into tFile
+         repeat with i = 1 to min(tN, 24)
+            put line 1 of Screens.PictureFiles(Screens.RowPicture(tRows[i], pMenu)) into tFile
             if tFile is empty then next repeat
             put Screens.PicSize(tFile, tG) into tFile
             put item 1 of tFile into tPicW0
@@ -1439,6 +1449,60 @@ function Screens.PictureFiles pValue
    return sMenuPicFiles[tKey]
 end Screens.PictureFiles
 
+-- a row's picture: its own (a "picture:" column, a filled list's picture), else one found by its words (by name)
+function Screens.RowPicture pRow, pMenu
+   local tLabel
+   if sMenuPic[pRow] is not empty then return sMenuPic[pRow]
+   if sMenuByName is not true then return empty
+   if pMenu is empty then put sMenuNow into pMenu
+   put pMenu["items"][pRow]["label"] into tLabel
+   if tLabel is empty then return empty
+   return Screens.PictureByName(sMenuName0, tLabel)
+end Screens.RowPicture
+
+command Screens.MenuDataRoots pRoots
+   put pRoots into sMenuRoots
+   put empty into sMenuPicFiles
+end Screens.MenuDataRoots
+
+-- GUI/Menus/<menu>/<line> or Images/GUI/<menu>_<line> (.png or .gif) in a Data folder, the player's own first: that path
+-- without its extension, found once a drawing; empty: none
+function Screens.PictureByName pMenu, pLine
+   local tKey, tRoots, tRoot, tName, tTry, tC
+   put "byname:" & pMenu & "/" & pLine into tKey
+   if sMenuPicFiles[tKey] is not empty then
+      if sMenuPicFiles[tKey] is "none" then return empty
+      return sMenuPicFiles[tKey]
+   end if
+   put "none" into sMenuPicFiles[tKey]
+   if pMenu is empty then return empty
+   repeat for each char tC in "\/:*?" & quote & "<>|"
+      replace tC with empty in pLine
+      replace tC with empty in pMenu
+   end repeat
+   put word 1 to -1 of pLine into pLine
+   if pLine is empty then return empty
+   put sMenuRoots into tRoots
+   if tRoots is empty then put Screens.DataRoots() into tRoots
+   repeat for each line tRoot in tRoots
+      put pLine into tName
+      repeat 2 times
+         repeat for each item tTry in "/GUI/Menus/" & pMenu & "/" & tName & ",/Images/GUI/" & pMenu & "_" & tName
+            if there is a file (tRoot & tTry & ".png") or there is a file (tRoot & tTry & ".gif") then
+               put tRoot & tTry into sMenuPicFiles[tKey]
+               return sMenuPicFiles[tKey]
+            end if
+         end repeat
+         if tName contains space then
+            replace space with "_" in tName
+         else
+            exit repeat
+         end if
+      end repeat
+   end repeat
+   return empty
+end Screens.PictureByName
+
 -- a still's own width,height (measured once, on an image that goes again)
 function Screens.PicSize pFile, pGroup
    local tWas
@@ -1469,7 +1533,7 @@ command Screens.MenuFillPic pSlot, pRow, pOn
    put sMenuSlots[pSlot]["pic"] into tP
    if tP is empty then exit Screens.MenuFillPic
    put sMenuSlots[pSlot]["card"] into tC
-   if pOn then put Screens.PictureFiles(sMenuPic[pRow]) into tFiles
+   if pOn then put Screens.PictureFiles(Screens.RowPicture(pRow)) into tFiles
    set the name of tP to "ScreensMenuPic_" & pRow
    set the uScreensLine of tP to pRow
    set the name of tC to "ScreensMenuCard_" & pRow
@@ -1542,7 +1606,7 @@ command Screens.MenuPlayLit
    if tSlot < 1 then exit Screens.MenuPlayLit
    put sMenuSlots[tSlot]["pic"] into tP
    if tP is empty or not exists(tP) then exit Screens.MenuPlayLit
-   put line 2 of Screens.PictureFiles(sMenuPic[sMenuLit]) into tFile
+   put line 2 of Screens.PictureFiles(Screens.RowPicture(sMenuLit)) into tFile
    if tFile is empty then exit Screens.MenuPlayLit
    Screens.MenuSetPic tP, tFile
    set the repeatCount of tP to -1
@@ -2771,9 +2835,15 @@ function Screens.MenuCheck pKey, pValue
          if pValue is among the items of "on,off" then return toLower(pValue)
          return empty
       case "picture"
-         -- off / left / right / above, and a size if wanted: "left  120,80"
+         -- off / left / right / above, and a size if wanted: "left  120,80"; "by name" at the end (s1-10, the owner)
+         put empty into tColor
+         if word -2 to -1 of pValue is "by name" and the number of words of pValue > 2 then
+            put "  by name" into tColor
+            delete word -2 to -1 of pValue
+         end if
          if word 1 of pValue is not among the items of "off,left,right,above" then return empty
-         if the number of words of pValue is 1 then return toLower(pValue)
+         if word 1 of pValue is "off" then put empty into tColor
+         if the number of words of pValue is 1 then return toLower(pValue) & tColor
          put toLower(word 1 of pValue) into tItem
          put word 2 to -1 of pValue into tOut
          replace space with empty in tOut
@@ -2781,7 +2851,7 @@ function Screens.MenuCheck pKey, pValue
          if the number of items of tOut is not 2 then return empty
          if item 1 of tOut is not an integer or item 2 of tOut is not an integer then return empty
          if item 1 of tOut < 16 or item 1 of tOut > 960 or item 2 of tOut < 16 or item 2 of tOut > 640 then return empty
-         return tItem & "  " & (item 1 of tOut + 0) & comma & (item 2 of tOut + 0)
+         return tItem & "  " & (item 1 of tOut + 0) & comma & (item 2 of tOut + 0) & tColor
       case "lines"
          if pValue is "auto" then return "auto"
          if pValue is an integer and pValue >= 1 and pValue <= kMenuLinesMax then return pValue + 0
@@ -2855,7 +2925,12 @@ function Screens.LoadMenu pFile
       put "could not read" && pFile && "(" & the result & ")" into tA["error"]
       return tA
    end if
-   return Screens.ReadMenu(textDecode(tText, "UTF-8"))
+   put Screens.ReadMenu(textDecode(tText, "UTF-8")) into tA
+   -- its name, for pictures found by name (not a line of the file)
+   set the itemDelimiter to "/"
+   put item -1 of pFile into tA["name"]
+   if tA["name"] ends with ".txt" then delete char -4 to -1 of tA["name"]
+   return tA
 end Screens.LoadMenu
 
 command Screens.SaveMenu pFile, pMenu

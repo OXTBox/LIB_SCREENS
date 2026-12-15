@@ -21,7 +21,7 @@ try
    put ck("a new menu: off", tPic["picture"], "off") & return after tLog
    put ck("written: after scrollbar", Screens.MenuText(tA) contains ("scrollbar    on" & return & "picture      off"), true) & return after tLog
    set the itemDelimiter to "/"
-   put "left/left|Right/right|above/above|off/off|left 120 , 80/left  120,80|left 120,80/left  120,80|below/|left 5,5/|left 120/|above 960,640/above  960,640" into tT
+   put "left/left|Right/right|above/above|off/off|left 120 , 80/left  120,80|left 120,80/left  120,80|below/|left 5,5/|left 120/|above 960,640/above  960,640|left by name/left  by name|left 120,80 by name/left  120,80  by name|off by name/off|by name/" into tT
    replace "|" with return in tT
    repeat for each line i in tT
       put ck("read picture" && quote & item 1 of i & quote, Screens.MenuCheck("picture", item 1 of i), item 2 of i) & return after tLog
@@ -108,6 +108,29 @@ try
    put ck("as many images as before", the number of images of tG, tR) & return after tLog
    Screens.ClearMenu tC
    put ck("cleared: nothing plays", Screens.MenuPlaying(), 0) & return after tLog
+   ---------------------------------------------------------------- by name (the owner, 14 Dec): GUI/Menus/<menu>/<line>, Images/GUI/<menu>_<line>
+   put tP & "tests/fixtures/data" into tT
+   Screens.MenuDataRoots tP & "tests/_out_t100_empty" & return & tT
+   put ck("by name: GUI/Menus/<menu>/<line>", Screens.PictureByName("MyMenu", "Alpha"), tT & "/GUI/Menus/MyMenu/Alpha") & return after tLog
+   put ck("by name: Images/GUI/<menu>_<line>, spaces as _", Screens.PictureByName("MyMenu", "Beta Two"), tT & "/Images/GUI/MyMenu_Beta_Two") & return after tLog
+   put ck("by name: none", Screens.PictureByName("MyMenu", "Gamma") & "/" & Screens.PictureByName(empty, "Alpha"), "/") & return after tLog
+   put ck("by name: odd characters left out", Screens.PictureByName("MyMenu", "Al*pha?"), tT & "/GUI/Menus/MyMenu/Alpha") & return after tLog
+   put "screen 1" & cr & "letters font" & cr & "font DejaVu Sans" & cr & "size 24" & cr & "picture left  by name" & cr & "item  a  Alpha" & cr & "item  b  Beta Two" & cr & "item  c  Gamma" & cr & "item  d  Delta  picture: " & tF & "Box" into tA
+   put tA into url ("file:" & tP & "tests/_out_t100.txt")
+   put Screens.LoadMenu(tP & "tests/_out_t100.txt") into tA
+   put ck("LoadMenu names the menu after its file", tA["name"], "_out_t100") & return after tLog
+   put "MyMenu" into tA["name"]
+   Screens.ClearMenu tC
+   Screens.BuildMenu tA, tC, empty, "0,0,0"
+   put the long id of group "ScreensMenu" of tC into tG
+   put ck("drawn: Alpha's still by name", the uScreensFile of image "ScreensMenuPic_1" of tG, tT & "/GUI/Menus/MyMenu/Alpha.png") & return after tLog
+   put ck("Beta Two's GIF by name, held", the uScreensFile of image "ScreensMenuPic_2" of tG & "/" & the repeatCount of image "ScreensMenuPic_2" of tG, tT & "/Images/GUI/MyMenu_Beta_Two.gif/0") & return after tLog
+   put ck("Gamma: none, a card", the visible of graphic "ScreensMenuCard_3" of tG, true) & return after tLog
+   put ck("Delta's own picture wins", the uScreensFile of image "ScreensMenuPic_4" of tG, tF & "Box.png") & return after tLog
+   Screens.MenuPlayLit
+   put ck("lit Alpha plays its GIF found by name", Screens.MenuPlaying() & "/" & the uScreensFile of image "ScreensMenuPic_1" of tG, "1/" & tT & "/GUI/Menus/MyMenu/Alpha.gif") & return after tLog
+   Screens.MenuDataRoots empty
+   delete file (tP & "tests/_out_t100.txt")
    ---------------------------------------------------------------- the Maker: one button, once, where it was free
    go invisible stack (tP & "menu_maker/Menu_Screen_Maker.livecode")
    put the long id of button "Pictures" of card "Maker" of stack "Menu_Screen_Maker" into tPic
@@ -115,6 +138,12 @@ try
    send "Mk.SetPictureSide Left" to card "Maker" of stack "Menu_Screen_Maker"
    put T100.F("Mk.Menu", "Menu_Screen_Maker") into tA
    put ck("Left: in the menu and on the button", tA["picture"] & "/" & the label of tPic, "left/Pictures  Left  v") & return after tLog
+   send "Mk.PicturePick" && quote & "Find by name" & quote to card "Maker" of stack "Menu_Screen_Maker"
+   put T100.F("Mk.Menu", "Menu_Screen_Maker") into tA
+   put ck("the Maker: Find by name", tA["picture"], "left  by name") & return after tLog
+   send "Mk.SetPictureSide Right" to card "Maker" of stack "Menu_Screen_Maker"
+   put T100.F("Mk.Menu", "Menu_Screen_Maker") into tA
+   put ck("a side keeps it", tA["picture"], "right  by name") & return after tLog
    put ck("the Maker's made-up games name their pictures", line 1 of T100.F("Mk.ListOf", "Menu_Screen_Maker", "game"), "Dead Days" & tab & "DeadDays") & return after tLog
    put "INFO the Maker's pictures on this PC:" && T100.F("Mk.PictureFolder", "Menu_Screen_Maker") & return after tLog
    delete stack "Menu_Screen_Maker"
