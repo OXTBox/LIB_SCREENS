@@ -200,10 +200,11 @@ end GameList.Show
 
 command GameList.Heading
    local tStyle
+   -- the vector letters have no < or >: the keys are said in words
    put "ALL STYLES" into tStyle
    if gGameListStyle is not empty then put toUpper(gGameListStyle) into tStyle
    HUD.Set "GameList.Title", "GAMES", 24, 26, 18
-   HUD.Set "GameList.Style", "<  " & tStyle & "  >   " & the number of lines of sGames && "games", 150, 26, 11
+   HUD.Set "GameList.Style", tStyle & "   " & the number of lines of sGames && "GAMES   LEFT / RIGHT: STYLE", 150, 26, 11
 end GameList.Heading
 
 -- Left / Right: the style before or after (all of them is one more, first)
