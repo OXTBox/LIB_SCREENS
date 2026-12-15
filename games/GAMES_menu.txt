@@ -1,0 +1,24 @@
+# The GAMES list (tube s1-11): our games, a picture beside each, the lit one's GIF plays. Open it in the Menu Screen Maker to
+# change its look; the line "each: game" is filled by Vibecode3D_Play_GameList.livecodescript beside this file.
+screen       1
+letters      vector
+anchor       Center Left
+font         Arial
+vector style  Plain
+size         26
+style        bold
+align        left
+line height  auto
+line width   2
+letter spacing  0
+color        128,255,128
+shadow       0,80,0  size 6  off
+glow         0,200,0  size 10  off
+lit color    255,240,120
+lit shadow   110,50,0  size 6  off
+lit glow     255,120,0  size 10
+fade         40
+lines        auto
+scrollbar    on
+picture      left
+item         games               *                   each: game  do: play game  empty: No games

@@ -1,0 +1,98 @@
+-- LIB_SCREENS s1-11 (14 Dec 2026): the GAMES list in the Game Player: every game with a style but the tests, by title, a
+-- picture beside each, Left / Right a style, a pick (with no window: it only says what it would play), lit again on return.
+-- Run: python3 -I ~/projects/OXT-BEYOND/tests/oxt_headless.py --engine both ~/projects/LIB_SCREENS/tests/t101_games_list.txt
+local tP, tS, tC, tErr, tL, tN, tStyle, tBad, tMs, tMax, tLine, i
+global gNoMouse, bPaused, gGameListLast, gGameListStyle, gGameListDry, gGameListSaid
+put true into gNoMouse
+put empty into gGameListLast
+put empty into gGameListStyle
+put $HOME & "/projects/" into tP
+start using stack (tP & "xt3D_Raylib_Livecode_Bridge/testbench/vibe_engine_xt3d.livecodescript")
+start using stack (tP & "LIB_DEV/livecode/game_launch.livecodescript")
+create invisible stack "Play GameList"
+set the script of stack "Play GameList" to textDecode(url ("binfile:" & tP & "LIB_DEV/livecode/game_player.livecodescript"), "UTF-8")
+put ck("player: compiles", the result, empty) & return after tLog
+set the name of card 1 of stack "Play GameList" to "Play.GameList"
+set the script of card 1 of stack "Play GameList" to textDecode(url ("binfile:" & tP & "LIB_SCREENS/games/Vibecode3D_Play_GameList.livecodescript"), "UTF-8")
+put ck("GAMES: compiles", the result, empty) & return after tLog
+put ck("the launcher finds it by name", GL.GameFile(char 1 to -2 of tP, "GameList"), tP & "LIB_SCREENS/games/Vibecode3D_Play_GameList.livecodescript") & return after tLog
+set the uScriptFile of stack "Play GameList" to tP & "LIB_SCREENS/games/Vibecode3D_Play_GameList.livecodescript"
+set the uGame of stack "Play GameList" to "GameList"
+set the uLevels of stack "Play GameList" to 0
+set the rect of stack "Play GameList" to "100,100,1000,700"
+put the long id of stack "Play GameList" into tS
+put the long id of card 1 of stack "Play GameList" into tC
+set the defaultStack to "Play GameList"
+try
+   start using stack (tP & "LIB_LOADING_SCREEN/livecode/lib_loading.livecodescript")
+   start using stack (tP & "LIB_CONFIG/livecode/lib_config.livecodescript")
+   Config.UseFolder tP & "LIB_SCREENS/tests/_out_t101/config"     -- never the user's own settings
+   Loading.SetFolder tP & "LIB_SCREENS/tests/_out_t101"
+   dispatch "Player.Start" to tS
+   dispatch "Player.StopTimer" to tS
+   ---------------------------------------------------------------- the list
+   put Screens.MenuShown() into tL
+   put ck("the menu is up", tL, true) & return after tLog
+   dispatch function "GameList.Games" to tC
+   put the result into tL
+   put the number of lines of tL into tN
+   put ck("50 games or more (" & tN & ")", tN >= 50, true) & return after tLog
+   set the itemDelimiter to tab
+   put empty into tBad
+   repeat for each line tLine in tL
+      if item 2 of tLine is among the items of "Face,Simple_Test1,Simple_Test2,demo,GameList" then put item 2 of tLine & " " after tBad
+      if there is not a file (tP & "LIB_GAMES/Vibecode3D_Games/Vibecode3D_Play_" & item 2 of tLine & ".livecodescript") then put item 2 of tLine & "? " after tBad
+   end repeat
+   put ck("no tests, nothing without a script, not itself", tBad, empty) & return after tLog
+   put ck("titles in words", (("Dead Days" & tab & "DeadDays") is among the lines of tL) && (("Amazing Couple" & tab & "Amazing_Couple") is among the lines of tL) && (("Cone Probe 3D" & tab & "ConeProbe3D") is among the lines of tL), "true true true") & return after tLog
+   put tL into tLine
+   sort lines of tLine by item 1 of each
+   put ck("by title", tLine, tL) & return after tLog
+   put ck("its first line", Screens.MenuName(1), item 1 of line 1 of tL) & return after tLog
+   put "INFO" && Screens.MenuRows() && "lines show; first picture:" && line 1 of Screens.PictureFiles(item 2 of line 1 of tL) & return after tLog
+   set the itemDelimiter to comma
+   put ck("a picture beside each line that shows", the number of images of group "ScreensMenu" of tC, Screens.MenuRows()) & return after tLog
+   ---------------------------------------------------------------- keys
+   put 0 into tMax
+   repeat with i = 1 to 12
+      put the milliseconds into tMs
+      dispatch "rawKeyDown" to tC with 65364
+      put max(tMax, the milliseconds - tMs) into tMax
+   end repeat
+   put ck("Down 12 times: line 13 lit", Screens.MenuLit(), 13) & return after tLog
+   put ck("a step under 33 ms (worst" && tMax && "ms)", tMax < 33, true) & return after tLog
+   put Screens.MenuName(13) into tLine
+   put true into gGameListDry
+   dispatch "rawKeyDown" to tC with 65293
+   wait 20 milliseconds with messages
+   set the itemDelimiter to tab
+   put ck("Return: it would play line 13's game", gGameListSaid, item 2 of line 13 of tL) & return after tLog
+   set the itemDelimiter to comma
+   ---------------------------------------------------------------- a style
+   dispatch "rawKeyDown" to tC with 65363
+   put gGameListStyle into tStyle
+   dispatch function "GameList.Games" to tC
+   put the result into tL
+   put ck("Right: the first style (" & tStyle & "), fewer games", tStyle is not empty and the number of lines of tL < tN and the number of lines of tL > 0, true) & return after tLog
+   dispatch "rawKeyDown" to tC with 65361
+   dispatch function "GameList.Games" to tC
+   put ck("Left: all again", gGameListStyle & "/" & the number of lines of the result, "/" & tN) & return after tLog
+   ---------------------------------------------------------------- back from a game: lit on it
+   put "DotMaze" into gGameListLast
+   dispatch "Player.Start" to tS
+   dispatch "Player.StopTimer" to tS
+   put ck("started again: Dot Maze lit", Screens.MenuName(Screens.MenuLit()), "Dot Maze") & return after tLog
+   put ck("and in view", Screens.MenuLit() >= Screens.MenuTop() and Screens.MenuLit() < Screens.MenuTop() + Screens.MenuRows(), true) & return after tLog
+   ---------------------------------------------------------------- paused: the keys are the pause screen's
+   put true into bPaused
+   put Screens.MenuLit() into i
+   dispatch "rawKeyDown" to tC with 65364
+   put ck("paused: Down is not the list's", Screens.MenuLit(), i) & return after tLog
+   put false into bPaused
+catch tErr
+   put "FAIL threw:" && line 1 to 3 of tErr & return after tLog
+end try
+put false into gGameListDry
+Screens.ClearMenu tC
+delete stack "Play GameList"
+return tLog
