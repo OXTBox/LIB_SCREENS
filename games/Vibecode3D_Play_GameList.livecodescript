@@ -1,5 +1,5 @@
 ######################################################################################
-## CARD SCRIPT: "Play.GameList"   GAMES  (Sunday, December 14, 2026, Claude Opus; LIB_SCREENS tube s1-11)
+## CARD SCRIPT: "Play.GameList"   GAMES  (Monday, December 14, 2026, Claude Opus; LIB_SCREENS tube s1-11)
 ## Our games in one scrolling list, a picture beside each: the owner's own recordings as small copies
 ## (LIB_GIF small_gifs.py, "thin", his pick), the lit line's GIF plays. Pick one and it plays in this same
 ## program; when its window closes, the list is back on the same game. Like an arcade cabinet.
@@ -250,13 +250,17 @@ on rawKeyDown pKey
    pass rawKeyDown
 end rawKeyDown
 
-on mouseEnter
-   local tLine
-   if bPaused is true or not Screens.MenuShown() then pass mouseEnter
-   put Screens.MenuLineOf(the long id of the target) into tLine
-   if tLine > 0 then Screens.LightMenu tLine
-   pass mouseEnter
-end mouseEnter
+-- the mouse lights a line only when it moves: a list that appears under a resting pointer keeps the game played last lit
+-- (with mouseEnter, live 14 Dec: Deep Dive was lit instead of Dot Maze, likely the line under a resting pointer)
+on mouseMove pX, pY
+   local tLine, tC
+   if bPaused is true or not Screens.MenuShown() then pass mouseMove
+   put the mouseControl into tC
+   if tC is empty then pass mouseMove
+   put Screens.MenuLineOf(the long id of tC) into tLine
+   if tLine > 0 and tLine is not Screens.MenuLit() then Screens.LightMenu tLine
+   pass mouseMove
+end mouseMove
 
 on mouseUp pButton
    local tLine
