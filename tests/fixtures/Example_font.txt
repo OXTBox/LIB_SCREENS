@@ -1,0 +1,14 @@
+screen       1
+anchor       Center
+font         Arial
+size         36
+style        bold
+align        center
+line height  auto
+color        128,255,128
+item         continue            Continue
+item         screen              Screen
+item         sound               Sound
+item         controls            Controls
+item         restart             Restart
+item         exit                Exit

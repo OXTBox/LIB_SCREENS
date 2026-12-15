@@ -21,7 +21,8 @@ try
    put Screens.ReadMenu(tT) into tB
    put ck("an old file without it: auto, no note", tB["lines"] & "/" & tB["notes"], "auto/") & return after tLog
    put Screens.MenuText(tB) into tT
-   put ck("written after fade, before the items", T98.LineOf("lines", tT) - T98.LineOf("fade", tT) & "/" & (T98.LineOf("item", tT) > T98.LineOf("lines", tT)), "1/true") & return after tLog
+   put ck("written after fade, scrollbar after it, then the items", T98.LineOf("lines", tT) - T98.LineOf("fade", tT) & "/" & T98.LineOf("scrollbar", tT) - T98.LineOf("lines", tT) & "/" & (T98.LineOf("item", tT) > T98.LineOf("scrollbar", tT)), "1/1/true") & return after tLog
+   put ck("scrollbar: on, off, and what makes no sense", tB["scrollbar"] & "/" & Screens.MenuCheck("scrollbar", "Off") & "/" & Screens.MenuCheck("scrollbar", "maybe"), "on/off/") & return after tLog
    put ck("after one save the same text again", Screens.MenuText(Screens.ReadMenu(tT)), tT) & return after tLog
    replace "lines        auto" with "lines        12" in tT
    put Screens.ReadMenu(tT) into tB
@@ -123,6 +124,18 @@ try
    put ck("only gaps in view: the lit one stays", Screens.MenuTop() & "/" & Screens.MenuLit(), "5/1") & return after tLog
    get Screens.MenuKey("down")
    put ck("Down then: to 2, which comes into view", Screens.MenuLit() & "/" & Screens.MenuTop(), "2/2") & return after tLog
+   ---------------------------------------------------------------- the bar can be turned off (the owner, 14 Dec)
+   put T98.Menu(30, "vector") into tA
+   put "off" into tA["scrollbar"]
+   Screens.ClearMenu tC
+   Screens.BuildMenu tA, tC, empty, "0,0,0"
+   put the long id of group "ScreensMenu" of tC into tG
+   put ck("scrollbar off: no bar", (there is a graphic "ScreensBar" of tG) & (there is a graphic "ScreensBarThumb" of tG), "falsefalse") & return after tLog
+   get Screens.MenuKey("end")
+   get Screens.MenuKey("wheelup")
+   put ck("scrollbar off: keys and wheel still scroll (the lit one comes along)", Screens.MenuLit() & "/" & Screens.MenuTop(), "27/20") & return after tLog
+   Screens.MenuBarAt 0
+   put ck("scrollbar off: a bar call does nothing", Screens.MenuTop(), 20) & return after tLog
    ---------------------------------------------------------------- grey and gaps at the ends: still reached
    put T98.Menu(30, "font") into tA
    put "needs: saved game" into tA["items"][1]["rest"]
@@ -204,6 +217,15 @@ try
    put T98.F("Mk.Menu", tS) into tA
    put ck("Fixed off: auto again", tA["lines"] & "/" & Screens.MenuRows(), "auto/" & tV) & return after tLog
    put ck("the file has it", Screens.MenuText(tA) contains "lines        auto", true) & return after tLog
+   put the long id of group "ScreensMenu" of tC into tG
+   put ck("Scroll bar: under Lines shown, on", (there is a button "ScrollBarOn" of tC) & "/" & the rect of button "ScrollBarOn" of tC & "/" & the backgroundColor of button "ScrollBarOn" of tC & "/" & (there is a graphic "ScreensBar" of tG), "true/100,502,134,526/60,110,170/true") & return after tLog
+   send "mouseUp 1" to button "ScrollBarOn" of tC
+   put T98.F("Mk.Menu", tS) into tA
+   put the long id of group "ScreensMenu" of tC into tG
+   put ck("Scroll bar off: no bar in the picture, the button dark, the file says off", tA["scrollbar"] & "/" & (there is a graphic "ScreensBar" of tG) & "/" & the backgroundColor of button "ScrollBarOn" of tC & "/" & (Screens.MenuText(tA) contains "scrollbar    off"), "off/false/44,44,54/true") & return after tLog
+   send "mouseUp 1" to button "ScrollBarOn" of tC
+   put T98.F("Mk.Menu", tS) into tA
+   put ck("and on again", tA["scrollbar"] & "/" & (there is a graphic "ScreensBar" of group "ScreensMenu" of tC), "on/true") & return after tLog
 catch tErr
    put "FAIL threw:" && tErr & return after tLog
 end try

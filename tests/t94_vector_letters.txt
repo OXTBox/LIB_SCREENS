@@ -96,8 +96,13 @@ try
    put ckText("written twice, the same", Screens.MenuText(Screens.ReadMenu(Screens.MenuText(tB))), Screens.MenuText(tB)) & return after tLog
    put Screens.ReadMenu("screen 1" & return & "letters crayon" & return & "line width 99" & return & "item a") into tB
    put ck("nonsense is named", the number of lines of tB["notes"] & tB["line width"], 22) & return after tLog
+   -- the owner's files as they were before vector letters (Example: a copy in tests/fixtures, as he re-saves his own as he works)
    repeat for each item tItem in "Antack_Main_Menu,BottomCentered_Pause,Example"
-      put Screens.LoadMenu(tP & "Data/Default/MyGame/Screens/" & tItem & ".txt") into tB
+      if tItem is "Example" then
+         put Screens.LoadMenu(tP & "tests/fixtures/Example_font.txt") into tB
+      else
+         put Screens.LoadMenu(tP & "Data/Default/MyGame/Screens/" & tItem & ".txt") into tB
+      end if
       put ck("the owner's" && tItem && "loads as it was", tB["letters"] & tB["error"] & tB["notes"], "font") & return after tLog
    end repeat
    put the milliseconds into tT

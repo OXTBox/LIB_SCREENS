@@ -103,7 +103,7 @@ try
    put ck("Game: the list of games", T91.Tabs(tC) & line 1 of field "GameList" of tC, "1 Game /(no game)") & return after tLog
    dispatch "Mk.TabPicked" to stack tS with "Menu"
    put ck("Menu", T91.Tabs(tC), "2 Menu / 2 Vector_Font_List_Group") & return after tLog
-   put ck("loading the owner's font menu opens Font", T91.F("Mk.LoadFile", tP & "Data/Default/MyGame/Screens/Example.txt") & T91.Tabs(tC), "2 Menu / 1 Font_List_Group") & return after tLog
+   put ck("loading the owner's font menu opens Font", T91.F("Mk.LoadFile", tP & "tests/fixtures/Example_font.txt") & T91.Tabs(tC), "2 Menu / 1 Font_List_Group") & return after tLog
    ---------------------------------------------------------------- colours, the lit look (s1-05)
    dispatch "Mk.New" to stack tS
    send "mouseUp 1" to button "On_Glow" of tC

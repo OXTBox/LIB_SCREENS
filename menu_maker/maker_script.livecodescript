@@ -9,7 +9,7 @@
 ##        Normal / Lit: which look Color, Shadow and Glow change. Lit = the item the arrows or the mouse are on (s1-05)
 ## PICTURE  the mouse or the arrow keys move the lit item, a click or Enter picks it (it only says what was picked)
 ##        A list longer than the picture scrolls (s1-07): wheel over the picture, Home / End, Page Up / Down, the thin bar
-##        (click or drag). LINES SHOWN, under Spacing: how many show (Fixed off: as many as fit)
+##        (click or drag). LINES SHOWN, under Spacing: how many show (Fixed off: as many as fit). SCROLL BAR On / off under it
 ## TABS   Game | Menu | Overlay, and inside Menu: Font | Vector (the owner's sketch of 13 Dec, evening). The open inner tab is the
 ##        kind of lettering the menu has: Vector = lines we draw (a new menu), Font = a font of this computer. Each keeps its own
 ##        settings when the other is open; size, B I U 3D, align, heights and colours are shared
@@ -125,7 +125,7 @@ function Mk.UseScreens
       try
          put Screens.NewMenu() into tMenu
          -- the newest thing in it: an older copy has no such handler
-         if Screens.PageNames("a", "b", empty) is ("a/default_b_card.livecode" & return & "a/default_b_group.livecodescript") and Screens.MenuGrey(0) is false and tMenu["fade"] is not empty and tMenu["lines"] is not empty then return empty
+         if Screens.PageNames("a", "b", empty) is ("a/default_b_card.livecode" & return & "a/default_b_group.livecodescript") and Screens.MenuGrey(0) is false and tMenu["fade"] is not empty and tMenu["scrollbar"] is not empty then return empty
       catch tErr
       end try
       stop using stack "LIB_SCREENS"
@@ -311,6 +311,7 @@ command Mk.AddNew
    if "does" is not among the items of the uMakerParts of me then Mk.AddDoes
    if "preview" is not among the items of the uMakerParts of me then Mk.AddPreview
    if "lines" is not among the items of the uMakerParts of me then Mk.AddLines
+   if "scrollbar" is not among the items of the uMakerParts of me then Mk.AddScrollBar
    -- the About words are the script's, not the layout: always this script's own
    if there is a field "AboutText" of card "About" of me then
       if the text of field "AboutText" of card "About" of me is not Mk.AboutWords() then set the text of field "AboutText" of card "About" of me to Mk.AboutWords()
@@ -573,6 +574,39 @@ command Mk.AddLines
    end if
    Mk.PartDone "lines"
 end Mk.AddLines
+
+-- the owner, 14 Dec: a toggle for the scroll bar, on the free row under Lines shown; made as the On of Shadow and Glow
+command Mk.AddScrollBar
+   local tWas, tG
+   put the long id of card "Maker" of me into tG
+   if there is a group "Menu_Properties_Group" of tG then
+      set the defaultStack to the short name of me
+      lock screen
+      put the lockMessages into tWas
+      set the lockMessages to true
+      put the long id of group "Menu_Properties_Group" of tG into tG
+      Mk.Template "field"
+      set the opaque of the templateField to false
+      set the showBorder of the templateField to false
+      set the lockText of the templateField to true
+      set the traversalOn of the templateField to false
+      set the textColor of the templateField to kDim
+      set the textAlign of the templateField to "right"
+      create field "L_ScrollBar" in tG
+      set the rect of field "L_ScrollBar" of tG to 14, 502, 94, 526
+      set the text of field "L_ScrollBar" of tG to "Scroll bar"
+      Mk.Template "button"
+      create button "ScrollBarOn" in tG
+      set the rect of button "ScrollBarOn" of tG to 100, 502, 134, 526
+      set the label of button "ScrollBarOn" of tG to "On"
+      set the toolTip of button "ScrollBarOn" of tG to "The thin bar beside a list that scrolls. Off: the keys and the wheel still scroll it"
+      reset the templateField
+      reset the templateButton
+      set the lockMessages to tWas
+      unlock screen
+   end if
+   Mk.PartDone "scrollbar"
+end Mk.AddScrollBar
 
 -- the owner, 14 Dec: "Missing / There" was not clear: a look of the picture, not a setting. The words only, nothing moves
 command Mk.AddPreview
@@ -1063,6 +1097,7 @@ command Mk.Show
    set the label of button "Anchor" of sC to sMenu["anchor"] && "  v"
    Mk.PutField "Lines", Mk.BoxValue("Lines")
    Mk.Light "LinesFixed", sMenu["lines"] is an integer
+   Mk.Light "ScrollBarOn", sMenu["scrollbar"] is not "off"
    if there is a field "Lines" of sC then
       if sMenu["lines"] is an integer then
          set the textColor of field "Lines" of sC to kText
@@ -1702,6 +1737,13 @@ on mouseUp pButton
          break
       case "LinesMore"
          Mk.Step "Lines", tBy
+         break
+      case "ScrollBarOn"
+         if sMenu["scrollbar"] is "off" then
+            Mk.Set "scrollbar", "on"
+         else
+            Mk.Set "scrollbar", "off"
+         end if
          break
       case "LinesFixed"
          if sMenu["lines"] is an integer then

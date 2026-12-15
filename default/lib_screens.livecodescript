@@ -60,6 +60,7 @@ script "LIB_SCREENS"
 ##   ["lit color"] ["lit shadow"] ["lit glow"]   the same three for the lit item: the one the arrows or the mouse are on
 ##   ["fade"] 0..100: how strongly a veil lies over the game, under the menu (s1-24; 0: there is none)
 ##   ["lines"] auto: as many lines show as fit, the rest scroll; 1..99: that many show (smaller when they don't fit) (s1-07)
+##   ["scrollbar"] on / off: the thin bar beside a list that scrolls (off: the keys and the wheel still scroll it)
 ##   ["items"][n] ["label"] ["id"] ["level"] (1 = a line of the page of the item above) ["rest"]: its other columns in the
 ##                                           file, "name: value" each. Two have a meaning (s1-06): "do: exit", what a pick does
 ##                                           (none: the game is told the item's id), and "needs: saved game", what must be there:
@@ -874,7 +875,7 @@ end Screens.GlowStep
 
 -------------------------------------------------------------------- menu screens from a file (s1-03 step 1)
 
-constant kMenuKeys = "screen,letters,anchor,font,vector style,size,style,align,line height,line width,letter spacing,color,shadow,glow,lit color,lit shadow,lit glow,fade,lines,item,gap"
+constant kMenuKeys = "screen,letters,anchor,font,vector style,size,style,align,line height,line width,letter spacing,color,shadow,glow,lit color,lit shadow,lit glow,fade,lines,scrollbar,item,gap"
 constant kMenuEffectMax = 40
 constant kMenuAnchors = "Top Left,Top Center,Top Right,Center Left,Center,Center Right,Bottom Left,Bottom Center,Bottom Right"
 constant kMenuStyles = "bold,italic,underline,3d"
@@ -912,6 +913,7 @@ function Screens.NewMenu
    put "255,120,0  size 10" into tA["lit glow"]
    put 0 into tA["fade"]
    put "auto" into tA["lines"]
+   put "on" into tA["scrollbar"]
    repeat for each item tLabel in "Continue,Screen,Sound,Controls,Restart,Exit"
       add 1 to i
       put tLabel into tA["items"][i]["label"]
@@ -1140,8 +1142,9 @@ command Screens.BuildMenu pMenu, pCard, pRect, pBack
       end repeat
       if tB is not empty then put "No vector shape for" && tB & ": a box is drawn" & return after sMenuNotes
    end if
-   -- the thin bar beside a list that is longer than what shows (above the veil, which goes first in the group)
-   if tShow < tN then
+   -- the thin bar beside a list that is longer than what shows (above the veil, which goes first in the group); "scrollbar off":
+   -- none, the keys and the wheel still scroll
+   if tShow < tN and pMenu["scrollbar"] is not "off" then
       put min(item 3 of pRect - 8, tLeft + tWide + tDepth + max(8, tMargin div 2)) into tX
       reset the templateGraphic
       set the style of the templateGraphic to "rectangle"
@@ -2175,6 +2178,10 @@ function Screens.MenuText pMenu
             put pMenu["lines"] into tValue
             if tValue is empty then put "auto" into tValue
             break
+         case "scrollbar"
+            put pMenu["scrollbar"] into tValue
+            if tValue is not "off" then put "on" into tValue
+            break
          case "style"
             put pMenu["style"] into tValue
             if tValue is empty then put "plain" into tValue
@@ -2355,6 +2362,9 @@ function Screens.MenuCheck pKey, pValue
          return empty
       case "letter spacing"
          if pValue is an integer and pValue >= 0 and pValue <= kMenuSpaceMax then return pValue
+         return empty
+      case "scrollbar"
+         if pValue is among the items of "on,off" then return toLower(pValue)
          return empty
       case "lines"
          if pValue is "auto" then return "auto"

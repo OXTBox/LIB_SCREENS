@@ -38,7 +38,8 @@ The picture is drawn by the library, with the call a game will use:
 
 **Long lists scroll** (s1-07): `lines  auto` shows as many lines as fit and scrolls the rest; `lines  8` shows 8 (smaller when 8 don't fit).
 Only the lines that show have controls. Home / End, Page Up / Down, the wheel (`Screens.MenuKey`) and the thin bar (`Screens.MenuBarAt`) move the
-list; the lit line always shows. In the Maker: **Lines shown**, under Spacing (Fixed off = auto).
+list; the lit line always shows. In the Maker: **Lines shown**, under Spacing (Fixed off = auto), and **Scroll bar** On / off
+(`scrollbar  off`: no bar, the keys and the wheel still scroll).
 
 **What an item does and needs** is chosen under the list, for the item the cursor is in, and kept in its line of the file:
 `item  load  Load game  do: load game  needs: saved game`. The choices are the lines of `menu_maker/menu_actions.txt`. No `do:` = the game is told the
