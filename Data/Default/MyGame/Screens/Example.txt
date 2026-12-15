@@ -1,14 +1,26 @@
 screen       1
+letters      vector
 anchor       Center
 font         Arial
+vector style  Plain
 size         36
 style        bold
 align        center
 line height  auto
+line width   1
+letter spacing  0
 color        128,255,128
+shadow       0,80,0  size 6  off
+glow         236,255,236  size 4
+lit color    255,240,120
+lit shadow   110,50,0  size 6  off
+lit glow     255,120,0  size 10
+fade         0
+lines        7
 item         continue            Continue
+item         restart             Restart
+item         controls            Controls
 item         screen              Screen
 item         sound               Sound
-item         controls            Controls
-item         restart             Restart
+gap
 item         exit                Exit

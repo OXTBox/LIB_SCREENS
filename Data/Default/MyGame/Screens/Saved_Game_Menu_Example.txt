@@ -1,0 +1,22 @@
+screen       1
+letters      vector
+anchor       Center
+font         Arial
+vector style  Plain
+size         36
+style        bold
+align        center
+line height  auto
+line width   2
+letter spacing  0
+color        128,255,128
+shadow       0,80,0  size 6  off
+glow         0,200,0  size 10  off
+lit color    255,240,120
+lit shadow   110,50,0  size 6  off
+lit glow     255,120,0  size 10
+fade         0
+lines        auto
+scrollbar    on
+item         back                Back                do: back  needs: saved game
+item         item                High                do: levels  each: saved game  empty: No saved games
