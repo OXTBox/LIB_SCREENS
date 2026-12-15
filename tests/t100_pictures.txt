@@ -1,5 +1,5 @@
 -- LIB_SCREENS s1-10 (14 Dec 2026): a picture beside every line. "picture left" in the file; a line's picture is its "picture:"
--- column or the 2nd column of a filled list's name. The lines show stills, the lit line plays its GIF; no picture: a plain card.
+-- column or the 2nd column of a filled list's name. The lines show stills, the lit line plays its GIF; no picture: its image is there, empty (the owner: no image is no problem).
 -- The pictures are tiny ones made for the test (fixtures/pictures), never the owner's recordings.
 -- Run: python3 -I ~/projects/OXT-BEYOND/tests/oxt_headless.py --engine both ~/projects/LIB_SCREENS/tests/t100_pictures.txt
 local tP, tC, tG, tA, tT, tR, tF, tMs, tMax, tPic, i
@@ -50,7 +50,8 @@ try
    put ck("its size: the first still's", the width of image "ScreensMenuPic_1" of tG & "x" & the height of image "ScreensMenuPic_1" of tG, "60x40") & return after tLog
    put ck("line 1 shows Box.png", the uScreensFile of image "ScreensMenuPic_1" of tG, tF & "Box.png") & return after tLog
    put ck("line 2 shows Ring.gif, held", the uScreensFile of image "ScreensMenuPic_2" of tG & "/" & the repeatCount of image "ScreensMenuPic_2" of tG, tF & "Ring.gif/0") & return after tLog
-   put ck("line 3: no picture, a plain card", the visible of image "ScreensMenuPic_3" of tG & "/" & the visible of graphic "ScreensMenuCard_3" of tG, "false/true") & return after tLog
+   put ck("line 3: no picture, its image empty and holding the space", the visible of image "ScreensMenuPic_3" of tG & "/" & the uScreensFile of image "ScreensMenuPic_3" of tG & "/" & (the text of image "ScreensMenuPic_3" of tG is empty) & "/" & the width of image "ScreensMenuPic_3" of tG & "x" & the height of image "ScreensMenuPic_3" of tG, "true//true/60x40") & return after tLog
+   put ck("no cards any more", there is a graphic "ScreensMenuCard_3" of tG, false) & return after tLog
    put ck("the words right of the picture", the left of button "ScreensMenu_1" of tG > the right of image "ScreensMenuPic_1" of tG, true) & return after tLog
    put ck("the picture is a part of its line", Screens.MenuLineOf(the long id of image "ScreensMenuPic_2" of tG), 2) & return after tLog
    ---------------------------------------------------------------- the lit line plays its GIF
@@ -92,7 +93,7 @@ try
    put Screens.MenuRows() into tR
    put ck("40 lines, a few show, as many images", Screens.MenuRows() < 40 and the number of images of tG is Screens.MenuRows(), true) & return after tLog
    put ck("line 2's picture from its name line", the uScreensFile of image "ScreensMenuPic_2" of tG, tF & "Ring.gif") & return after tLog
-   put ck("line 3: a card", the visible of graphic "ScreensMenuCard_3" of tG, true) & return after tLog
+   put ck("line 3: an empty image", the visible of image "ScreensMenuPic_3" of tG & "/" & the uScreensFile of image "ScreensMenuPic_3" of tG, "true/") & return after tLog
    put 0 into tMax
    repeat with i = 1 to 30
       put the milliseconds into tMs
@@ -125,7 +126,7 @@ try
    put the long id of group "ScreensMenu" of tC into tG
    put ck("drawn: Alpha's still by name", the uScreensFile of image "ScreensMenuPic_1" of tG, tT & "/GUI/Menus/MyMenu/Alpha.png") & return after tLog
    put ck("Beta Two's GIF by name, held", the uScreensFile of image "ScreensMenuPic_2" of tG & "/" & the repeatCount of image "ScreensMenuPic_2" of tG, tT & "/Images/GUI/MyMenu_Beta_Two.gif/0") & return after tLog
-   put ck("Gamma: none, a card", the visible of graphic "ScreensMenuCard_3" of tG, true) & return after tLog
+   put ck("Gamma: no picture, no default: an empty image, no problem", the visible of image "ScreensMenuPic_3" of tG & "/" & the uScreensFile of image "ScreensMenuPic_3" of tG, "true/") & return after tLog
    put ck("Delta's own picture wins", the uScreensFile of image "ScreensMenuPic_4" of tG, tF & "Box.png") & return after tLog
    Screens.MenuPlayLit
    put ck("lit Alpha plays its GIF found by name", Screens.MenuPlaying() & "/" & the uScreensFile of image "ScreensMenuPic_1" of tG, "1/" & tT & "/GUI/Menus/MyMenu/Alpha.gif") & return after tLog

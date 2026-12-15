@@ -24,7 +24,7 @@
 ## PICTURES  right of Scroll bar (s1-10): a picture Left / Right / Above every line, or Off; "This line's picture..." picks the
 ##        line's own. "Find by name": a line without one takes the picture named after its words, in a Data folder:
 ##        GUI/Menus/<menu>/<line>.png or Images/GUI/<menu>_<line>.png (.gif too; <menu> = the saved file's name). The made-up games show our small GIFs when this PC has them (LIB_GIF/GIF_LOGS, the newest GIF_SMALL_
-##        log; never in git): stills on the lines, the lit line's GIF plays. A line with none gets a plain card
+##        log; never in git): stills on the lines, the lit line's GIF plays. A line with none: an empty picture (no problem)
 ## ITEM   under the list (s1-06): what the item in the cursor's line does when it is picked, and what it needs. The choices are the
 ##        lines of menu_actions.txt beside this file. Nothing chosen: the game is told the item's name. Preview Init / Active: how the
 ##        picture shows the items that need something (the Maker answers for the game here). Nothing ever happens in the picture
@@ -1389,7 +1389,7 @@ command Mk.SetLinePicture pFile
       Mk.Show
    end if
    if pFile is empty then
-      put sMenu["items"][sLine]["label"] & ": no picture of its own (a plain card)" into sSay
+      put sMenu["items"][sLine]["label"] & ": no picture of its own (found by name or a default, else none)" into sSay
    else
       put sMenu["items"][sLine]["label"] & ": picture" && pFile into sSay
    end if

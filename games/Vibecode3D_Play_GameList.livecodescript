@@ -7,7 +7,7 @@
 ## A menu screen like any other: GAMES_menu.txt beside this script (open it in the Menu Screen Maker to change
 ## its look). Its one line "each: game" is filled here (GameList.MenuList): every game of LIB_GAMES with a style
 ## in LIB_GIF/tags/game_styles.txt, not the tests. Pictures: the newest LIB_GIF/GIF_LOGS/GIF_SMALL_* (this PC
-## only; a game without one gets a plain card).
+## only; a game without one gets an empty picture: no problem).
 ## CONTROLS  Up / Down, Page Up / Down, Home / End, the wheel: move   Return, Enter or a click: play
 ##           Left / Right: one style (road, ball, maze...) or all of them   Escape: pause
 ## ENGINE  Vibecode3D (Engine 1) in the Game Player; opens games with GameLaunch's GL.Open, as the

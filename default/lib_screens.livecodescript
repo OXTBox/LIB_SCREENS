@@ -65,7 +65,8 @@ script "LIB_SCREENS"
 ##                                           picture: its "picture: DotMaze" column, or the 2nd column (tab) of a filled list's name.
 ##                                           The lines show a still (DotMaze.png); the lit line plays its GIF (DotMaze.gif) once it
 ##                                           has stayed lit a moment (a GIF costs up to 60 ms to load, a still about nothing).
-##                                           A line with none gets a plain card. With no size: the size of the first picture found
+##                                           What a line shows: its own picture, else one found by name, else a default (by name),
+##                                           else nothing: its image is there, empty (no problem). With no size: the first found
 ##                                           "by name" at the end ("left  by name", the owner 14 Dec): a line with no picture of its
 ##                                           own takes one named after its words, in a Data folder (the player's own first, then ours):
 ##                                             GUI/Menus/<menu>/<line>.png (or .gif)   or   Images/GUI/<menu>_<line>.png (or .gif)
@@ -1234,7 +1235,8 @@ command Screens.BuildMenu pMenu, pCard, pRect, pBack
          end repeat
       end repeat
    end if
-   -- a picture and a plain card (shown when the line has no picture) for each line that shows, under its words (s1-10)
+   -- an image for each line that shows, under its words (s1-10). A line with no picture keeps it, empty: it holds the space
+   -- (the owner, 14 Dec: no image is no problem)
    if tPicSide is not "off" then
       repeat with s = 1 to tShow
          put tTop + (s - 1) * tPitch into tY
@@ -1242,20 +1244,6 @@ command Screens.BuildMenu pMenu, pCard, pRect, pBack
          if tPicSide is "right" then put tLeft + tTextW + kPicGap into tX
          if tPicSide is "above" then put tLeft + (tWide - tPicW) div 2 into tX
          if tPicSide is not "above" then add (tPitch - tPicH) div 2 to tY
-         reset the templateGraphic
-         set the style of the templateGraphic to "rectangle"
-         -- filled (faintly), so the mouse finds it everywhere, not only on its border
-         set the filled of the templateGraphic to true
-         set the opaque of the templateGraphic to true
-         set the backgroundColor of the templateGraphic to Screens.Darker(Screens.Darker(pMenu["color"]))
-         set the blendLevel of the templateGraphic to 80
-         set the lineSize of the templateGraphic to 1
-         set the traversalOn of the templateGraphic to false
-         set the foregroundColor of the templateGraphic to Screens.Darker(pMenu["color"])
-         create graphic ("ScreensMenuCard_s" & s) in tG
-         set the rect of it to tX, tY, tX + tPicW, tY + tPicH
-         put the long id of it into sMenuSlots[s]["card"]
-         reset the templateGraphic
          reset the templateImage
          set the traversalOn of the templateImage to false
          set the lockLoc of the templateImage to true
@@ -1416,7 +1404,7 @@ command Screens.MenuFillSlot pSlot
 end Screens.MenuFillSlot
 
 -------------------------------------------------------------------- pictures beside the lines (s1-10)
--- Each line that shows has an image and a plain card. A line shows its still; the lit one plays its GIF once it has stayed
+-- Each line that shows has an image (empty when the line has no picture). A line shows its still; the lit one plays its GIF once it has stayed
 -- lit kPicWait ms (measured 14 Dec: a small GIF 1 to 65 ms to load, as the engine unpacks every picture; 8 stills on a
 -- scroll step 1 ms with no window, a still 3 to 4 ms in OXT-Beyond on Windows). Read as bytes, see Screens.MenuSetPic.
 
@@ -1535,24 +1523,20 @@ function Screens.MenuSlotOf pRow
    return i - sMenuTop + 1
 end Screens.MenuSlotOf
 
--- the picture of the row a slot shows now: its still, or the plain card; a playing GIF is left playing
+-- the picture of the row a slot shows now: its still, or nothing (the image stays, empty); a playing GIF is left playing
 command Screens.MenuFillPic pSlot, pRow, pOn
-   local tP, tC, tFiles
+   local tP, tFiles
    put sMenuSlots[pSlot]["pic"] into tP
    if tP is empty then exit Screens.MenuFillPic
-   put sMenuSlots[pSlot]["card"] into tC
    if pOn then put Screens.PictureFiles(Screens.RowPicture(pRow)) into tFiles
    set the name of tP to "ScreensMenuPic_" & pRow
    set the uScreensLine of tP to pRow
-   set the name of tC to "ScreensMenuCard_" & pRow
-   set the uScreensLine of tC to pRow
    if line 1 of tFiles is empty then
-      set the visible of tP to false
-      set the visible of tC to pOn
+      Screens.MenuSetPic tP, empty
+      set the visible of tP to pOn
       if pRow is sMenuPlaying then put 0 into sMenuPlaying
       exit Screens.MenuFillPic
    end if
-   set the visible of tC to false
    if sMenuGrey[pRow] is true then
       set the blendLevel of tP to 60
    else
@@ -1574,7 +1558,9 @@ end Screens.MenuFillPic
 -- A still's bytes are kept once read (all 71 of ours: 0.5 MB), so a scroll reads nothing; a GIF is read each time it is lit
 command Screens.MenuSetPic pImage, pFile
    if the uScreensFile of pImage is pFile then exit Screens.MenuSetPic
-   if pFile ends with ".gif" then
+   if pFile is empty then
+      set the text of pImage to empty
+   else if pFile ends with ".gif" then
       set the text of pImage to url ("binfile:" & pFile)
    else
       if sMenuPicBytes[pFile] is empty then put url ("binfile:" & pFile) into sMenuPicBytes[pFile]
