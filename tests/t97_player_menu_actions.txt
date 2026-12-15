@@ -67,10 +67,14 @@ try
          if T97.Shown(tC, "no answer") then put item 2 of tLine & comma after tBad
       end if
    end repeat
-   put ck("the player answers its actions", tBad & (tN >= 6), true) & return after tLog
+   put ck("the player answers its actions", tBad & (tN >= 5), true) & return after tLog
    dispatch "Player.StopTimer" to tS
    dispatch "Player.MenuDo" to tS with 1, "x", "full screen"
-   put ck("full screen went on, and off again", the fullScreen of tS, false) & return after tLog
+   put the fullScreen of tS into tItem
+   dispatch "Player.MenuDo" to tS with 1, "x", "full screen"
+   put ck("full screen (no longer in the Does menu, still answered) went on, and off again", tItem & the fullScreen of tS, "truefalse") & return after tLog
+   dispatch "Player.MenuDo" to tS with 1, "x", "screen options"
+   put ck("Screen: its page comes later, said", T97.Shown(tC, "The screen page comes in a later step"), true) & return after tLog
    dispatch "Player.MenuDo" to tS with 1, "x", "fly"
    put ck("an unknown action goes to the game", gT97 contains "x,fly;", true) & return after tLog
    set the uPrefix of stack "Play T97" to empty

@@ -41,6 +41,9 @@ The picture is drawn by the library, with the call a game will use:
 item's id (`easy`). An item whose need is not there is grey: the arrows and the mouse skip it. The Game Player answers with `Player.MenuDo` and
 `Player.MenuHas`, and passes on what it doesn't know to the game (`<Prefix>.MenuPick id, action`, `<Prefix>.MenuHas(need)`).
 
+**Screen, Sound and Controls open a page**, every setting of the kind together, from a file in `Data/GUI/Screen_Options`, `Sound_Options` or `Keybind_Editor`
+(`Data/GUI/MANIFEST.md`): an item's own (`opens: GUI/...`), else the game's own, else `default_...`; the player's Documents/Data first. `Screens.PageFile`. The pages themselves come in s1-17.
+
 Tabs: Game | Menu | Overlay, and in Menu Font | Vector. A new menu has **vector letters** (lines our script draws, the same on every computer; see
 `VECTOR_TEXT_PLAN.md`); Font uses a font of this computer, and falls back to vector letters when it is missing.
 

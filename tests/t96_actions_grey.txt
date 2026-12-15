@@ -132,6 +132,42 @@ try
    end repeat
    set the itemDelimiter to comma
    put ck("every action and need", tV, empty) & return after tLog
+   -- Screen, Sound, Controls open a page from a file (the owner, 14 Dec)
+   dispatch "Mk.Picked" to stack tS with "needs", "!nNothing"
+   dispatch "Mk.Picked" to stack tS with "do", "Options|!nScreen"
+   put ck("Screen: a page, no file yet", T96.Say(tC) & "/" & (field "Status" of tC contains "No page file yet; it would be GUI/Screen_Options/default_screen_options_group.livecodescript"), "Continue does/Screen  v/Nothing  v/true") & return after tLog
+   put ck("its page file in the menu", T96.Bars(line -4 to -1 of T96.F("Mk.DoesMenu")), "-|Its page file|" & tab & "!cFound by its name|" & tab & "Choose a file...") & return after tLog
+   dispatch "Mk.SetPart" to stack tS with "opens", "GUI/Screen_Options/Mine_card.livecode"
+   put ck("a file of its own, not there", (field "Status" of tC contains "Its page GUI/Screen_Options/Mine_card.livecode is not there") & (tab & "!cMine_card.livecode" is among the lines of T96.F("Mk.DoesMenu")), "truetrue") & return after tLog
+   dispatch "Mk.Picked" to stack tS with "do", "Its page file|!nFound by its name"
+   put T96.F("Mk.Menu") into tA
+   put ck("found by its name again", Screens.ItemPart(tA["items"][1], "opens"), empty) & return after tLog
+   dispatch "Mk.SetPart" to stack tS with "opens", "GUI/Screen_Options/Mine_card.livecode"
+   dispatch "Mk.Picked" to stack tS with "do", "The game|!nExit"
+   put T96.F("Mk.Menu") into tA
+   put ck("another action drops the file", Screens.ItemPart(tA["items"][1], "do") & "/" & Screens.ItemPart(tA["items"][1], "opens"), "exit/") & return after tLog
+   dispatch "Mk.Picked" to stack tS with "do", "!nTell the game"
+   put ck("no page part without a page", T96.F("Mk.DoesMenu") contains "Its page file", false) & return after tLog
+   -- the lookup: the player's Data folder first, the game's own first, never out of the folder
+   put tOut & "/rootA" & cr & tOut & "/rootB" into tV
+   repeat for each item tI in "rootA/GUI/Screen_Options/default_screen_options_card.livecode,rootB/GUI/Screen_Options/default_screen_options_card.livecode,rootB/GUI/Screen_Options/Meadow_screen_options_group.livecodescript,rootB/secret.livecode"
+      set the itemDelimiter to "/"
+      put tOut into tB
+      repeat with tA = 1 to the number of items of tI - 1
+         put "/" & item tA of tI after tB
+         if there is not a folder tB then create folder tB
+      end repeat
+      put "x" into url ("file:" & tOut & "/" & tI)
+      set the itemDelimiter to comma
+   end repeat
+   put ck("the names tried", T96.Bars(Screens.PageNames("GUI/Sound_Options", "sound_options", "Meadow")), "GUI/Sound_Options/Meadow_sound_options_card.livecode|GUI/Sound_Options/Meadow_sound_options_group.livecodescript|GUI/Sound_Options/default_sound_options_card.livecode|GUI/Sound_Options/default_sound_options_group.livecodescript") & return after tLog
+   put ck("default: the player's own first", Screens.PageFile(empty, "GUI/Screen_Options", "screen_options", empty, tV), tOut & "/rootA/GUI/Screen_Options/default_screen_options_card.livecode") & return after tLog
+   put ck("the game's own wins", Screens.PageFile(empty, "GUI/Screen_Options", "screen_options", "Meadow", tV), tOut & "/rootB/GUI/Screen_Options/Meadow_screen_options_group.livecodescript") & return after tLog
+   put ck("named by the item", Screens.PageFile("GUI/Screen_Options/default_screen_options_card.livecode", "GUI/Sound_Options", "sound_options", empty, line 2 of tV), tOut & "/rootB/GUI/Screen_Options/default_screen_options_card.livecode") & return after tLog
+   put ck("none there", Screens.PageFile(empty, "GUI/Sound_Options", "sound_options", "Meadow", tV), empty) & return after tLog
+   put ck("never out of its Data folder", Screens.PageFile("../rootB/secret.livecode", empty, empty, empty, line 1 of tV) & Screens.PageFile(tOut & "/rootB/secret.livecode", empty, empty, empty, tV), empty) & return after tLog
+   put ck("relative", Screens.DataRelative(tOut & "/rootB/GUI/x.livecode", tV) & "/" & Screens.DataRelative("/elsewhere/x.livecode", tV), "GUI/x.livecode/") & return after tLog
+   put ck("ours is a Data folder", line -1 of Screens.DataRoots(), tP & "Data") & return after tLog
    -- pages, gaps
    dispatch "Mk.New" to stack tS
    dispatch "Mk.ListTyped" to stack tS with ("Sound" & cr & tab & "Music" & cr & cr & "Exit")

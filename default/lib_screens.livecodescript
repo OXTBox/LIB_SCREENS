@@ -1247,6 +1247,71 @@ function Screens.SetItemPart pItem, pPart, pValue
    return pItem
 end Screens.SetItemPart
 
+-------------------------------------------------------------------- pages from files (the owner, 14 Dec)
+
+-- Screen, Sound and Controls open a page of their own, every setting of the kind together. A page is a file in a Data folder:
+-- the item's own ("opens: GUI/Screen_Options/MeadowMarsh_screen_options_group.livecodescript"), else the first of these in
+-- pFolder: <pGame>_<pName>_card.livecode, <pGame>_<pName>_group.livecodescript, default_<pName>_card.livecode,
+-- default_<pName>_group.livecodescript. Names relative to a Data folder, a line each
+function Screens.PageNames pFolder, pName, pGame
+   local tOut, tWho, tKind
+   repeat for each item tWho in pGame & comma & "default"
+      if tWho is empty then next repeat
+      repeat for each item tKind in "_card.livecode,_group.livecodescript"
+         put pFolder & "/" & tWho & "_" & pName & tKind & return after tOut
+      end repeat
+   end repeat
+   return char 1 to -2 of tOut
+end Screens.PageNames
+
+-- the Data folders a page is looked for in, the player's own first: Documents/Data (or where LIB_DATA says it moved), then
+-- LIB_SCREENS/Data beside this library. Nothing is made
+function Screens.DataRoots
+   local tOut, tRoot, tErr
+   try
+      if "lib_data" is among the lines of the stacksInUse then put Data.SavedRoot() into tRoot
+   catch tErr
+      put empty into tRoot
+   end try
+   if tRoot is empty then put specialFolderPath("documents") & "/Data" into tRoot
+   if tRoot is not empty and there is a folder tRoot then put tRoot & return into tOut
+   put the effective filename of me into tRoot
+   set the itemDelimiter to "/"
+   put item 1 to -3 of tRoot & "/Data" into tRoot
+   if there is a folder tRoot then put tRoot after tOut
+   if char -1 of tOut is return then delete char -1 of tOut
+   return tOut
+end Screens.DataRoots
+
+-- the whole path of a page's file, empty: none there. pOpens: the item's own name (relative to a Data folder); pRoots: Data folders,
+-- a line each (empty: Screens.DataRoots()). A name that leaves its Data folder ("..", a drive) is never looked at
+function Screens.PageFile pOpens, pFolder, pName, pGame, pRoots
+   local tRoot, tTry, tNames
+   if pRoots is empty then put Screens.DataRoots() into pRoots
+   if pOpens is not empty then
+      put pOpens into tNames
+   else
+      put Screens.PageNames(pFolder, pName, pGame) into tNames
+   end if
+   repeat for each line tTry in tNames
+      if tTry contains ".." or char 1 of tTry is "/" or char 2 of tTry is ":" then next repeat
+      repeat for each line tRoot in pRoots
+         if there is a file (tRoot & "/" & tTry) then return tRoot & "/" & tTry
+      end repeat
+   end repeat
+   return empty
+end Screens.PageFile
+
+-- a whole path written relative to the Data folder it is in, empty: it is in none of them
+function Screens.DataRelative pPath, pRoots
+   local tRoot
+   if pRoots is empty then put Screens.DataRoots() into pRoots
+   repeat for each line tRoot in pRoots
+      if tRoot is not empty and pPath begins with (tRoot & "/") then return char (the number of chars of tRoot + 2) to -1 of pPath
+   end repeat
+   return empty
+end Screens.DataRelative
+
 -- which items of the page are grey now. The host is asked here and nowhere else: not for every arrow key
 command Screens.AskMenu
    local tNeed, tHas, tErr, i

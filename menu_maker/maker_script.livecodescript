@@ -1113,6 +1113,7 @@ function Mk.DoesText pLine
    end if
    put Mk.Choice("action", tDo) into tChoice
    if tChoice is empty then return quote & tDo & quote && "is not an action I know: no game answers it"
+   if Mk.Choice("page", tDo) is not empty then return item 5 of tChoice & "." && Mk.PageSays(pLine)
    switch item 4 of tChoice
       case "player"
          return item 5 of tChoice
@@ -1206,6 +1207,13 @@ function Mk.DoesMenu
       put item 2 of tLine into tGroup
       put return & tab & Mk.Tick(item 1 of tLine is tNow) & item 3 of tLine after tOut
    end repeat
+   if Mk.Choice("page", tNow) is not empty then
+      put Mk.PartOf(sLine, "opens") into tGroup
+      put return & "-" & return & "Its page file" & return & tab & Mk.Tick(tGroup is empty) & "Found by its name" after tOut
+      set the itemDelimiter to "/"
+      if tGroup is not empty then put return & tab & "!c" & the last item of tGroup after tOut
+      put return & tab & "Choose a file..." after tOut
+   end if
    return tOut
 end Mk.DoesMenu
 
@@ -1224,7 +1232,12 @@ end Mk.NeedsMenu
 command Mk.PartPicked pPart, pItem
    local tLine, tValue
    set the itemDelimiter to tab
+   if pPart is "do" and pItem begins with "Its page file|" then
+      Mk.PagePicked char (the number of chars of "Its page file|" + 1) to -1 of pItem
+      exit Mk.PartPicked
+   end if
    if pPart is "do" then
+      if Mk.IsItem(sLine) then put Screens.SetItemPart(sMenu["items"][sLine], "opens", empty) into sMenu["items"][sLine]
       repeat for each line tLine in Mk.Choices("action")
          if item 2 of tLine & "|" & item 3 of tLine is pItem then put item 1 of tLine into tValue
       end repeat
@@ -1235,6 +1248,68 @@ command Mk.PartPicked pPart, pItem
    end if
    Mk.SetPart pPart, tValue
 end Mk.PartPicked
+
+-------------------------------------------------------------------- the page of Screen, Sound, Controls (the owner, 14 Dec)
+
+-- the game the page is looked for: the one under the menu, else none (the default page)
+function Mk.PageGame
+   return sGame
+end Mk.PageGame
+
+-- where the page of the item's action is, as a sentence
+function Mk.PageSays pLine
+   local tPage, tOpens, tFile, tRel
+   set the itemDelimiter to tab
+   put Mk.Choice("page", Mk.PartOf(pLine, "do")) into tPage
+   if tPage is empty then return empty
+   put Mk.PartOf(pLine, "opens") into tOpens
+   put Screens.PageFile(tOpens, item 2 of tPage, item 3 of tPage, Mk.PageGame()) into tFile
+   if tFile is not empty then
+      put Screens.DataRelative(tFile) into tRel
+      if tRel is empty then put tFile into tRel
+      return "Its page:" && tRel
+   end if
+   if tOpens is not empty then return "Its page" && tOpens && "is not there"
+   return "No page file yet; it would be" && line -1 of Screens.PageNames(item 2 of tPage, item 3 of tPage, Mk.PageGame())
+end Mk.PageSays
+
+-- "Found by its name", a file chosen before, or "Choose a file..."
+command Mk.PagePicked pWhat
+   local tPage, tStart, tFile, tRel, tRoot
+   replace "!c" with empty in pWhat
+   replace "!n" with empty in pWhat
+   if not Mk.IsItem(sLine) then exit Mk.PagePicked
+   set the itemDelimiter to tab
+   put Mk.Choice("page", Mk.PartOf(sLine, "do")) into tPage
+   if tPage is empty then exit Mk.PagePicked
+   if pWhat is "Found by its name" then
+      Mk.SetPart "opens", empty
+      exit Mk.PagePicked
+   end if
+   if pWhat is not "Choose a file..." then exit Mk.PagePicked     -- the one chosen before: it stays
+   -- the dialog starts in the page's folder: the player's own Data folder when it has one, else ours
+   repeat for each line tRoot in Screens.DataRoots()
+      if tStart is empty and there is a folder (tRoot & "/" & item 2 of tPage) then put tRoot & "/" & item 2 of tPage into tStart
+   end repeat
+   if tStart is empty then put line -1 of Screens.DataRoots() into tStart
+   answer file ("The page for" && sMenu["items"][sLine]["label"] & ": a card stack or a group script") with tStart
+   put it into tFile
+   if tFile is empty then exit Mk.PagePicked
+   set the itemDelimiter to "."
+   if the last item of tFile is not among the items of "livecode,livecodescript,oxtstack" then
+      put "A page is a stack (.livecode) or a script (.livecodescript): nothing chosen" into sSay
+      Mk.ShowStatus
+      exit Mk.PagePicked
+   end if
+   -- kept relative to its Data folder, so the menu works on any PC; a file outside a Data folder is not kept
+   put Screens.DataRelative(tFile) into tRel
+   if tRel is empty then
+      put "That file is not in a Data folder (Documents/Data or LIB_SCREENS/Data): nothing chosen" into sSay
+      Mk.ShowStatus
+      exit Mk.PagePicked
+   end if
+   Mk.SetPart "opens", tRel
+end Mk.PagePicked
 
 command Mk.PartMenu pButton
    if not Mk.IsItem(sLine) then

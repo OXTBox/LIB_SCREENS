@@ -3,11 +3,21 @@
 #
 #   action  its name in a menu file ("do: exit")          the menu it is in   its words there   who does it   what it does
 #   need    its name in a menu file ("needs: saved game")                     its words there   who answers   when the item is grey
+#   page    an action that opens a page of its own: where its file is (below)
 #
 # who:  player  the Game Player, in every game (Player.MenuDo and Player.MenuHas; most are the lines of the three dot menu)
 #       game    each game for itself; no game does it yet
 #       later   comes with a later step of the menu screens
 # An item with no action tells the game its own name (EASY: "easy"), so that is not a line here.
+#
+# The owner, 14 Dec: a click on Screen, Sound or Controls must show a page with all of that kind; single settings (Full screen,
+# Music volume) stay in the three dot menu. A page is a file, looked for in a Data folder (the player's own first, then
+# LIB_SCREENS/Data):
+#
+#   page    the action      its folder           its name: the files tried, in this order, when the item names no file
+#                                                  <Game>_<name>_card.livecode, <Game>_<name>_group.livecodescript,
+#                                                  default_<name>_card.livecode, default_<name>_group.livecodescript
+# An item can name its own file: "opens: GUI/Screen_Options/MeadowMarsh_screen_options_group.livecodescript"
 
 action  continue        The game      Continue        player  The game goes on
 action  restart         The game      Restart         player  The game starts over (Reset in the three dot menu)
@@ -15,13 +25,11 @@ action  exit            The game      Exit            player  The game ends and 
 action  save game       The game      Save game       game    The game is saved
 action  load game       The game      Load game       game    The saved game is loaded
 
-action  full screen     Options       Full screen     player  Full screen goes on or off
-action  window size     Options       Window size     later   The window gets another size
-action  music volume    Options       Music volume    later   The music gets louder or softer
-action  effects volume  Options       Effects volume  later   The sound effects get louder or softer
+action  screen options  Options       Screen          later   The Screen page opens: full screen, window size, glow
+action  sound options   Options       Sound           later   The Sound page opens: music and effects volume
+action  controls        Options       Controls        player  The Controls page opens: every key of the game
+action  sounds          Options       Choose sounds   player  The window to choose the sounds opens
 action  glow            Options       Glow            player  The glow settings open
-action  controls        Options       Controls        player  The window to change the keys opens
-action  sounds          Options       Sounds          player  The window to choose the sounds opens
 action  console         Options       Console         player  The console opens (a tool for us, not for players)
 
 action  levels          Choose        A level         later   A list of the levels opens
@@ -37,3 +45,7 @@ need    saved game                    A saved game    game    Grey while there i
 need    next level                    A next level    game    Grey on the last level
 need    levels                        Levels          player  Grey in a game without levels
 need    controls                      Own controls    player  Grey in a game whose keys can't be changed
+
+page    screen options  GUI/Screen_Options   screen_options
+page    sound options   GUI/Sound_Options    sound_options
+page    controls        GUI/Keybind_Editor   keybind_editor

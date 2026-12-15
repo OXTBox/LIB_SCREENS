@@ -25,7 +25,7 @@ It takes the place of steps 2 to 6 in `MENU_SCREEN_MAKER_PLAN.md`; the design, f
 | s1-14 | **My script** | write an item's own script in the SCRIPT tab, checked before it is used | 13 | 90 |
 | s1-15 | **A name to type** | type a name for a saved game or a high score | 13 | 45 |
 | s1-16 | **Games use these files** | play a game whose pause screen comes from a file, looking as it does today | 13 | 90 |
-| s1-17 | **Settings on a screen** | step volume, window size and glow with left / right; they are remembered | 13, 16 | 75 |
+| s1-17 | **The Screen, Sound and Controls pages** | click Screen in a menu and see every screen setting on one page, from a file; step them with left / right; they are remembered | 13, 16 | 150 |
 | s1-18 | **More screens, ready made** | start from game over, levels, characters, load / save, difficulty, high scores, how to play, credits | 08, 13, 15 | 90 |
 | s1-19 | **The Python window** | see the same screens there, with effects and moving GIFs | 11 | 120 |
 
@@ -84,6 +84,16 @@ small changes. These are made another way, straight from the originals; s1-09 is
   the arrows skip grey lines.
 - **s1-07.** The lit line always stays in view; Page Up / Down, Home and End too. Lines are reused, not made anew: a list
   of 300 costs no more than one of 10. The file says how many lines show (`lines 8`), or as many as fit.
+- **s1-17 (changed by the owner, 14 Dec).** "Screen", "Sound" and "Controls" can't be a single option: a click on them on screen
+  must show a page with every setting of the kind. Single settings stay in the three dot menu. A page is a file, in a folder of
+  its kind: `Data/GUI/Screen_Options`, `Data/GUI/Sound_Options`, `Data/GUI/Keybind_Editor`. `default_screen_options_card.livecode`
+  is the one most games use; `MeadowMarsh_screen_options_group.livecodescript` is one game's own, made another way. With no file
+  named, the game's own is tried first, then the default; the player's own Data folder (Documents/Data/GUI/...) before ours
+  (`LIB_SCREENS/Data/GUI`). A menu item may name its own file (`opens: GUI/Screen_Options/...`), always relative to the Data
+  folder. Already built (with s1-06): the three actions, the folders, the lookup (`Screens.PageFile`), and in the Maker "Its page
+  file" in the Does menu (found by its name, or a file chosen). Still to do here: the pages themselves (the old Options card,
+  TemplateOptions in the owner's keepsake, is the first look), shown in the game's window over the game as the glow panel is,
+  and in the xRay bench. Controls has a window today (LIB_INPUT's), used until its page exists.
 - **s1-08.** `item  levels/*  a line for each: level`. The game (or the player) answers with names, and a picture for each if it has
   one. The tool fills it with made-up lines so that it can be designed. An empty list shows one grey line ("No saved games").
 - **s1-13.** Indented lines become their own page, with Back; Escape goes back too. Yes / No is one shared page with No lit first.
@@ -109,7 +119,9 @@ small changes. These are made another way, straight from the originals; s1-09 is
 - **s1-06, what an item does and needs** (14 Dec, built, waits for the owner's look): under the list, for the item the cursor is in: `Does` and `Needs`, two menus
   whose lines come from `menu_maker/menu_actions.txt`. In the file: `do: exit`, `needs: saved game`. Without a `do:` the game is told the item's
   name, so EASY, MEDIUM and HARD need nothing chosen. `Missing | There` says how the picture shows the items that need something; it starts on
-  Missing, so grey is seen. Grey is made from the item's own lightness and the colour behind it: no new look control. A pick only says what it would do.
+  Missing, so grey is seen.
+  Screen, Sound and Controls open a page, not one setting (the owner, 14 Dec, see s1-17): their page file is shown and can be chosen
+  in the Does menu; Full screen, the volumes and Window size left that menu (the three dot menu keeps them, the player still answers them). Grey is made from the item's own lightness and the colour behind it: no new look control. A pick only says what it would do.
   A renamed line keeps its action; a pasted or imported list keeps it only where the words are the same.
   In the Game Player `Player.MenuDo` / `Player.MenuHas` answer (restart, exit, full screen, glow, controls, sounds and console end in the three dot menu's own
   handler); nothing calls them in a real game until s1-16. Volumes and window size wait for s1-17, the lists for s1-08, Back for s1-13. Not in the xRay bench yet.
