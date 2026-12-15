@@ -1270,12 +1270,12 @@ function Mk.PageSays pLine
       return "Its page:" && tRel
    end if
    if tOpens is not empty then return "Its page" && tOpens && "is not there"
-   return "No page file yet; it would be" && line -1 of Screens.PageNames(item 2 of tPage, item 3 of tPage, Mk.PageGame())
+   return "No page file yet; it would be" && line -2 of Screens.PageNames(item 2 of tPage, item 3 of tPage, Mk.PageGame())
 end Mk.PageSays
 
 -- "Found by its name", a file chosen before, or "Choose a file..."
 command Mk.PagePicked pWhat
-   local tPage, tStart, tFile, tRel, tRoot
+   local tPage, tStart, tRoot
    replace "!c" with empty in pWhat
    replace "!n" with empty in pWhat
    if not Mk.IsItem(sLine) then exit Mk.PagePicked
@@ -1293,23 +1293,27 @@ command Mk.PagePicked pWhat
    end repeat
    if tStart is empty then put line -1 of Screens.DataRoots() into tStart
    answer file ("The page for" && sMenu["items"][sLine]["label"] & ": a card stack or a group script") with tStart
-   put it into tFile
-   if tFile is empty then exit Mk.PagePicked
+   if it is not empty then Mk.PageChosen it
+end Mk.PagePicked
+
+-- a file chosen for the page: kept relative to its Data folder, so the menu works on any PC; a file outside one is not kept
+command Mk.PageChosen pFile
+   local tRel, tEnd
    set the itemDelimiter to "."
-   if the last item of tFile is not among the items of "livecode,livecodescript,oxtstack" then
+   put the last item of pFile into tEnd
+   if pFile is empty or tEnd is not among the words of "livecode livecodescript oxtstack" then
       put "A page is a stack (.livecode) or a script (.livecodescript): nothing chosen" into sSay
       Mk.ShowStatus
-      exit Mk.PagePicked
+      exit Mk.PageChosen
    end if
-   -- kept relative to its Data folder, so the menu works on any PC; a file outside a Data folder is not kept
-   put Screens.DataRelative(tFile) into tRel
+   put Screens.DataRelative(pFile) into tRel
    if tRel is empty then
       put "That file is not in a Data folder (Documents/Data or LIB_SCREENS/Data): nothing chosen" into sSay
       Mk.ShowStatus
-      exit Mk.PagePicked
+      exit Mk.PageChosen
    end if
    Mk.SetPart "opens", tRel
-end Mk.PagePicked
+end Mk.PageChosen
 
 command Mk.PartMenu pButton
    if not Mk.IsItem(sLine) then
