@@ -61,6 +61,14 @@ script "LIB_SCREENS"
 ##   ["fade"] 0..100: how strongly a veil lies over the game, under the menu (s1-24; 0: there is none)
 ##   ["lines"] auto: as many lines show as fit, the rest scroll; 1..99: that many show (smaller when they don't fit) (s1-07)
 ##   ["scrollbar"] on / off: the thin bar beside a list that scrolls (off: the keys and the wheel still scroll it)
+##   ["picture"] off / left / right / above, then a size if wanted ("left  120,80"): a picture beside every line (s1-10). A line's
+##                                           picture: its "picture: DotMaze" column, or the 2nd column (tab) of a filled list's name.
+##                                           The lines show a still (DotMaze.png); the lit line plays its GIF (DotMaze.gif) once it
+##                                           has stayed lit a moment (a GIF costs up to 60 ms to load, a still about nothing).
+##                                           A line with none gets a plain card. With no size: the size of the first picture found
+##   Screens.MenuPictures pFolder            where pictures without a folder of their own are (the host says; empty: none)
+##   Screens.PictureFiles(pValue)            a line's still and GIF, as two lines (either empty: not there)
+##   Screens.MenuPlayLit / Screens.MenuPlaying()   the lit line's GIF now (no waiting) / the line whose GIF plays, 0: none
 ##   ["items"][n] ["label"] ["id"] ["level"] (1 = a line of the page of the item above) ["rest"]: its other columns in the
 ##                                           file, "name: value" each. Two have a meaning (s1-06): "do: exit", what a pick does
 ##                                           (none: the game is told the item's id), and "needs: saved game", what must be there:
@@ -882,7 +890,7 @@ end Screens.GlowStep
 
 -------------------------------------------------------------------- menu screens from a file (s1-03 step 1)
 
-constant kMenuKeys = "screen,letters,anchor,font,vector style,size,style,align,line height,line width,letter spacing,color,shadow,glow,lit color,lit shadow,lit glow,fade,lines,scrollbar,item,gap"
+constant kMenuKeys = "screen,letters,anchor,font,vector style,size,style,align,line height,line width,letter spacing,color,shadow,glow,lit color,lit shadow,lit glow,fade,lines,scrollbar,picture,item,gap"
 constant kMenuEffectMax = 40
 constant kMenuAnchors = "Top Left,Top Center,Top Right,Center Left,Center,Center Right,Bottom Left,Bottom Center,Bottom Right"
 constant kMenuStyles = "bold,italic,underline,3d"
@@ -901,6 +909,11 @@ local sMenuGrey, sMenuBackRGB       -- [line] true: what it needs is not there; 
 local sMenuTop, sMenuShow, sMenuSlots, sMenuGeo   -- s1-07: the first line that shows, how many show, their controls, where
 local sMenuOrig, sMenuSrc, sMenuName, sMenuList   -- s1-08: the menu as written; [row] its item line in it, [row] the name it was
                                                   -- filled with; the host's function that answers "a line for each"
+local sMenuPic, sMenuPicDir, sMenuPlayMsg, sMenuPlaying   -- s1-10: [row] its picture; where pictures are; the waiting
+                                                  -- message that plays the lit line's GIF; the row whose GIF plays
+local sMenuPicSize, sMenuPicFiles                 -- [file] the size of a still, measured once; [value] its files, found once a drawing
+constant kPicWait = 150     -- ms a line stays lit before its GIF is loaded (holding an arrow key loads none)
+constant kPicGap = 12       -- between a picture and its words
 
 function Screens.NewMenu
    local tA, tLabel, i
@@ -923,6 +936,7 @@ function Screens.NewMenu
    put 0 into tA["fade"]
    put "auto" into tA["lines"]
    put "on" into tA["scrollbar"]
+   put "off" into tA["picture"]
    repeat for each item tLabel in "Continue,Screen,Sound,Controls,Restart,Exit"
       add 1 to i
       put tLabel into tA["items"][i]["label"]
@@ -968,6 +982,9 @@ end Screens.ClearMenu
 
 command Screens.DropMenu pCard
    local tWas
+   if sMenuPlayMsg is not empty then cancel sMenuPlayMsg
+   put empty into sMenuPlayMsg
+   put 0 into sMenuPlaying
    if pCard is empty or not exists(pCard) then exit Screens.DropMenu
    if there is a group "ScreensMenu" of pCard then
       -- "unlock messages" would also undo the caller's lock (then the IDE hears of every button made: 30 times slower)
@@ -980,6 +997,7 @@ end Screens.DropMenu
 
 command Screens.BuildMenu pMenu, pCard, pRect, pBack
    local tG, tFont, tStyle, t3D, tSize, tPitch, tRows, tN, tWide, tTall, tDepth, tFree, tW, tH, tTop, tLeft, tFit, tMargin, tY, tWas, tVector, tVec, tLine, tSpace, tBox, tShow, tMeasure, tB, tX, tLitSrc, tLitName, s, d, i
+   local tPicSide, tPicW0, tPicH0, tPicW, tPicH, tTextW, tTextL, tTextDy, tTextPitch, tFile
    put empty into sMenuNotes
    if pCard is empty or not exists(pCard) then exit Screens.BuildMenu
    -- the lists that fill themselves (s1-08): from here on a row is a line of the filled menu. The lit one stays the same item
@@ -989,6 +1007,7 @@ command Screens.BuildMenu pMenu, pCard, pRect, pBack
       put sMenuName[sMenuLit] into tLitName
    end if
    put pMenu into sMenuOrig
+   put empty into sMenuPicFiles
    put Screens.MenuFillLists(pMenu) into pMenu
    if tLitSrc is not empty then
       repeat with i = the number of elements of pMenu["items"] down to 1
@@ -1050,6 +1069,31 @@ command Screens.BuildMenu pMenu, pCard, pRect, pBack
       put the result into tMeasure
    end if
    Screens.ResetTemplates
+   -- a picture beside every line (s1-10): its size as the file says, else the size of the first still there is
+   put word 1 of pMenu["picture"] into tPicSide
+   if tPicSide is not among the items of "left,right,above" then put "off" into tPicSide
+   put 0 into tPicW
+   put 0 into tPicH
+   if tPicSide is not "off" then
+      put word 2 of pMenu["picture"] into tFile
+      if the number of items of tFile is 2 then
+         put item 1 of tFile into tPicW0
+         put item 2 of tFile into tPicH0
+      else
+         repeat with i = 1 to tN
+            put line 1 of Screens.PictureFiles(sMenuPic[tRows[i]]) into tFile
+            if tFile is empty then next repeat
+            put Screens.PicSize(tFile, tG) into tFile
+            put item 1 of tFile into tPicW0
+            put item 2 of tFile into tPicH0
+            exit repeat
+         end repeat
+         if tPicW0 is not an integer then
+            put 240 into tPicW0
+            put 160 into tPicH0
+         end if
+      end if
+   end if
    -- as asked, or smaller until it fits the place. "lines auto" shows as many lines as fit and scrolls the rest; "lines 8"
    -- shows 8, smaller if 8 do not fit
    put 1 into tFit
@@ -1073,6 +1117,19 @@ command Screens.BuildMenu pMenu, pCard, pRect, pBack
          put max(tWide, the formattedWidth of tMeasure) into tWide
          put max(tTall, the formattedHeight of tMeasure) into tTall
       end repeat
+      put tWide into tTextW
+      put tPitch into tTextPitch
+      if tPicSide is not "off" then
+         put max(1, round(tPicW0 * tFit)) into tPicW
+         put max(1, round(tPicH0 * tFit)) into tPicH
+         if tPicSide is "above" then
+            put tPitch + tPicH + 4 into tPitch
+            put max(tWide, tPicW) into tWide
+         else
+            put max(tPitch, tPicH + 6) into tPitch
+            put tWide + tPicW + kPicGap into tWide
+         end if
+      end if
       put 0 into tDepth
       if t3D and tVector then put Screens.VectorDepth(tSize) into tDepth
       if t3D and not tVector then put Screens.MenuDepth(tSize) into tDepth
@@ -1104,15 +1161,34 @@ command Screens.BuildMenu pMenu, pCard, pRect, pBack
       default
          put item 1 of pRect + tMargin + (tW - tWide - tDepth) div 2 into tLeft
    end switch
+   -- the words' place in a line: beside or under its picture (s1-10); with no pictures the whole line
+   put 0 into tTextL
+   put 0 into tTextDy
+   if tPicSide is "left" then put tPicW + kPicGap into tTextL
+   if tPicSide is "above" then
+      put (tWide - tTextW) div 2 into tTextL
+      put tPicH + 4 into tTextDy
+   else
+      put (tPitch - tTextPitch) div 2 into tTextDy
+   end if
+   put tPicSide into sMenuGeo["picture"]
+   put tPicW into sMenuGeo["picw"]
+   put tPicH into sMenuGeo["pich"]
+   put tTextW into sMenuGeo["textw"]
+   put tTextL into sMenuGeo["textl"]
+   put tTextDy into sMenuGeo["textdy"]
+   put tTextPitch into sMenuGeo["textpitch"]
+   put tLeft into sMenuGeo["blockleft"]
+   put tWide into sMenuGeo["blockwide"]
    -- what the lines that show need to fill themselves again when the list scrolls
    put tVector into sMenuGeo["vector"]
    put tVec into sMenuGeo["vec"]
    put tSize into sMenuGeo["size"]
    put tLine into sMenuGeo["line"]
    put tSpace into sMenuGeo["space"]
-   put tLeft into sMenuGeo["left"]
+   put tLeft + tTextL into sMenuGeo["left"]
    put tTop into sMenuGeo["top"]
-   put tWide into sMenuGeo["wide"]
+   put tTextW into sMenuGeo["wide"]
    put tPitch into sMenuGeo["pitch"]
    put pMenu["align"] into sMenuGeo["align"]
    -- the lit item stays the lit one as long as it is there, else the nearest; the list stays where it was scrolled to,
@@ -1139,9 +1215,36 @@ command Screens.BuildMenu pMenu, pCard, pRect, pBack
             put the result into tB
             put tB into sMenuSlots[s]["back"][d]
             set the textSize of tB to tSize
-            put tTop + (s - 1) * tPitch + (tPitch - tTall) div 2 + d into tY
-            set the rect of tB to tLeft + d, tY, tLeft + tWide + d, tY + tTall
+            put tTop + (s - 1) * tPitch + tTextDy + (tTextPitch - tTall) div 2 + d into tY
+            set the rect of tB to tLeft + tTextL + d, tY, tLeft + tTextL + tTextW + d, tY + tTall
          end repeat
+      end repeat
+   end if
+   -- a picture and a plain card (shown when the line has no picture) for each line that shows, under its words (s1-10)
+   if tPicSide is not "off" then
+      repeat with s = 1 to tShow
+         put tTop + (s - 1) * tPitch into tY
+         put tLeft into tX
+         if tPicSide is "right" then put tLeft + tTextW + kPicGap into tX
+         if tPicSide is "above" then put tLeft + (tWide - tPicW) div 2 into tX
+         if tPicSide is not "above" then add (tPitch - tPicH) div 2 to tY
+         reset the templateGraphic
+         set the style of the templateGraphic to "rectangle"
+         set the filled of the templateGraphic to false
+         set the lineSize of the templateGraphic to 1
+         set the traversalOn of the templateGraphic to false
+         set the foregroundColor of the templateGraphic to Screens.Darker(pMenu["color"])
+         create graphic ("ScreensMenuCard_s" & s) in tG
+         set the rect of it to tX, tY, tX + tPicW, tY + tPicH
+         put the long id of it into sMenuSlots[s]["card"]
+         reset the templateGraphic
+         reset the templateImage
+         set the traversalOn of the templateImage to false
+         set the lockLoc of the templateImage to true
+         create image ("ScreensMenuPic_s" & s) in tG
+         set the rect of it to tX, tY, tX + tPicW, tY + tPicH
+         put the long id of it into sMenuSlots[s]["pic"]
+         reset the templateImage
       end repeat
    end if
    -- every item as wide as the widest, so align shows; as tall as its letters even when the lines are closer
@@ -1150,8 +1253,8 @@ command Screens.BuildMenu pMenu, pCard, pRect, pBack
       put the result into tB
       put tB into sMenuSlots[s]["front"]
       if not tVector then set the textSize of tB to tSize
-      put tTop + (s - 1) * tPitch + (tPitch - tTall) div 2 into tY
-      set the rect of tB to tLeft, tY, tLeft + tWide, tY + tTall
+      put tTop + (s - 1) * tPitch + tTextDy + (tTextPitch - tTall) div 2 into tY
+      set the rect of tB to tLeft + tTextL, tY, tLeft + tTextL + tTextW, tY + tTall
       if not tVector then next repeat
       -- the letters are lines, under the button that takes the mouse (an unfilled graphic feels it on its lines only). The
       -- button keeps the words, unseen
@@ -1247,6 +1350,8 @@ command Screens.MenuFill
       Screens.MenuDress sMenuRows[sMenuTop + s - 1], sMenuRows[sMenuTop + s - 1] is sMenuLit
    end repeat
    Screens.MenuBarShow
+   if sMenuPlaying > 0 and Screens.MenuSlotOf(sMenuPlaying) is 0 then put 0 into sMenuPlaying
+   Screens.MenuPlaySoon
    unlock screen
 end Screens.MenuFill
 
@@ -1267,13 +1372,14 @@ command Screens.MenuFillSlot pSlot
       set the label of tB to tLabel
       set the visible of tB to tOn
    end repeat
+   Screens.MenuFillPic pSlot, tRow, tOn
    if not sMenuGeo["vector"] then exit Screens.MenuFillSlot
    if tOn then
       put Screens.VectorWord(tLabel, sMenuGeo["size"], sMenuGeo["vec"], sMenuGeo["line"], sMenuGeo["space"]) into tBox
       put sMenuGeo["left"] into tAt
       if sMenuGeo["align"] is "center" then put sMenuGeo["left"] + (sMenuGeo["wide"] - tBox["width"]) div 2 into tAt
       if sMenuGeo["align"] is "right" then put sMenuGeo["left"] + sMenuGeo["wide"] - tBox["width"] into tAt
-      put sMenuGeo["top"] + (pSlot - 1) * sMenuGeo["pitch"] + (sMenuGeo["pitch"] - tBox["height"]) div 2 into tY
+      put sMenuGeo["top"] + (pSlot - 1) * sMenuGeo["pitch"] + sMenuGeo["textdy"] + (sMenuGeo["textpitch"] - tBox["height"]) div 2 into tY
    end if
    put sMenuSlots[pSlot]["lines"] into tB
    set the name of tB to "ScreensMenuLines_" & tRow
@@ -1287,6 +1393,144 @@ command Screens.MenuFillSlot pSlot
    if tOn then set the points of tB to Screens.VectorAt(tBox["back"], tAt, tY)
    set the visible of tB to tOn
 end Screens.MenuFillSlot
+
+-------------------------------------------------------------------- pictures beside the lines (s1-10)
+-- Each line that shows has an image and a plain card. A line shows its still; the lit one plays its GIF once it has stayed
+-- lit kPicWait ms (measured 14 Dec, both engines, no window: a small GIF 1 to 56 ms to load, as the engine unpacks every
+-- picture; 8 stills on a scroll step 1 ms).
+
+command Screens.MenuPictures pFolder
+   put pFolder into sMenuPicDir
+   replace "\" with "/" in sMenuPicDir
+   if sMenuPicDir is not empty and the last char of sMenuPicDir is not "/" then put "/" after sMenuPicDir
+   put empty into sMenuPicFiles
+end Screens.MenuPictures
+
+-- "DotMaze" (in the host's folder), "DotMaze.gif", a full path: its still and its GIF as two lines, either empty when not there.
+-- The still is the .png of the same name; a GIF without one is its own still (held on its first picture)
+function Screens.PictureFiles pValue
+   local tKey, tBase, tStill, tGif
+   put word 1 to -1 of pValue into pValue
+   if pValue is empty then return empty
+   put pValue into tKey
+   if sMenuPicFiles[tKey] is not empty then return sMenuPicFiles[tKey]
+   replace "\" with "/" in pValue
+   if char 1 of pValue is not "/" and char 2 of pValue is not ":" then put sMenuPicDir & pValue into pValue
+   if pValue ends with ".png" or pValue ends with ".jpg" then
+      if there is a file pValue then
+         put pValue into tStill
+      end if
+   else
+      put pValue into tBase
+      if pValue ends with ".gif" then put char 1 to -5 of pValue into tBase
+      if there is a file (tBase & ".gif") then put tBase & ".gif" into tGif
+      if there is a file (tBase & ".png") then put tBase & ".png" into tStill
+      if tStill is empty then put tGif into tStill
+   end if
+   put tStill & return & tGif into sMenuPicFiles[tKey]
+   return sMenuPicFiles[tKey]
+end Screens.PictureFiles
+
+-- a still's own width,height (measured once, on an image that goes again)
+function Screens.PicSize pFile, pGroup
+   local tWas
+   if sMenuPicSize[pFile] is not empty then return sMenuPicSize[pFile]
+   put the lockMessages into tWas
+   set the lockMessages to true
+   reset the templateImage
+   create image "ScreensMenuMeasurePic" in pGroup
+   set the filename of it to pFile
+   put the formattedWidth of it, the formattedHeight of it into sMenuPicSize[pFile]
+   delete it
+   set the lockMessages to tWas
+   if item 1 of sMenuPicSize[pFile] < 1 then put 240, 160 into sMenuPicSize[pFile]
+   return sMenuPicSize[pFile]
+end Screens.PicSize
+
+-- the slot (1 = the top line that shows) a row is in; 0: not showing
+function Screens.MenuSlotOf pRow
+   local i
+   put Screens.MenuIndexOf(pRow) into i
+   if i < 1 or i < sMenuTop or i >= sMenuTop + sMenuShow then return 0
+   return i - sMenuTop + 1
+end Screens.MenuSlotOf
+
+-- the picture of the row a slot shows now: its still, or the plain card; a playing GIF is left playing
+command Screens.MenuFillPic pSlot, pRow, pOn
+   local tP, tC, tFiles
+   put sMenuSlots[pSlot]["pic"] into tP
+   if tP is empty then exit Screens.MenuFillPic
+   put sMenuSlots[pSlot]["card"] into tC
+   if pOn then put Screens.PictureFiles(sMenuPic[pRow]) into tFiles
+   set the name of tP to "ScreensMenuPic_" & pRow
+   set the uScreensLine of tP to pRow
+   set the name of tC to "ScreensMenuCard_" & pRow
+   set the uScreensLine of tC to pRow
+   if line 1 of tFiles is empty then
+      set the visible of tP to false
+      set the visible of tC to pOn
+      if pRow is sMenuPlaying then put 0 into sMenuPlaying
+      exit Screens.MenuFillPic
+   end if
+   set the visible of tC to false
+   if sMenuGrey[pRow] is true then
+      set the blendLevel of tP to 60
+   else
+      set the blendLevel of tP to 0
+   end if
+   if pRow is sMenuPlaying and the filename of tP is line 2 of tFiles then
+      set the visible of tP to true
+      exit Screens.MenuFillPic
+   end if
+   if pRow is sMenuPlaying then put 0 into sMenuPlaying
+   if the filename of tP is not line 1 of tFiles then set the filename of tP to line 1 of tFiles
+   set the repeatCount of tP to 0
+   set the currentFrame of tP to 1
+   set the visible of tP to true
+end Screens.MenuFillPic
+
+-- the lit line's GIF in a moment; the one playing before goes back to its still
+command Screens.MenuPlaySoon
+   if sMenuPlayMsg is not empty then cancel sMenuPlayMsg
+   put empty into sMenuPlayMsg
+   if sMenuPlaying > 0 and sMenuPlaying is sMenuLit then exit Screens.MenuPlaySoon
+   Screens.MenuStopPlay
+   if sMenuGeo["picture"] is empty or sMenuGeo["picture"] is "off" or sMenuLit < 1 then exit Screens.MenuPlaySoon
+   send "Screens.MenuPlayLit" to me in kPicWait milliseconds
+   put the result into sMenuPlayMsg
+end Screens.MenuPlaySoon
+
+command Screens.MenuStopPlay
+   local tSlot, tRow
+   if sMenuPlaying < 1 then exit Screens.MenuStopPlay
+   put sMenuPlaying into tRow
+   put 0 into sMenuPlaying
+   put Screens.MenuSlotOf(tRow) into tSlot
+   if tSlot > 0 then Screens.MenuFillPic tSlot, tRow, sMenuNow["items"][tRow]["label"] is not empty
+end Screens.MenuStopPlay
+
+-- now: the lit line's GIF plays (a grey line's does not)
+command Screens.MenuPlayLit
+   local tSlot, tP, tFile
+   put empty into sMenuPlayMsg
+   if not Screens.MenuShown() or sMenuLit < 1 or sMenuGrey[sMenuLit] is true then exit Screens.MenuPlayLit
+   if sMenuPlaying is sMenuLit then exit Screens.MenuPlayLit
+   Screens.MenuStopPlay
+   put Screens.MenuSlotOf(sMenuLit) into tSlot
+   if tSlot < 1 then exit Screens.MenuPlayLit
+   put sMenuSlots[tSlot]["pic"] into tP
+   if tP is empty or not exists(tP) then exit Screens.MenuPlayLit
+   put line 2 of Screens.PictureFiles(sMenuPic[sMenuLit]) into tFile
+   if tFile is empty then exit Screens.MenuPlayLit
+   if the filename of tP is not tFile then set the filename of tP to tFile
+   set the repeatCount of tP to -1
+   put sMenuLit into sMenuPlaying
+end Screens.MenuPlayLit
+
+function Screens.MenuPlaying
+   if not Screens.MenuShown() then return 0
+   return sMenuPlaying + 0
+end Screens.MenuPlaying
 
 -- the bar's thumb: as long as the part that shows, where it is
 command Screens.MenuBarShow
@@ -1483,11 +1727,12 @@ end Screens.MenuHost
 
 -- pMenu with every such item made into its lines; sMenuSrc and sMenuName say where each line came from
 function Screens.MenuFillLists pMenu
-   local tOut, tN, tItem, tEach, tNames, tAsked, tName, tLabel, i
+   local tOut, tN, tItem, tEach, tNames, tAsked, tName, tLabel, tPic, i
    put pMenu into tOut
    delete variable tOut["items"]
    put empty into sMenuSrc
    put empty into sMenuName
+   put empty into sMenuPic
    put 0 into tN
    repeat with i = 1 to the number of elements of pMenu["items"]
       put pMenu["items"][i] into tItem
@@ -1497,6 +1742,7 @@ function Screens.MenuFillLists pMenu
          add 1 to tN
          put tItem into tOut["items"][tN]
          put i into sMenuSrc[tN]
+         if tItem["label"] is not empty then put Screens.ItemPart(tItem, "picture") into sMenuPic[tN]
          next repeat
       end if
       if tAsked[tEach] is not true then
@@ -1506,6 +1752,8 @@ function Screens.MenuFillLists pMenu
       put tItem["label"] into tLabel
       repeat for each line tName in tNames[tEach]
          set the itemDelimiter to tab
+         -- a name line: the name, then its picture (s1-10)
+         put word 1 to -1 of item 2 of tName into tPic
          put item 1 of tName into tName
          if word 1 to -1 of tName is empty then next repeat
          add 1 to tN
@@ -1518,6 +1766,8 @@ function Screens.MenuFillLists pMenu
          end if
          put i into sMenuSrc[tN]
          put tName into sMenuName[tN]
+         put tPic into sMenuPic[tN]
+         if tPic is empty then put Screens.ItemPart(tItem, "picture") into sMenuPic[tN]
          -- only the first line keeps what was written above the item in the file
          if tLabel is not empty then put empty into tItem["above"]
       end repeat
@@ -1767,6 +2017,7 @@ command Screens.LightMenu pLine
    lock screen
    if tOld > 0 then Screens.MenuDress tOld, false
    Screens.MenuDress pLine, true
+   Screens.MenuPlaySoon
    unlock screen
 end Screens.LightMenu
 
@@ -2309,6 +2560,10 @@ function Screens.MenuText pMenu
             put pMenu["scrollbar"] into tValue
             if tValue is not "off" then put "on" into tValue
             break
+         case "picture"
+            put pMenu["picture"] into tValue
+            if tValue is empty then put "off" into tValue
+            break
          case "style"
             put pMenu["style"] into tValue
             if tValue is empty then put "plain" into tValue
@@ -2493,6 +2748,18 @@ function Screens.MenuCheck pKey, pValue
       case "scrollbar"
          if pValue is among the items of "on,off" then return toLower(pValue)
          return empty
+      case "picture"
+         -- off / left / right / above, and a size if wanted: "left  120,80"
+         if word 1 of pValue is not among the items of "off,left,right,above" then return empty
+         if the number of words of pValue is 1 then return toLower(pValue)
+         put toLower(word 1 of pValue) into tItem
+         put word 2 to -1 of pValue into tOut
+         replace space with empty in tOut
+         if tItem is not among the items of "left,right,above" then return empty
+         if the number of items of tOut is not 2 then return empty
+         if item 1 of tOut is not an integer or item 2 of tOut is not an integer then return empty
+         if item 1 of tOut < 16 or item 1 of tOut > 960 or item 2 of tOut < 16 or item 2 of tOut > 640 then return empty
+         return tItem & "  " & (item 1 of tOut + 0) & comma & (item 2 of tOut + 0)
       case "lines"
          if pValue is "auto" then return "auto"
          if pValue is an integer and pValue >= 1 and pValue <= kMenuLinesMax then return pValue + 0

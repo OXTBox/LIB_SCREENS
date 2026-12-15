@@ -1,0 +1,115 @@
+-- LIB_SCREENS s1-10 (14 Dec 2026): a picture beside every line. "picture left" in the file; a line's picture is its "picture:"
+-- column or the 2nd column of a filled list's name. The lines show stills, the lit line plays its GIF; no picture: a plain card.
+-- The pictures are tiny ones made for the test (fixtures/pictures), never the owner's recordings.
+-- Run: python3 -I ~/projects/OXT-BEYOND/tests/oxt_headless.py --engine both ~/projects/LIB_SCREENS/tests/t100_pictures.txt
+local tP, tC, tG, tA, tT, tR, tF, tMs, tMax, tPic, i
+global gT100Names
+put $HOME & "/projects/LIB_SCREENS/" into tP
+put tP & "tests/fixtures/pictures/" into tF
+try
+   start using stack (tP & "default/lib_screens.livecodescript")
+   create invisible stack "T100"
+   set the rect of stack "T100" to 0, 0, 900, 600
+   set the script of stack "T100" to "function T100.List pKind" & cr & "global gT100Names" & cr & "return gT100Names" & cr & "end T100.List"
+   put the long id of card 1 of stack "T100" into tC
+   set the defaultStack to "T100"
+   ---------------------------------------------------------------- the file
+   put "screen 1" & cr & "letters font" & cr & "font DejaVu Sans" & cr & "size 24" & cr & "item  a  Alpha  picture: Box" & cr & "item  b  Beta  picture: Ring.gif" & cr & "item  c  Gamma" into tT
+   put Screens.ReadMenu(tT) into tA
+   put ck("no picture line: off", tA["picture"], "off") & return after tLog
+   put Screens.NewMenu() into tPic
+   put ck("a new menu: off", tPic["picture"], "off") & return after tLog
+   put ck("written: after scrollbar", Screens.MenuText(tA) contains ("scrollbar    on" & return & "picture      off"), true) & return after tLog
+   set the itemDelimiter to "/"
+   put "left/left|Right/right|above/above|off/off|left 120 , 80/left  120,80|left 120,80/left  120,80|below/|left 5,5/|left 120/|above 960,640/above  960,640" into tT
+   replace "|" with return in tT
+   repeat for each line i in tT
+      put ck("read picture" && quote & item 1 of i & quote, Screens.MenuCheck("picture", item 1 of i), item 2 of i) & return after tLog
+   end repeat
+   set the itemDelimiter to comma
+   put "left" into tA["picture"]
+   put Screens.ReadMenu(Screens.MenuText(tA)) into tPic
+   put ck("written and read back", tPic["picture"], "left") & return after tLog
+   ---------------------------------------------------------------- the files of a picture
+   Screens.MenuPictures tF
+   put ck("a name: its still and its GIF", Screens.PictureFiles("Box"), tF & "Box.png" & cr & tF & "Box.gif") & return after tLog
+   put ck("a GIF with no still is its own", Screens.PictureFiles("Ring.gif"), tF & "Ring.gif" & cr & tF & "Ring.gif") & return after tLog
+   put ck("a still alone", Screens.PictureFiles(tF & "Box.png"), tF & "Box.png" & cr) & return after tLog
+   put ck("not there", Screens.PictureFiles("Nope"), cr) & return after tLog
+   ---------------------------------------------------------------- off: drawn as before
+   put "off" into tA["picture"]
+   Screens.BuildMenu tA, tC, empty, "0,0,0"
+   put the long id of group "ScreensMenu" of tC into tG
+   put the rect of button "ScreensMenu_1" of tG into tR
+   put ck("off: no images", the number of images of tG, 0) & return after tLog
+   ---------------------------------------------------------------- left: the stills, a card, the words beside them
+   put "left" into tA["picture"]
+   Screens.BuildMenu tA, tC, empty, "0,0,0"
+   put the long id of group "ScreensMenu" of tC into tG
+   put ck("one image a line", the number of images of tG, 3) & return after tLog
+   put ck("its size: the first still's", the width of image "ScreensMenuPic_1" of tG & "x" & the height of image "ScreensMenuPic_1" of tG, "60x40") & return after tLog
+   put ck("line 1 shows Box.png", the filename of image "ScreensMenuPic_1" of tG, tF & "Box.png") & return after tLog
+   put ck("line 2 shows Ring.gif, held", the filename of image "ScreensMenuPic_2" of tG & "/" & the repeatCount of image "ScreensMenuPic_2" of tG, tF & "Ring.gif/0") & return after tLog
+   put ck("line 3: no picture, a plain card", the visible of image "ScreensMenuPic_3" of tG & "/" & the visible of graphic "ScreensMenuCard_3" of tG, "false/true") & return after tLog
+   put ck("the words right of the picture", the left of button "ScreensMenu_1" of tG > the right of image "ScreensMenuPic_1" of tG, true) & return after tLog
+   put ck("the picture is a part of its line", Screens.MenuLineOf(the long id of image "ScreensMenuPic_2" of tG), 2) & return after tLog
+   ---------------------------------------------------------------- the lit line plays its GIF
+   put ck("lit: line 1, nothing plays yet", Screens.MenuLit() & "/" & Screens.MenuPlaying(), "1/0") & return after tLog
+   Screens.MenuPlayLit
+   put ck("now line 1 plays Box.gif", Screens.MenuPlaying() & "/" & the filename of image "ScreensMenuPic_1" of tG & "/" & the repeatCount of image "ScreensMenuPic_1" of tG, "1/" & tF & "Box.gif/-1") & return after tLog
+   put ck("a GIF of 3 pictures", the frameCount of image "ScreensMenuPic_1" of tG, 3) & return after tLog
+   Screens.LightMenu 2
+   put ck("light line 2: line 1 back to its still", the filename of image "ScreensMenuPic_1" of tG & "/" & Screens.MenuPlaying(), tF & "Box.png/0") & return after tLog
+   Screens.MenuPlayLit
+   put ck("line 2 plays", Screens.MenuPlaying() & "/" & the repeatCount of image "ScreensMenuPic_2" of tG, "2/-1") & return after tLog
+   Screens.LightMenu 3
+   Screens.MenuPlayLit
+   put ck("line 3 has no GIF: nothing plays", Screens.MenuPlaying() & "/" & the repeatCount of image "ScreensMenuPic_2" of tG, "0/0") & return after tLog
+   ---------------------------------------------------------------- right and above
+   put "right" into tA["picture"]
+   Screens.BuildMenu tA, tC, empty, "0,0,0"
+   put the long id of group "ScreensMenu" of tC into tG
+   put ck("right: the picture right of the words", the left of image "ScreensMenuPic_1" of tG > the right of button "ScreensMenu_1" of tG, true) & return after tLog
+   put "above  90,60" into tA["picture"]
+   Screens.BuildMenu tA, tC, empty, "0,0,0"
+   put the long id of group "ScreensMenu" of tC into tG
+   put ck("above, its own size: the words under it", the width of image "ScreensMenuPic_1" of tG & "x" & the height of image "ScreensMenuPic_1" of tG & "/" & (the top of button "ScreensMenu_1" of tG >= the bottom of image "ScreensMenuPic_1" of tG), "90x60/true") & return after tLog
+   ---------------------------------------------------------------- a filled list with pictures; a long one scrolls, the pictures follow
+   repeat with i = 1 to 40
+      if i mod 3 is 0 then
+         put "Game" && i & return after gT100Names
+      else if i mod 3 is 1 then
+         put "Game" && i & tab & "Box" & return after gT100Names
+      else
+         put "Game" && i & tab & tF & "Ring.gif" & return after gT100Names
+      end if
+   end repeat
+   Screens.MenuHost the long id of stack "T100", empty, empty, "T100.List"
+   put Screens.ReadMenu("screen 1" & cr & "letters font" & cr & "font DejaVu Sans" & cr & "size 24" & cr & "picture left" & cr & "item  g  *  each: game") into tA
+   Screens.ClearMenu tC
+   Screens.BuildMenu tA, tC, empty, "0,0,0"
+   put the long id of group "ScreensMenu" of tC into tG
+   put Screens.MenuRows() into tR
+   put ck("40 lines, a few show, as many images", Screens.MenuRows() < 40 and the number of images of tG is Screens.MenuRows(), true) & return after tLog
+   put ck("line 2's picture from its name line", the filename of image "ScreensMenuPic_2" of tG, tF & "Ring.gif") & return after tLog
+   put ck("line 3: a card", the visible of graphic "ScreensMenuCard_3" of tG, true) & return after tLog
+   put 0 into tMax
+   repeat with i = 1 to 30
+      put the milliseconds into tMs
+      get Screens.MenuKey("down")
+      put max(tMax, the milliseconds - tMs) into tMax
+   end repeat
+   put ck("30 steps down: line 31 lit, its picture beside it", Screens.MenuLit() & "/" & the filename of image ("ScreensMenuPic_31") of tG, "31/" & tF & "Box.png") & return after tLog
+   put ck("a step under 33 ms (worst" && tMax && "ms)", tMax < 33, true) & return after tLog
+   Screens.MenuPlayLit
+   put ck("line 31 plays", Screens.MenuPlaying(), 31) & return after tLog
+   get Screens.MenuKey("end")
+   put ck("End: 40 lit, 31 no longer plays", Screens.MenuLit() & "/" & Screens.MenuPlaying(), "40/0") & return after tLog
+   put ck("as many images as before", the number of images of tG, tR) & return after tLog
+   Screens.ClearMenu tC
+   put ck("cleared: nothing plays", Screens.MenuPlaying(), 0) & return after tLog
+catch tErr
+   put "FAIL threw:" && line 1 to 3 of tErr & return after tLog
+end try
+delete stack "T100"
+return tLog
