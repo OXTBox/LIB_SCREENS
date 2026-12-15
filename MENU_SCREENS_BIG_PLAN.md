@@ -16,7 +16,7 @@ It takes the place of steps 2 to 6 in `MENU_SCREEN_MAKER_PLAN.md`; the design, f
 | s1-22 | **Vector letters, the default** (next, before s1-06) | draw a menu in the games' own wireframe letters, in several styles, with tabs VECTOR / FONT: `VECTOR_TEXT_PLAN.md` | 05 | 180 |
 | s1-06 | **Ready-made actions, grey items** | say what an item does; Continue is grey when there is nothing to continue | 05 | 90 |
 | s1-07 | **Long lists scroll** (built 14 Dec, branch menu-maker-4) | make a menu longer than the screen: keys, wheel and a thin bar move it | 05 | 75 |
-| s1-08 | **Lists that fill themselves** | write one line, "a line for each level", and see it filled | 06, 07 | 75 |
+| s1-08 | **Lists that fill themselves** (built 14 Dec, branch menu-maker-5; written `each: level` in the item's line) | write one line, "a line for each level", and see it filled | 06, 07 | 75 |
 | s1-09 | **Small GIFs of our games** | look at a page of small copies and say if they are good enough | - | 45 |
 | s1-10 | **Pictures beside items** | put a still or a GIF left, right or above an item | 07, 09 | 90 |
 | s1-11 | **GAME LIST, Vibecode3D** | scroll our games with their GIFs, pick one, play it, come back to the list | 06 to 10 | 120 |

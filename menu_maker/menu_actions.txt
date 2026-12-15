@@ -4,6 +4,8 @@
 #   action  its name in a menu file ("do: exit")          the menu it is in   its words there   who does it   what it does
 #   need    its name in a menu file ("needs: saved game")                     its words there   who answers   when the item is grey
 #   page    an action that opens a page of its own: where its file is (below)
+#   list    a kind of list an item can be a line for each of ("each: level", s1-08)   its words   who answers
+#           the grey line when there is none   does a new player have them (Preview Init)   the Maker's made-up names, by commas
 #
 # who:  player  the Game Player, in every game (Player.MenuDo and Player.MenuHas; most are the lines of the three dot menu)
 #       game    each game for itself; no game does it yet
@@ -41,6 +43,8 @@ action  load level      Level editor  Load level      game    A level of your ow
 
 action  back            Pages         Back            later   The page before this one comes back
 
+action  play level      Choose        Play level      player  The level picked in a list of levels plays
+
 need    saved game                    A saved game    game    Grey while there is no saved game
 need    next level                    A next level    game    Grey on the last level
 need    levels                        Levels          player  Grey in a game without levels
@@ -49,3 +53,9 @@ need    controls                      Own controls    player  Grey in a game who
 page    screen options  GUI/Screen_Options   screen_options
 page    sound options   GUI/Sound_Options    sound_options
 page    controls        GUI/Keybind_Editor   keybind_editor
+
+list    level           Levels         player  No levels         yes  Level 1, Level 2, Level 3, Level 4, Level 5, Level 6, Level 7, Level 8, Level 9, Level 10, Level 11, Level 12
+list    character       Characters     game    No characters     yes  Probe, Cone, Squad Leader, Sniper, Pilot, Medic, Scout, Engineer
+list    saved game      Saved games    game    No saved games    no   Slot 1 - Level 3, Slot 2 - Level 7, Slot 3 - Level 12, Autosave - Level 8
+list    high score      High scores    game    No high scores    no   AAA 52000, BIL 48500, OXT 31200, CLD 29950, ZED 12400, NEW 9000
+list    game            Games          player  No games          yes  Dead Days, Dot Maze, Eagle Dive, Fare Dash, Squad Buggy, Corridor Lab, Meadow Marsh, Spell Splat, Photon Ball, Bat Duel, Block City Hustle, Thrmnlra

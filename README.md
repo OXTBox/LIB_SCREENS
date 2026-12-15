@@ -41,6 +41,12 @@ Only the lines that show have controls. Home / End, Page Up / Down, the wheel (`
 list; the lit line always shows. In the Maker: **Lines shown**, under Spacing (Fixed off = auto), and **Scroll bar** On / off
 (`scrollbar  off`: no bar, the keys and the wheel still scroll).
 
+**Lists that fill themselves** (s1-08): `item  levels  Level *  each: level  do: play level  empty: No levels` is a line for each level the
+game names (`*` = the name; no `*`: the name is the words). None: one grey line with the `empty:` words. The host answers with the fourth
+`Screens.MenuHost` function (`Player.MenuList` in the Game Player: levels from uLevels, the rest `<Prefix>.MenuList(kind)`); a pick tells
+the item's line, id, action and the name. Kinds and the Maker's made-up names: the `list` lines of `menu_actions.txt`. In the Maker:
+"and is a line for each", under Preview.
+
 **What an item does and needs** is chosen under the list, for the item the cursor is in, and kept in its line of the file:
 `item  load  Load game  do: load game  needs: saved game`. The choices are the lines of `menu_maker/menu_actions.txt`. No `do:` = the game is told the
 item's id (`easy`). An item whose need is not there is grey: the arrows and the mouse skip it. The Game Player answers with `Player.MenuDo` and
@@ -52,6 +58,6 @@ item's id (`easy`). An item whose need is not there is grey: the arrows and the 
 Tabs: Game | Menu | Overlay, and in Menu Font | Vector. A new menu has **vector letters** (lines our script draws, the same on every computer; see
 `VECTOR_TEXT_PLAN.md`); Font uses a font of this computer, and falls back to vector letters when it is missing.
 
-Tests: `tests/t98_long_lists_scroll.txt`, `tests/t96_actions_grey.txt`, `tests/t97_player_menu_actions.txt`, `tests/t95_fade.txt`, `tests/t94_vector_letters.txt`, `tests/t90_menu_maker_library.txt`, `tests/t91_menu_maker.txt`, `tests/t92_maker_keeps_layout.py`, `tests/t93_game_under_menu.txt` (about 90 s an engine).
+Tests: `tests/t99_lists_fill_themselves.txt`, `tests/t98_long_lists_scroll.txt`, `tests/t96_actions_grey.txt`, `tests/t97_player_menu_actions.txt`, `tests/t95_fade.txt`, `tests/t94_vector_letters.txt`, `tests/t90_menu_maker_library.txt`, `tests/t91_menu_maker.txt`, `tests/t92_maker_keeps_layout.py`, `tests/t93_game_under_menu.txt` (about 90 s an engine).
 
 License: GPL-3.0 (see LICENSE).

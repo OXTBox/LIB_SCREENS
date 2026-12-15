@@ -65,6 +65,9 @@ script "LIB_SCREENS"
 ##                                           file, "name: value" each. Two have a meaning (s1-06): "do: exit", what a pick does
 ##                                           (none: the game is told the item's id), and "needs: saved game", what must be there:
 ##                                           the host says yes or no, and without a yes the item is grey and can't be picked
+##                                           s1-08: "each: level" makes the item a line for each level (the host's list
+##                                           function answers the names; "*" in the words is the name; none: one grey line,
+##                                           "empty: No levels"). "none" true on that grey line
 ##   Screens.ItemPart(pItem, "do")           one of those columns of ["items"][n]; Screens.SetItemPart(pItem, "do", pValue) gives
 ##                                           the item back with it changed (empty: taken out), the other columns as they were
 ##   Screens.NewMenu()                       the starting one
@@ -77,8 +80,12 @@ script "LIB_SCREENS"
 ##   Screens.VectorWord(pText, pSize, pStyle, pLine, pSpace)   the lines of a piece of text in vector letters
 ##   Screens.FadeMenu pValue [, pBack]       only the veil of the menu on the screen: quick enough for a slider over a game
 ##   Screens.ClearMenu pCard                 gone
-##   Screens.MenuHost pTarget, pMessage [, pAsk]   who hears a pick: the message, with the item's line, its id and its "do"; and
-##                                           who is asked what is there: the function pAsk, with a need, true = yes
+##   Screens.MenuHost pTarget, pMessage [, pAsk, pList]   who hears a pick: the message, with the item's line, its id, its "do"
+##                                           and the name of a filled line (s1-08); who is asked what is there: the function pAsk,
+##                                           with a need, true = yes; who answers a list: the function pList, with a kind ("level"),
+##                                           a name a line. Lists are asked when the menu is drawn: a game whose list changed draws
+##                                           it again. Screens.MenuSource(pRow) the item line a row of the picture came from,
+##                                           Screens.MenuName(pRow) its name
 ##   Screens.CheckMenu                       asks again (a game was just saved); Screens.MenuGrey(pLine) true: that item is grey
 ##   Screens.MenuKey(pKey)                   up, down, home, end, pageup, pagedown (names or raw key numbers) move the lit
 ##                                           item, return / enter pick it, wheelup / wheeldown (65309 / 65308) scroll; true: the
@@ -892,6 +899,8 @@ local sMenuNow, sMenuCard, sMenuRows, sMenuFit, sMenuLit      -- the menu on the
 local sMenuTarget, sMenuMsg, sMenuAsk, sMenuBack
 local sMenuGrey, sMenuBackRGB       -- [line] true: what it needs is not there; the colour behind the menu as r,g,b
 local sMenuTop, sMenuShow, sMenuSlots, sMenuGeo   -- s1-07: the first line that shows, how many show, their controls, where
+local sMenuOrig, sMenuSrc, sMenuName, sMenuList   -- s1-08: the menu as written; [row] its item line in it, [row] the name it was
+                                                  -- filled with; the host's function that answers "a line for each"
 
 function Screens.NewMenu
    local tA, tLabel, i
@@ -949,6 +958,8 @@ command Screens.ClearMenu pCard
    put empty into sMenuRows
    put empty into sMenuGrey
    put 0 into sMenuLit
+   put empty into sMenuSrc
+   put empty into sMenuName
    put 1 into sMenuTop
    put 0 into sMenuShow
    put empty into sMenuSlots
@@ -968,9 +979,27 @@ command Screens.DropMenu pCard
 end Screens.DropMenu
 
 command Screens.BuildMenu pMenu, pCard, pRect, pBack
-   local tG, tFont, tStyle, t3D, tSize, tPitch, tRows, tN, tWide, tTall, tDepth, tFree, tW, tH, tTop, tLeft, tFit, tMargin, tY, tWas, tVector, tVec, tLine, tSpace, tBox, tShow, tMeasure, tB, tX, s, d, i
+   local tG, tFont, tStyle, t3D, tSize, tPitch, tRows, tN, tWide, tTall, tDepth, tFree, tW, tH, tTop, tLeft, tFit, tMargin, tY, tWas, tVector, tVec, tLine, tSpace, tBox, tShow, tMeasure, tB, tX, tLitSrc, tLitName, s, d, i
    put empty into sMenuNotes
    if pCard is empty or not exists(pCard) then exit Screens.BuildMenu
+   -- the lists that fill themselves (s1-08): from here on a row is a line of the filled menu. The lit one stays the same item
+   -- and name when the list around it grew or shrank
+   if sMenuLit > 0 then
+      put sMenuSrc[sMenuLit] into tLitSrc
+      put sMenuName[sMenuLit] into tLitName
+   end if
+   put pMenu into sMenuOrig
+   put Screens.MenuFillLists(pMenu) into pMenu
+   if tLitSrc is not empty then
+      repeat with i = the number of elements of pMenu["items"] down to 1
+         if sMenuSrc[i] is tLitSrc and (sMenuName[i] is tLitName or tN is empty) then
+            put i into tN
+            if sMenuName[i] is tLitName then exit repeat
+         end if
+      end repeat
+      if tN is not empty then put tN into sMenuLit
+      put empty into tN
+   end if
    if the number of items of pRect is not 4 then put 0, 0, the width of pCard, the height of pCard into pRect
    put pMenu["letters"] is "vector" into tVector
    if not tVector then put Screens.FontFor(pMenu["font"]) into tFont
@@ -1435,14 +1464,99 @@ end Screens.MenuVeil
 
 -------------------------------------------------------------------- the lit item, keys and picks (s1-05)
 
-command Screens.MenuHost pTarget, pMessage, pAsk
+command Screens.MenuHost pTarget, pMessage, pAsk, pList
    local tNew
    put pTarget is not sMenuTarget or pAsk is not sMenuAsk into tNew
    put pTarget into sMenuTarget
    put pMessage into sMenuMsg
    put pAsk into sMenuAsk
+   -- who answers the lists is asked when the menu is drawn (a new answerer: draw it again)
+   put pList into sMenuList
    if tNew then Screens.CheckMenu
 end Screens.MenuHost
+
+-------------------------------------------------------------------- lists that fill themselves (s1-08)
+-- An item with "each: level" in its line is a line for each level: the host's list function (Screens.MenuHost's fourth) is asked
+-- with "level" and answers with lines, a name each (later columns, tab between: a picture, s1-10). A "*" in the item's words is
+-- the name ("Load *"); without one the name is the words. No names: one grey line, the item's "empty: No saved games" (or
+-- "Nothing here"). The pick tells the item's own line, id and action, and the name.
+
+-- pMenu with every such item made into its lines; sMenuSrc and sMenuName say where each line came from
+function Screens.MenuFillLists pMenu
+   local tOut, tN, tItem, tEach, tNames, tAsked, tName, tLabel, i
+   put pMenu into tOut
+   delete variable tOut["items"]
+   put empty into sMenuSrc
+   put empty into sMenuName
+   put 0 into tN
+   repeat with i = 1 to the number of elements of pMenu["items"]
+      put pMenu["items"][i] into tItem
+      put empty into tEach
+      if tItem["label"] is not empty then put Screens.ItemPart(tItem, "each") into tEach
+      if tEach is empty then
+         add 1 to tN
+         put tItem into tOut["items"][tN]
+         put i into sMenuSrc[tN]
+         next repeat
+      end if
+      if tAsked[tEach] is not true then
+         put Screens.AskList(tEach) into tNames[tEach]
+         put true into tAsked[tEach]
+      end if
+      put tItem["label"] into tLabel
+      repeat for each line tName in tNames[tEach]
+         set the itemDelimiter to tab
+         put item 1 of tName into tName
+         if word 1 to -1 of tName is empty then next repeat
+         add 1 to tN
+         put tItem into tOut["items"][tN]
+         if tLabel contains "*" then
+            put tLabel into tOut["items"][tN]["label"]
+            replace "*" with tName in tOut["items"][tN]["label"]
+         else
+            put tName into tOut["items"][tN]["label"]
+         end if
+         put i into sMenuSrc[tN]
+         put tName into sMenuName[tN]
+         -- only the first line keeps what was written above the item in the file
+         if tLabel is not empty then put empty into tItem["above"]
+      end repeat
+      if sMenuSrc[tN] is not i then
+         add 1 to tN
+         put tItem into tOut["items"][tN]
+         put Screens.ItemPart(tItem, "empty") into tOut["items"][tN]["label"]
+         if tOut["items"][tN]["label"] is empty then put "Nothing here" into tOut["items"][tN]["label"]
+         put true into tOut["items"][tN]["none"]
+         put i into sMenuSrc[tN]
+      end if
+   end repeat
+   return tOut
+end Screens.MenuFillLists
+
+-- the host's names for "each: pKind"; empty: none, or nobody answers
+function Screens.AskList pKind
+   local tErr
+   if sMenuTarget is empty or sMenuList is empty or not exists(sMenuTarget) then return empty
+   try
+      dispatch function sMenuList to sMenuTarget with pKind
+      if it is "handled" then return the result
+   catch tErr
+      put "Asking for the list of" && quote & pKind & quote && "went wrong:" && line 1 of tErr & return after sMenuNotes
+   end try
+   return empty
+end Screens.AskList
+
+-- a row of the menu on the screen: the item line of the menu as written that made it; 0: none
+function Screens.MenuSource pLine
+   if sMenuSrc[pLine] is an integer then return sMenuSrc[pLine]
+   if pLine is an integer and sMenuSrc is empty then return pLine
+   return 0
+end Screens.MenuSource
+
+-- the name a row was filled with; empty: a line of its own
+function Screens.MenuName pLine
+   return sMenuName[pLine]
+end Screens.MenuName
 
 -------------------------------------------------------------------- what an item does and needs, grey items (s1-06)
 
@@ -1540,11 +1654,21 @@ end Screens.DataRelative
 
 -- which items of the page are grey now. The host is asked here and nowhere else: not for every arrow key
 command Screens.AskMenu
-   local tNeed, tHas, tErr, i
+   local tNeed, tHas, tErr, tKnown, i
    put empty into sMenuGrey
    repeat with i = 1 to the number of elements of sMenuRows
+      -- the one line of an empty list (s1-08)
+      if sMenuNow["items"][sMenuRows[i]]["none"] is true then
+         put true into sMenuGrey[sMenuRows[i]]
+         next repeat
+      end if
       put Screens.ItemPart(sMenuNow["items"][sMenuRows[i]], "needs") into tNeed
       if tNeed is empty then next repeat
+      -- the lines of a list all need the same: asked once
+      if tNeed is among the keys of tKnown then
+         if not tKnown[tNeed] then put true into sMenuGrey[sMenuRows[i]]
+         next repeat
+      end if
       put false into tHas
       if sMenuTarget is not empty and sMenuAsk is not empty and exists(sMenuTarget) then
          try
@@ -1554,6 +1678,7 @@ command Screens.AskMenu
             put "Asking for" && quote & tNeed & quote && "went wrong:" && line 1 of tErr & return after sMenuNotes
          end try
       end if
+      put tHas is true into tKnown[tNeed]
       if not tHas then put true into sMenuGrey[sMenuRows[i]]
    end repeat
 end Screens.AskMenu
@@ -1715,11 +1840,13 @@ command Screens.PickMenu pLine
 end Screens.PickMenu
 
 command Screens.TellPick pLine
-   local tNow
+   local tNow, tSrc
    if sMenuTarget is empty or sMenuMsg is empty or not exists(sMenuTarget) then exit Screens.TellPick
-   -- one that was never saved has no id yet: the one it will get
-   put Screens.MenuIds(sMenuNow) into tNow
-   dispatch sMenuMsg to sMenuTarget with pLine, tNow["items"][pLine]["id"], Screens.ItemPart(tNow["items"][pLine], "do")
+   -- one that was never saved has no id yet: the one it will get. A line of a list: its item, and the name (s1-08)
+   put Screens.MenuSource(pLine) into tSrc
+   if tSrc is 0 then exit Screens.TellPick
+   put Screens.MenuIds(sMenuOrig) into tNow
+   dispatch sMenuMsg to sMenuTarget with tSrc, tNow["items"][tSrc]["id"], Screens.ItemPart(tNow["items"][tSrc], "do"), sMenuName[pLine]
 end Screens.TellPick
 
 -- one item in its Normal or its Lit look, or grey: the Normal one, without its colour, shadow and glow. Shadow and glow go on the

@@ -1,0 +1,162 @@
+-- LIB_SCREENS s1-08 (14 Dec 2026): lists that fill themselves. "each: level" in an item's line makes it a line for each level
+-- the host names; none: one grey line ("empty: No levels"); the pick tells the item and the name. The Maker answers with
+-- made-up names; the Game Player with its levels. The owner's own menu files are only read, never written.
+-- Run: python3 -I ~/projects/OXT-BEYOND/tests/oxt_headless.py --engine both ~/projects/LIB_SCREENS/tests/t99_lists_fill_themselves.txt
+local tP, tS, tC, tG, tA, tB, tT, tI, tErr, tOut, tV, tN, tMs, tR, i
+global gT99Names, gT99Said, gT99Asked, gT99Has
+put $HOME & "/projects/LIB_SCREENS/" into tP
+put tP & "tests/_out_t99" into tOut
+if there is not a folder tOut then create folder tOut
+try
+   start using stack (tP & "default/lib_screens.livecodescript")
+   create invisible stack "T99"
+   set the rect of stack "T99" to 0, 0, 900, 600
+   set the script of stack "T99" to "on T99.Pick pLine, pId, pDo, pName" & cr & "global gT99Said" & cr & "put pLine & comma & pId & comma & pDo & comma & pName into gT99Said" & cr & "end T99.Pick" & cr & \
+         "function T99.List pKind" & cr & "global gT99Names, gT99Asked" & cr & "add 1 to gT99Asked[pKind]" & cr & "if pKind is " & quote & "boom" & quote & " then put 1 + " & quote & "x" & quote & " into pKind" & cr & "return gT99Names[pKind]" & cr & "end T99.List" & cr & \
+         "function T99.Has pNeed" & cr & "global gT99Has" & cr & "return pNeed is among the items of gT99Has" & cr & "end T99.Has"
+   put the long id of card 1 of stack "T99" into tC
+   set the defaultStack to "T99"
+   ---------------------------------------------------------------- the file
+   put "screen 1" & cr & "letters font" & cr & "font DejaVu Sans" & cr & "size 30" & cr & "lines 8" & cr & "item  new  New game" & cr & "item  levels  Level *  each: level  do: play level  empty: No levels" & cr & "item  saves  Saves  each: saved game  empty: No saved games" & cr & "gap" & cr & "item  exit  Exit  do: exit" into tT
+   put Screens.ReadMenu(tT) into tA
+   put ck("read: an item with its list", tA["items"][2]["label"] & "/" & Screens.ItemPart(tA["items"][2], "each") & "/" & Screens.ItemPart(tA["items"][2], "empty") & "/" & Screens.ItemPart(tA["items"][3], "each"), "Level */level/No levels/saved game") & return after tLog
+   put Screens.MenuText(tA) into tT
+   put ck("written back the same", Screens.MenuText(Screens.ReadMenu(tT)), tT) & return after tLog
+   put ck("its line", tT contains "Level *             each: level  do: play level  empty: No levels", true) & return after tLog
+   ---------------------------------------------------------------- nobody answers: one grey line each
+   Screens.ClearMenu tC
+   Screens.MenuHost empty, empty
+   Screens.BuildMenu tA, tC, empty, "0,0,0"
+   put the long id of group "ScreensMenu" of tC into tG
+   put ck("no host: New game, No levels, No saved games, gap, Exit", T99.Labels(tG), "New game|No levels|No saved games||Exit") & return after tLog
+   put ck("the empty lines are grey, the arrows skip them", Screens.MenuGrey(2) & Screens.MenuGrey(3) & "/" & Screens.MenuNext(1, 1), "truetrue/5") & return after tLog
+   put ck("they come from their item's line", Screens.MenuSource(2) & Screens.MenuSource(3) & Screens.MenuSource(5) & "/" & Screens.MenuName(2), "235/") & return after tLog
+   put ck("the menu as written is not changed", the number of elements of tA["items"] & "/" & tA["items"][2]["label"], "5/Level *") & return after tLog
+   ---------------------------------------------------------------- a host with names
+   put empty into gT99Asked
+   put "Level 1" & cr & "Level 2" & cr & "Level 3" into gT99Names["level"]
+   put "Monday" & tab & "pic.gif" & cr & "Tuesday" into gT99Names["saved game"]
+   Screens.ClearMenu tC
+   Screens.MenuHost the long id of stack "T99", "T99.Pick", "T99.Has", "T99.List"
+   Screens.BuildMenu tA, tC, empty, "0,0,0"
+   put the long id of group "ScreensMenu" of tC into tG
+   put ck("filled: * is the name; without *, the name; later columns are not words", T99.Labels(tG), "New game|Level Level 1|Level Level 2|Level Level 3|Monday|Tuesday||Exit") & return after tLog
+   put ck("each list asked once", gT99Asked["level"] & "/" & gT99Asked["saved game"], "1/1") & return after tLog
+   put ck("rows and where they came from", Screens.MenuSource(3) & "," & Screens.MenuName(3) & "/" & Screens.MenuSource(6) & "," & Screens.MenuName(6) & "/" & Screens.MenuSource(8), "2,Level 2/3,Tuesday/5") & return after tLog
+   put ck("all lit-able, none grey", Screens.MenuGrey(3) & Screens.MenuGrey(6) & "/" & Screens.MenuNext(1, 1) & Screens.MenuNext(4, 1), "falsefalse/25") & return after tLog
+   Screens.PickMenu 3
+   wait 20 milliseconds with messages
+   put ck("a pick: the item's line, its id, its action, and the name", gT99Said, "2,levels,play level,Level 2") & return after tLog
+   Screens.PickMenu 8
+   wait 20 milliseconds with messages
+   put ck("a line of its own after a list: its own line, no name", gT99Said, "5,exit,exit,") & return after tLog
+   -- the list grows: the lit one stays the same name
+   Screens.LightMenu 4
+   put "Level 0" & cr & "Level 1" & cr & "Level 2" & cr & "Level 3" into gT99Names["level"]
+   Screens.BuildMenu tA, tC, empty, "0,0,0"
+   put ck("the list grew: Level 3 still lit (now row 5)", Screens.MenuLit() & "/" & Screens.MenuName(Screens.MenuLit()), "5/Level 3") & return after tLog
+   put "Level 1" into gT99Names["level"]
+   Screens.BuildMenu tA, tC, empty, "0,0,0"
+   put ck("Level 3 gone: a line of the same list lit", Screens.MenuSource(Screens.MenuLit()) & "/" & Screens.MenuName(Screens.MenuLit()), "2/Level 1") & return after tLog
+   -- needs: every line of the list needs the same, asked once
+   put "each: saved game" & tab & "needs: key" into tA["items"][3]["rest"]
+   put empty into gT99Has
+   Screens.BuildMenu tA, tC, empty, "0,0,0"
+   put ck("a list that needs something missing: its lines grey", Screens.MenuGrey(3) & Screens.MenuGrey(4) & "/" & Screens.MenuNext(2, 1), "truetrue/6") & return after tLog
+   -- a host that breaks
+   put "each: boom" into tA["items"][3]["rest"]
+   Screens.BuildMenu tA, tC, empty, "0,0,0"
+   put ck("a list that goes wrong: said, and one grey line", (Screens.MenuNotes() contains ("list of" && quote & "boom")) & "/" & T99.Labels(the long id of group "ScreensMenu" of tC), "true/New game|Level Level 1|Nothing here||Exit") & return after tLog
+   ---------------------------------------------------------------- 300 names: the controls of 8 lines
+   repeat with i = 1 to 300
+      put "Level" && i & cr after tV
+   end repeat
+   put tV into gT99Names["level"]
+   put "each: saved game" into tA["items"][3]["rest"]
+   Screens.ClearMenu tC
+   put the milliseconds into tMs
+   Screens.BuildMenu tA, tC, empty, "0,0,0"
+   put the milliseconds - tMs into tMs
+   put ck("300 levels: 8 lines show, the controls of 8 and the bar", Screens.MenuRows() & "/" & the number of controls of group "ScreensMenu" of tC, "8/10") & return after tLog
+   put "INFO 300 filled lines built in" && tMs && "ms" & return after tLog
+   get Screens.MenuKey("end")
+   put ck("End: Exit, at the bottom", Screens.MenuLit() & "/" & Screens.MenuSource(Screens.MenuLit()) & "/" & Screens.MenuTop(), "305/5/298") & return after tLog
+   Screens.ClearMenu tC
+   Screens.MenuHost empty, empty
+   ---------------------------------------------------------------- the owner's menus: read and drawn, nothing written
+   repeat for each item tI in "Antack_Main_Menu,Example,Phlorescent_Main_Menu,Stencil_Main_Menu,Scrolling_2_Lines_Main_Menu"
+      if there is not a file (tP & "Data/Default/MyGame/Screens/" & tI & ".txt") then next repeat
+      put url ("binfile:" & tP & "Data/Default/MyGame/Screens/" & tI & ".txt") into tT
+      put Screens.LoadMenu(tP & "Data/Default/MyGame/Screens/" & tI & ".txt") into tB
+      Screens.BuildMenu tB, tC, empty, "0,0,0"
+      put ck("the owner's" && tI & ": draws, every line its own", tB["error"] & "/" & (Screens.MenuRows() > 0) & "/" & (Screens.MenuSource(1) is 1), "/true/true") & return after tLog
+      put ck("the owner's" && tI & ": the file untouched", url ("binfile:" & tP & "Data/Default/MyGame/Screens/" & tI & ".txt") is tT, true) & return after tLog
+      Screens.ClearMenu tC
+   end repeat
+   ---------------------------------------------------------------- the Maker
+   go invisible stack (tP & "menu_maker/Menu_Screen_Maker.livecode")
+   put "Menu_Screen_Maker" into tS
+   set the defaultStack to tS
+   put the long id of card "Maker" of stack tS into tC
+   put ck("the Each button, under Preview", (there is a button "Each" of tC) & "/" & the rect of button "Each" of tC & "/" & the label of button "Each" of tC, "true/255,510,397,534/One line  v") & return after tLog
+   dispatch "Mk.ListTyped" to stack tS with "Continue" & cr & "Load" & cr & "Exit"
+   dispatch "Mk.GoLine" to stack tS with 2
+   dispatch "Mk.Picked" to stack tS with "each", "!cSaved games"
+   put T99.F("Mk.Menu", tS) into tA
+   put ck("Saved games chosen: each and its grey line's words", Screens.ItemPart(tA["items"][2], "each") & "/" & Screens.ItemPart(tA["items"][2], "empty") & "/" & the label of button "Each" of tC, "saved game/No saved games/Saved games  v") & return after tLog
+   dispatch "Mk.There" to stack tS with false
+   put ck("Preview Init: a new player has none: one grey line", T99.Labels(the long id of group "ScreensMenu" of tC), "Continue|No saved games|Exit") & return after tLog
+   dispatch "Mk.There" to stack tS with true
+   put ck("Preview Active: the made-up saved games", T99.Labels(the long id of group "ScreensMenu" of tC), "Continue|Slot 1 - Level 3|Slot 2 - Level 7|Slot 3 - Level 12|Autosave - Level 8|Exit") & return after tLog
+   dispatch "Mk.PicturePicked" to stack tS with 2, "load", empty, "Slot 2 - Level 7"
+   put ck("a pick of one says so, and which list", field "Status" of tC contains "Picked: Slot 2 - Level 7 (a line for each saved game)", true) & return after tLog
+   dispatch "Mk.FillList" to stack tS
+   put ck("the list field still shows one line for it", the number of lines of field "List" of tC & "/" & line 2 of field "List" of tC, "3/Load") & return after tLog
+   dispatch "Mk.Picked" to stack tS with "each", "Levels"
+   put T99.F("Mk.Menu", tS) into tA
+   put ck("another kind: its own grey words; 14 lines, 10 show", Screens.ItemPart(tA["items"][2], "each") & "/" & Screens.ItemPart(tA["items"][2], "empty") & "/" & Screens.MenuRows() & "/" & (there is a graphic "ScreensBar" of group "ScreensMenu" of tC), "level/No levels/10/true") & return after tLog
+   put ck("12 made-up levels, all in the picture's list", the number of elements of tA["items"] & "/" & (T99.Labels(the long id of group "ScreensMenu" of tC) contains "Level 1|Level 2"), "3/true") & return after tLog
+   dispatch "Mk.Picked" to stack tS with "each", "One line"
+   put T99.F("Mk.Menu", tS) into tA
+   put ck("One line again: each and empty gone", tA["items"][2]["rest"] & "/" & T99.Labels(the long id of group "ScreensMenu" of tC), "/Continue|Load|Exit") & return after tLog
+   -- a typed line above the list keeps it on its item
+   dispatch "Mk.Picked" to stack tS with "each", "Characters"
+   dispatch "Mk.ListTyped" to stack tS with "Title" & cr & "Continue" & cr & "Load" & cr & "Exit"
+   put T99.F("Mk.Menu", tS) into tA
+   put ck("a line typed above: the list stays on its item", Screens.ItemPart(tA["items"][3], "each") & "/" & tA["items"][3]["label"], "character/Load") & return after tLog
+   put ck("the About words fit", T99.AboutFits(tS), true) & return after tLog
+catch tErr
+   put "FAIL threw:" && tErr & return after tLog
+end try
+if there is a stack "T99" then delete stack "T99"
+return tLog
+--HANDLERS--
+-- the words of every line that shows, top to bottom, | between; a gap is empty
+function T99.Labels pG
+   local tOut, tRows, i, tB
+   repeat with i = 1 to the number of buttons of pG
+      put the long id of button i of pG into tB
+      if the short name of tB begins with "ScreensMenuBack" then next repeat
+      put the top of tB & tab & the label of tB & return after tRows
+   end repeat
+   set the itemDelimiter to tab
+   sort lines of tRows numeric by item 1 of each
+   repeat for each line tB in tRows
+      put item 2 of tB & "|" after tOut
+   end repeat
+   return char 1 to -2 of tOut
+end T99.Labels
+
+function T99.F pName, pStack
+   dispatch function pName to stack pStack
+   return the result
+end T99.F
+
+function T99.AboutFits pStack
+   local tWas
+   put the short name of this card of stack pStack into tWas
+   go card "About" of stack pStack
+   get the formattedHeight of field "AboutText" of card "About" of stack pStack <= the height of field "AboutText" of card "About" of stack pStack
+   go card tWas of stack pStack
+   return it
+end T99.AboutFits

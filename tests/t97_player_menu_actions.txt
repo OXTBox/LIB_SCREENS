@@ -6,7 +6,9 @@ put true into gNoMouse
 put $HOME & "/projects/" into tP
 start using stack (tP & "xt3D_Raylib_Livecode_Bridge/testbench/vibe_engine_xt3d.livecodescript")
 put "on Game.OnStart" & cr & "global gT97" & cr & "put " & quote & "start;" & quote & " after gT97" & cr & "end Game.OnStart" & cr & "on Game.OnUpdate" & cr & "end Game.OnUpdate" & cr & \
-      "on T97.MenuPick pId, pDo" & cr & "global gT97" & cr & "if pId is " & quote & "odd" & quote & " then pass T97.MenuPick" & cr & "put pId & comma & pDo & " & quote & ";" & quote & " after gT97" & cr & "end T97.MenuPick" & cr & \
+      "on T97.MenuPick pId, pDo, pName" & cr & "global gT97" & cr & "if pId is " & quote & "odd" & quote & " then pass T97.MenuPick" & cr & "put pId & comma & pDo & pName & " & quote & ";" & quote & " after gT97" & cr & "end T97.MenuPick" & cr & \
+      "on T97.StartLevel pLevel" & cr & "global gT97" & cr & "put " & quote & "level " & quote & " & pLevel & " & quote & ";" & quote & " after gT97" & cr & "end T97.StartLevel" & cr & \
+      "function T97.MenuList pKind" & cr & "if pKind is " & quote & "character" & quote & " then return " & quote & "Probe" & quote & " & cr & " & quote & "Cone" & quote & cr & "return empty" & cr & "end T97.MenuList" & cr & \
       "function T97.MenuHas pNeed" & cr & "return pNeed is " & quote & "saved game" & quote & cr & "end T97.MenuHas" into tGame
 create invisible stack "Play T97"
 set the script of stack "Play T97" to textDecode(url ("binfile:" & tP & "LIB_DEV/livecode/game_player.livecodescript"), "UTF-8")
@@ -77,6 +79,29 @@ try
    put ck("Screen: its page comes later, said", T97.Shown(tC, "The screen page comes in a later step"), true) & return after tLog
    dispatch "Player.MenuDo" to tS with 1, "x", "fly"
    put ck("an unknown action goes to the game", gT97 contains "x,fly;", true) & return after tLog
+   ---------------------------------------------------------------- lists that fill themselves (s1-08)
+   put Screens.ReadMenu("screen 1" & cr & "item  lev  Level *  each: level  do: play level" & cr & "item  who  *  each: character" & cr & "item  saves  Saves  each: saved game  empty: No saved games") into tA
+   Screens.MenuHost tS, "Player.MenuDo", "Player.MenuHas", "Player.MenuList"
+   Screens.ClearMenu tC
+   Screens.BuildMenu tA, tC
+   put empty into tN
+   repeat with i = 1 to 5
+      put the label of button ("ScreensMenu_" & i) of group "ScreensMenu" of tC & "|" after tN
+   end repeat
+   put ck("levels from the player (uLevels 2), characters from the game, no saved games", tN, "Level Level 1|Level Level 2|Probe|Cone|No saved games|") & return after tLog
+   put empty into gT97
+   T97.Pick 2
+   -- with the loading screen the level starts behind it, a moment later
+   repeat 60 times
+      if gT97 contains "level 2;" then exit repeat
+      wait 50 milliseconds with messages
+   end repeat
+   dispatch "Player.StopTimer" to tS
+   put ck("a level picked: that level plays", gT97 contains "level 2;", true) & return after tLog
+   put empty into gT97
+   T97.Pick 4
+   put ck("a character picked: the game hears its id and the name", gT97, "who,Cone;") & return after tLog
+   Screens.ClearMenu tC
    set the uPrefix of stack "Play T97" to empty
    dispatch "Player.MenuDo" to tS with 1, "x", "fly"
    put ck("a game without a prefix: said", T97.Shown(tC, "This game has no answer to" && quote & "fly" & quote), true) & return after tLog

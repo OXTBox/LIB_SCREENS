@@ -18,6 +18,9 @@
 ##        Escape stops and starts it. The status line says its frames a second: the test of effects over a moving game
 ##        Fade (s1-24), under the list: how strongly a veil in the background's colour lies over the game, under the menu. It is
 ##        kept with the menu; the library draws it
+## EACH   under Preview (s1-08): an item can be a line for each level, saved game, character... ("each: level"). The kinds
+##        are the "list" lines of menu_actions.txt; the Maker answers for the game with their made-up names (Init: what a
+##        new player has). In the list field it stays one line
 ## ITEM   under the list (s1-06): what the item in the cursor's line does when it is picked, and what it needs. The choices are the
 ##        lines of menu_actions.txt beside this file. Nothing chosen: the game is told the item's name. Preview Init / Active: how the
 ##        picture shows the items that need something (the Maker answers for the game here). Nothing ever happens in the picture
@@ -125,7 +128,7 @@ function Mk.UseScreens
       try
          put Screens.NewMenu() into tMenu
          -- the newest thing in it: an older copy has no such handler
-         if Screens.PageNames("a", "b", empty) is ("a/default_b_card.livecode" & return & "a/default_b_group.livecodescript") and Screens.MenuGrey(0) is false and tMenu["fade"] is not empty and tMenu["scrollbar"] is not empty then return empty
+         if Screens.PageNames("a", "b", empty) is ("a/default_b_card.livecode" & return & "a/default_b_group.livecodescript") and Screens.MenuGrey(0) is false and tMenu["fade"] is not empty and tMenu["scrollbar"] is not empty and Screens.MenuName(0) is empty then return empty
       catch tErr
       end try
       stop using stack "LIB_SCREENS"
@@ -312,6 +315,7 @@ command Mk.AddNew
    if "preview" is not among the items of the uMakerParts of me then Mk.AddPreview
    if "lines" is not among the items of the uMakerParts of me then Mk.AddLines
    if "scrollbar" is not among the items of the uMakerParts of me then Mk.AddScrollBar
+   if "each" is not among the items of the uMakerParts of me then Mk.AddEach
    -- the About words are the script's, not the layout: always this script's own
    if there is a field "AboutText" of card "About" of me then
       if the text of field "AboutText" of card "About" of me is not Mk.AboutWords() then set the text of field "AboutText" of card "About" of me to Mk.AboutWords()
@@ -608,6 +612,38 @@ command Mk.AddScrollBar
    Mk.PartDone "scrollbar"
 end Mk.AddScrollBar
 
+-- a line for each level, saved game... (s1-08): under Preview, which was free; made as Does and Needs are
+command Mk.AddEach
+   local tWas, tG
+   put the long id of card "Maker" of me into tG
+   if there is a group "Menu_Properties_Group" of tG then
+      set the defaultStack to the short name of me
+      lock screen
+      put the lockMessages into tWas
+      set the lockMessages to true
+      put the long id of group "Menu_Properties_Group" of tG into tG
+      Mk.Template "field"
+      set the opaque of the templateField to false
+      set the showBorder of the templateField to false
+      set the lockText of the templateField to true
+      set the traversalOn of the templateField to false
+      set the textColor of the templateField to kDim
+      create field "L_Each" in tG
+      set the rect of field "L_Each" of tG to 255, 486, 397, 508
+      set the text of field "L_Each" of tG to "and is a line for each"
+      Mk.Template "button"
+      create button "Each" in tG
+      set the rect of button "Each" of tG to 255, 510, 397, 534
+      set the label of button "Each" of tG to "One line  v"
+      set the toolTip of button "Each" of tG to "One line, or a line for each level, saved game, character... that the game has (made-up ones here)"
+      reset the templateField
+      reset the templateButton
+      set the lockMessages to tWas
+      unlock screen
+   end if
+   Mk.PartDone "each"
+end Mk.AddEach
+
 -- the owner, 14 Dec: "Missing / There" was not clear: a look of the picture, not a setting. The words only, nothing moves
 command Mk.AddPreview
    local tG, tWas
@@ -723,7 +759,7 @@ function Mk.AboutWords
          "-  Up and Down in the Font, Size, Line height and Lines shown boxes step through them" & return & \
          "-  The open tab is what the menu uses: Vector (letters made of lines, the same everywhere) or Font (this computer's)" & return & \
          "-  Normal / Lit says which look Color, Shadow and Glow change; Lit is the item you are on" & return & \
-         "-  Under the list: what the item the cursor is in does, and what it needs (missing: it is grey, and skipped)" & return & \
+         "-  Under the list: what the cursor's item does, needs (missing: grey, skipped), and if it is a line for each level, save..." & return & \
          "-  In the picture: mouse or arrows move the lit item, a click or Enter picks it; a long list scrolls (wheel, Page keys, bar)" & return & \
          "-  The Game tab (or File > Load... > Game) plays one of our games under the menu; Escape stops and starts it, (no game) takes it away" & return & \
          "-  Fade, under the list of games, lays a veil between the game and the menu; it is saved with the menu" & return & \
@@ -1076,7 +1112,7 @@ end Mk.SelectLine
 command Mk.Show
    local tItem
    lock screen
-   Screens.MenuHost the long id of me, "Mk.PicturePicked", "Mk.Has"
+   Screens.MenuHost the long id of me, "Mk.PicturePicked", "Mk.Has", "Mk.ListOf"
    Screens.BuildMenu sMenu, sC, the rect of graphic "Picture" of sC, Mk.Back()
    Mk.ShowLetters
    Mk.PutField "Font", sMenu["font"]
@@ -1178,11 +1214,37 @@ command Mk.ChooseColor pWhat
    Mk.SetColor pWhat, it
 end Mk.ChooseColor
 
--- the library tells us what was picked in the picture. Nothing happens here but saying so
-command Mk.PicturePicked pLine
-   put "Picked:" && sMenu["items"][pLine]["label"] & "." && Mk.DoesText(pLine) into sSay
+-- the library tells us what was picked in the picture: the item's line in the list, and the name of a line of a list.
+-- Nothing happens here but saying so
+command Mk.PicturePicked pLine, pId, pDo, pName
+   if pName is empty then
+      put "Picked:" && sMenu["items"][pLine]["label"] & "." && Mk.DoesText(pLine) into sSay
+   else
+      put "Picked:" && pName && "(a line for each" && Mk.PartOf(pLine, "each") & ")." && Mk.DoesText(pLine) into sSay
+   end if
    Mk.ShowStatus
 end Mk.PicturePicked
+
+-- the library asks for the picture: the names of a list (s1-08). The Maker answers for the game with the made-up names of
+-- menu_actions.txt; Preview Init: what a new player has (no saved games, no high scores)
+function Mk.ListOf pKind
+   local tChoice, tOut, tName, i
+   set the itemDelimiter to tab
+   put Mk.Choice("list", pKind) into tChoice
+   if tChoice is empty then
+      repeat with i = 1 to 8
+         put pKind && i & return after tOut
+      end repeat
+      return char 1 to -2 of tOut
+   end if
+   if sThere is not true and item 5 of tChoice is "no" then return empty
+   put item 6 of tChoice into tChoice
+   set the itemDelimiter to comma
+   repeat for each item tName in tChoice
+      put word 1 to -1 of tName & return after tOut
+   end repeat
+   return char 1 to -2 of tOut
+end Mk.ListOf
 
 -------------------------------------------------------------------- what an item does and needs (s1-06)
 
@@ -1263,9 +1325,9 @@ end Mk.Has
 command Mk.There pOn
    put pOn into sThere
    put empty into sSay
-   Screens.CheckMenu
+   -- drawn again: the lists are asked too (Init: a new player has no saved games)
+   Mk.Show
    Mk.ShowDoes
-   Mk.ShowStatus
 end Mk.There
 
 -- pPart "do" or "needs" of the item the cursor is in; pValue empty: none
@@ -1274,6 +1336,7 @@ command Mk.SetPart pPart, pValue
    put Screens.SetItemPart(sMenu["items"][sLine], pPart, pValue) into sMenu["items"][sLine]
    put sMenu["items"][sLine]["label"] & "." && Mk.DoesText(sLine) into sSay
    if pPart is "needs" then put sMenu["items"][sLine]["label"] & "." && Mk.NeedsText(sLine) into sSay
+   if pPart is "each" then put sMenu["items"][sLine]["label"] & "." && Mk.EachSays(sLine) into sSay
    Mk.Show
 end Mk.SetPart
 
@@ -1302,9 +1365,51 @@ command Mk.ShowDoes
    Mk.PutField "L_Does", tName && "does"
    set the label of button "Does" of sC to tDoes & "  v"
    if there is a button "Needs" of sC then set the label of button "Needs" of sC to tNeeds & "  v"
+   if there is a button "Each" of sC then set the label of button "Each" of sC to Mk.EachText(sLine) & "  v"
    Mk.Light "There_no", sThere is not true
    Mk.Light "There_yes", sThere is true
 end Mk.ShowDoes
+
+-- "One line" or the words of the list's kind ("Levels")
+function Mk.EachText pLine
+   local tEach
+   set the itemDelimiter to tab
+   if not Mk.IsItem(pLine) then return "-"
+   put Mk.PartOf(pLine, "each") into tEach
+   if tEach is empty then return "One line"
+   if Mk.Choice("list", tEach) is empty then return tEach
+   return item 2 of Mk.Choice("list", tEach)
+end Mk.EachText
+
+function Mk.EachMenu
+   local tOut, tLine, tNow
+   set the itemDelimiter to tab
+   put Mk.PartOf(sLine, "each") into tNow
+   put Mk.Tick(tNow is empty) & "One line" & return & "-" into tOut
+   repeat for each line tLine in Mk.Choices("list")
+      put return & Mk.Tick(item 1 of tLine is tNow) & item 2 of tLine after tOut
+   end repeat
+   return tOut
+end Mk.EachMenu
+
+-- what a line for each is, as a sentence
+function Mk.EachSays pLine
+   local tEach, tChoice
+   set the itemDelimiter to tab
+   put Mk.PartOf(pLine, "each") into tEach
+   if tEach is empty then return "One line of its own"
+   put Mk.Choice("list", tEach) into tChoice
+   if tChoice is empty then return "A line for each" && tEach & ": no game knows that list"
+   if item 3 of tChoice is "player" then return "A line for each" && tEach && "(the Game Player answers; made-up names here). None:" && quote & Mk.EmptyOf(pLine) & quote
+   return "A line for each" && tEach && "(the game answers, none does yet; made-up names here). None:" && quote & Mk.EmptyOf(pLine) & quote
+end Mk.EachSays
+
+function Mk.EmptyOf pLine
+   local tEmpty
+   put Mk.PartOf(pLine, "empty") into tEmpty
+   if tEmpty is empty then return "Nothing here"
+   return tEmpty
+end Mk.EmptyOf
 
 function Mk.Tick pOn
    if pOn then return "!c"
@@ -1356,6 +1461,22 @@ command Mk.PartPicked pPart, pItem
    set the itemDelimiter to tab
    if pItem begins with "Its page file|" then
       Mk.PagePicked char (the number of chars of "Its page file|" + 1) to -1 of pItem
+      exit Mk.PartPicked
+   end if
+   if pPart is "each" then
+      -- the grey line's words come with the kind; a hand-written one stays
+      if not Mk.IsItem(sLine) then exit Mk.PartPicked
+      repeat for each line tLine in Mk.Choices("list")
+         if item 2 of tLine is pItem then put item 1 of tLine into tValue
+      end repeat
+      if Mk.Choice("list", Mk.PartOf(sLine, "each")) is not empty and Mk.PartOf(sLine, "empty") is item 4 of Mk.Choice("list", Mk.PartOf(sLine, "each")) then
+         put Screens.SetItemPart(sMenu["items"][sLine], "empty", empty) into sMenu["items"][sLine]
+      end if
+      if tValue is not empty and Mk.PartOf(sLine, "empty") is empty then
+         put Screens.SetItemPart(sMenu["items"][sLine], "empty", item 4 of Mk.Choice("list", tValue)) into sMenu["items"][sLine]
+      end if
+      if tValue is empty then put Screens.SetItemPart(sMenu["items"][sLine], "empty", empty) into sMenu["items"][sLine]
+      Mk.SetPart "each", tValue
       exit Mk.PartPicked
    end if
    if pPart is "do" then
@@ -1449,7 +1570,9 @@ command Mk.PartMenu pButton
       Mk.ShowStatus
       exit Mk.PartMenu
    end if
-   if pButton is "Does" then
+   if pButton is "Each" then
+      Mk.Popup "each", Mk.EachMenu(), "Each"
+   else if pButton is "Does" then
       Mk.Popup "do", Mk.DoesMenu(), "Does"
    else
       Mk.Popup "needs", Mk.NeedsMenu(), "Needs"
@@ -1692,6 +1815,7 @@ on mouseUp pButton
          break
       case "Does"
       case "Needs"
+      case "Each"
          Mk.PartMenu tName
          break
       case "There_no"
@@ -1787,10 +1911,17 @@ on mouseUp pButton
    end switch
 end mouseUp
 
+-- pLine: a row of the picture (with lists filled in, not the list's line: Screens.MenuSource says which that is)
 command Mk.PictureClick pLine
+   local tSrc
    focus on nothing
-   if Screens.MenuGrey(pLine) then
-      put sMenu["items"][pLine]["label"] && "is grey, so it can't be picked:" && Mk.NeedsText(pLine) into sSay
+   put Screens.MenuSource(pLine) into tSrc
+   if Screens.MenuGrey(pLine) and tSrc > 0 then
+      if Screens.MenuName(pLine) is empty and Mk.PartOf(tSrc, "each") is not empty then
+         put sMenu["items"][tSrc]["label"] && "is a line for each" && Mk.PartOf(tSrc, "each") & ": there are none (Preview Init), so one grey line shows" into sSay
+      else
+         put sMenu["items"][tSrc]["label"] && "is grey, so it can't be picked:" && Mk.NeedsText(tSrc) into sSay
+      end if
       Mk.ShowStatus
    end if
    Screens.PickMenu pLine
@@ -2311,7 +2442,7 @@ command Mk.Picked pFor, pItem
       replace "!c" with empty in pItem
       replace "!n" with empty in pItem
       Mk.Set "vector style", pItem
-   else if pFor is "do" or pFor is "needs" then
+   else if pFor is "do" or pFor is "needs" or pFor is "each" then
       replace "!c" with empty in pItem
       replace "!n" with empty in pItem
       Mk.PartPicked pFor, pItem
