@@ -119,6 +119,9 @@ small changes. These are made another way, straight from the originals; s1-09 is
 
 - **s1-09, small GIFs** (14 Dec; the owner picked "thin": lines widened a little, then halved): `LIB_GIF/python/small_gifs.py`, copies in
   `LIB_GIF/GIF_LOGS/GIF_SMALL_12_14_2026-0001/games` (never in git), a still `.png` beside each.
+- **s1-11, GAMES** (14 Dec, built on `menu-maker-7`, waits for the owner's look): `games/Vibecode3D_Play_GameList.livecodescript`, `GAMES_menu.txt`,
+  `GameList.exe`. 62 games with pictures, Left / Right a style, a pick plays in the same program and the list comes back lit on it
+  (tried live with two games). Kept out of LIB_GAMES (everything that walks it would meet it). 3 lines show at 240 x 160.
 - **s1-10, pictures beside items** (14 Dec, built on `menu-maker-6`, waits for the owner's look): `picture left` (right, above, a size) in
   the file; stills on the lines, the lit line's GIF plays after 150 ms; plain card when none. Maker: "Pictures" right of Scroll bar.
   At 240 x 160, 3 lines show on a 600 high picture. Measured live: scroll step 13 ms worst, lit GIF 30 ms.
