@@ -108,8 +108,27 @@ try
    put ck("as many images as before", the number of images of tG, tR) & return after tLog
    Screens.ClearMenu tC
    put ck("cleared: nothing plays", Screens.MenuPlaying(), 0) & return after tLog
+   ---------------------------------------------------------------- the Maker: one button, once, where it was free
+   go invisible stack (tP & "menu_maker/Menu_Screen_Maker.livecode")
+   put the long id of button "Pictures" of card "Maker" of stack "Menu_Screen_Maker" into tPic
+   put ck("the Maker's Pictures button", the rect of tPic & "/" & the label of tPic, "140,502,250,526/Pictures  Off  v") & return after tLog
+   send "Mk.SetPictureSide Left" to card "Maker" of stack "Menu_Screen_Maker"
+   put T100.F("Mk.Menu", "Menu_Screen_Maker") into tA
+   put ck("Left: in the menu and on the button", tA["picture"] & "/" & the label of tPic, "left/Pictures  Left  v") & return after tLog
+   put ck("the Maker's made-up games name their pictures", line 1 of T100.F("Mk.ListOf", "Menu_Screen_Maker", "game"), "Dead Days" & tab & "DeadDays") & return after tLog
+   put "INFO the Maker's pictures on this PC:" && T100.F("Mk.PictureFolder", "Menu_Screen_Maker") & return after tLog
+   delete stack "Menu_Screen_Maker"
 catch tErr
    put "FAIL threw:" && line 1 to 3 of tErr & return after tLog
 end try
 delete stack "T100"
 return tLog
+--HANDLERS--
+function T100.F pName, pStack, pArg
+   if pArg is empty then
+      dispatch function pName to card "Maker" of stack pStack
+   else
+      dispatch function pName to card "Maker" of stack pStack with pArg
+   end if
+   return the result
+end T100.F

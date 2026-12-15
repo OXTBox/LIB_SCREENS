@@ -21,6 +21,9 @@
 ## EACH   under Preview (s1-08): an item can be a line for each level, saved game, character... ("each: level"). The kinds
 ##        are the "list" lines of menu_actions.txt; the Maker answers for the game with their made-up names (Init: what a
 ##        new player has). In the list field it stays one line
+## PICTURES  right of Scroll bar (s1-10): a picture Left / Right / Above every line, or Off; "This line's picture..." picks the
+##        line's own. The made-up games show our small GIFs when this PC has them (LIB_GIF/GIF_LOGS, the newest GIF_SMALL_
+##        log; never in git): stills on the lines, the lit line's GIF plays. A line with none gets a plain card
 ## ITEM   under the list (s1-06): what the item in the cursor's line does when it is picked, and what it needs. The choices are the
 ##        lines of menu_actions.txt beside this file. Nothing chosen: the game is told the item's name. Preview Init / Active: how the
 ##        picture shows the items that need something (the Maker answers for the game here). Nothing ever happens in the picture
@@ -71,6 +74,7 @@ local sSay          -- the last thing done, shown above the picture
 local sPopupFor
 local sGame, sGameFrom, sGameSays      -- the game under the menu, what steers it, how it goes
 local sRuns         -- [game] the recording of the owner's play that steers it (LIB_GIF/RUNNER_LOGS)
+local sPicDir       -- our small GIFs (s1-10): their folder, "none": this PC has none
 local sLibsBefore   -- the libraries in use before the first game
 local sActions      -- the lines of menu_actions.txt, tab between the columns
 local sThere        -- true: the picture shows items as if what they need is there; else grey
@@ -128,7 +132,7 @@ function Mk.UseScreens
       try
          put Screens.NewMenu() into tMenu
          -- the newest thing in it: an older copy has no such handler
-         if Screens.PageNames("a", "b", empty) is ("a/default_b_card.livecode" & return & "a/default_b_group.livecodescript") and Screens.MenuGrey(0) is false and tMenu["fade"] is not empty and tMenu["scrollbar"] is not empty and Screens.MenuName(0) is empty then return empty
+         if Screens.PageNames("a", "b", empty) is ("a/default_b_card.livecode" & return & "a/default_b_group.livecodescript") and Screens.MenuGrey(0) is false and tMenu["fade"] is not empty and tMenu["scrollbar"] is not empty and Screens.MenuName(0) is empty and tMenu["picture"] is "off" then return empty
       catch tErr
       end try
       stop using stack "LIB_SCREENS"
@@ -316,6 +320,7 @@ command Mk.AddNew
    if "lines" is not among the items of the uMakerParts of me then Mk.AddLines
    if "scrollbar" is not among the items of the uMakerParts of me then Mk.AddScrollBar
    if "each" is not among the items of the uMakerParts of me then Mk.AddEach
+   if "pictures" is not among the items of the uMakerParts of me then Mk.AddPictures
    -- the About words are the script's, not the layout: always this script's own
    if there is a field "AboutText" of card "About" of me then
       if the text of field "AboutText" of card "About" of me is not Mk.AboutWords() then set the text of field "AboutText" of card "About" of me to Mk.AboutWords()
@@ -611,6 +616,28 @@ command Mk.AddScrollBar
    end if
    Mk.PartDone "scrollbar"
 end Mk.AddScrollBar
+
+-- pictures beside the lines (s1-10): right of Scroll bar's On, which was free
+command Mk.AddPictures
+   local tWas, tG
+   put the long id of card "Maker" of me into tG
+   if there is a group "Menu_Properties_Group" of tG then
+      set the defaultStack to the short name of me
+      lock screen
+      put the lockMessages into tWas
+      set the lockMessages to true
+      put the long id of group "Menu_Properties_Group" of tG into tG
+      Mk.Template "button"
+      create button "Pictures" in tG
+      set the rect of button "Pictures" of tG to 140, 502, 250, 526
+      set the label of button "Pictures" of tG to "Pictures  Off  v"
+      set the toolTip of button "Pictures" of tG to "A picture beside every line: left, right or above. The lit line's GIF plays"
+      reset the templateButton
+      set the lockMessages to tWas
+      unlock screen
+   end if
+   Mk.PartDone "pictures"
+end Mk.AddPictures
 
 -- a line for each level, saved game... (s1-08): under Preview, which was free; made as Does and Needs are
 command Mk.AddEach
@@ -1113,6 +1140,7 @@ command Mk.Show
    local tItem
    lock screen
    Screens.MenuHost the long id of me, "Mk.PicturePicked", "Mk.Has", "Mk.ListOf"
+   Screens.MenuPictures Mk.PictureFolder()
    Screens.BuildMenu sMenu, sC, the rect of graphic "Picture" of sC, Mk.Back()
    Mk.ShowLetters
    Mk.PutField "Font", sMenu["font"]
@@ -1134,6 +1162,7 @@ command Mk.Show
    Mk.PutField "Lines", Mk.BoxValue("Lines")
    Mk.Light "LinesFixed", sMenu["lines"] is an integer
    Mk.Light "ScrollBarOn", sMenu["scrollbar"] is not "off"
+   if there is a button "Pictures" of sC then set the label of button "Pictures" of sC to "Pictures  " & Mk.PictureSide() & "  v"
    if there is a field "Lines" of sC then
       if sMenu["lines"] is an integer then
          set the textColor of field "Lines" of sC to kText
@@ -1241,10 +1270,118 @@ function Mk.ListOf pKind
    put item 6 of tChoice into tChoice
    set the itemDelimiter to comma
    repeat for each item tName in tChoice
-      put word 1 to -1 of tName & return after tOut
+      put word 1 to -1 of tName into tName
+      -- a game's picture: its name without spaces, in our small GIFs (s1-10)
+      if pKind is "game" then
+         put tName & tab into tName
+         put tName after tOut
+         replace space with empty in tName
+         replace tab with empty in tName
+      end if
+      put tName & return after tOut
    end repeat
    return char 1 to -2 of tOut
 end Mk.ListOf
+
+-------------------------------------------------------------------- pictures beside the lines (s1-10)
+
+-- Off, Left, Right or Above
+function Mk.PictureSide
+   local tSide
+   put word 1 of sMenu["picture"] into tSide
+   if tSide is not among the items of "left,right,above" then return "Off"
+   return toUpper(char 1 of tSide) & char 2 to -1 of tSide
+end Mk.PictureSide
+
+function Mk.PictureMenu
+   local tOut, tSide
+   repeat for each item tSide in "Off,Left,Right,Above"
+      put Mk.Tick(Mk.PictureSide() is tSide) & tSide & return after tOut
+   end repeat
+   put "-" & return & "This line's picture..." & return & "No picture for this line" after tOut
+   return tOut
+end Mk.PictureMenu
+
+command Mk.PicturePick pItem
+   local tFile
+   switch pItem
+      case "This line's picture..."
+         if not Mk.IsItem(sLine) then
+            put "Put the cursor in an item's line first" into sSay
+            Mk.ShowStatus
+            exit Mk.PicturePick
+         end if
+         answer file "A picture for" && sMenu["items"][sLine]["label"] & ": a GIF or a PNG" with type "Pictures|gif,png,jpg|"
+         if it is empty then exit Mk.PicturePick
+         Mk.SetLinePicture it
+         break
+      case "No picture for this line"
+         Mk.SetLinePicture empty
+         break
+      default
+         Mk.SetPictureSide pItem
+   end switch
+end Mk.PicturePick
+
+-- the menu's picture side; a size written by hand stays
+command Mk.SetPictureSide pSide
+   local tSize
+   put toLower(pSide) into pSide
+   if pSide is not among the items of "off,left,right,above" then exit Mk.SetPictureSide
+   put word 2 of sMenu["picture"] into tSize
+   if pSide is not "off" and tSize is not empty then put "  " & tSize after pSide
+   Mk.Set "picture", pSide
+end Mk.SetPictureSide
+
+-- the line the cursor is in gets its own picture (a file; one in the pictures folder is written by its name only)
+command Mk.SetLinePicture pFile
+   local tDir
+   if not Mk.IsItem(sLine) then exit Mk.SetLinePicture
+   put Mk.PictureFolder() into tDir
+   if tDir is not empty and pFile begins with (tDir & "/") then put char length(tDir) + 2 to -1 of pFile into pFile
+   if pFile ends with ".png" and Screens.PictureFiles(pFile) is not empty then put char 1 to -5 of pFile into pFile
+   Mk.SetPart "picture", pFile
+   if sMenu["picture"] is "off" or sMenu["picture"] is empty then
+      Mk.SetPictureSide "left"
+   else
+      Mk.Show
+   end if
+   if pFile is empty then
+      put sMenu["items"][sLine]["label"] & ": no picture of its own (a plain card)" into sSay
+   else
+      put sMenu["items"][sLine]["label"] & ": picture" && pFile into sSay
+   end if
+   Mk.ShowStatus
+end Mk.SetLinePicture
+
+-- our small GIFs, on this PC only: the games folder of the newest LIB_GIF/GIF_LOGS/GIF_SMALL_ log; empty: none
+function Mk.PictureFolder
+   local tLogs, tF, tBest
+   if sPicDir is not empty then
+      if sPicDir is "none" then return empty
+      return sPicDir
+   end if
+   put Mk.Folder() into tLogs
+   set the itemDelimiter to "/"
+   put item 1 to -3 of tLogs & "/LIB_GIF/GIF_LOGS" into tLogs
+   put "none" into sPicDir
+   if there is not a folder tLogs then return empty
+   repeat for each line tF in folders(tLogs)
+      if tF begins with "GIF_SMALL_" and there is a folder (tLogs & "/" & tF & "/games") and Mk.LogStamp(tF) > Mk.LogStamp(tBest) then put tF into tBest
+   end repeat
+   if tBest is empty then return empty
+   put tLogs & "/" & tBest & "/games" into sPicDir
+   return sPicDir
+end Mk.PictureFolder
+
+-- GIF_SMALL_12_14_2026-0001 as 202612140001, to find the newest
+function Mk.LogStamp pName
+   if pName is empty then return 0
+   set the itemDelimiter to "_"
+   put item 3 to -1 of pName into pName
+   replace "-" with "_" in pName
+   return item 3 of pName & item 1 of pName & item 2 of pName & item 4 of pName
+end Mk.LogStamp
 
 -------------------------------------------------------------------- what an item does and needs (s1-06)
 
@@ -1817,6 +1954,9 @@ on mouseUp pButton
       case "Needs"
       case "Each"
          Mk.PartMenu tName
+         break
+      case "Pictures"
+         Mk.Popup "picture", Mk.PictureMenu(), "Pictures"
          break
       case "There_no"
          Mk.There false
@@ -2446,6 +2586,10 @@ command Mk.Picked pFor, pItem
       replace "!c" with empty in pItem
       replace "!n" with empty in pItem
       Mk.PartPicked pFor, pItem
+   else if pFor is "picture" then
+      replace "!c" with empty in pItem
+      replace "!n" with empty in pItem
+      Mk.PicturePick pItem
    else
       Mk.FilePick pItem
    end if
