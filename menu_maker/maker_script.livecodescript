@@ -51,7 +51,8 @@ constant kMkSizeMin = 6       -- as in lib_screens
 constant kMkSizeMax = 200
 constant kMkHeightMax = 400
 constant kMkEffectMax = 40
-constant kBoxes = "Size,Height,Font,Size_Shadow,Size_Glow,VectorFont,LineWidth,Spacing"
+constant kBoxes = "Size,Height,Font,Size_Shadow,Size_Glow,VectorFont,LineWidth,Spacing,Lines"
+constant kMkLinesMax = 99      -- as in lib_screens
 constant kMkLineMax = 12       -- as in lib_screens
 constant kMkSpaceMax = 60
 
@@ -122,7 +123,7 @@ function Mk.UseScreens
       try
          put Screens.NewMenu() into tMenu
          -- the newest thing in it: an older copy has no such handler
-         if Screens.PageNames("a", "b", empty) is ("a/default_b_card.livecode" & return & "a/default_b_group.livecodescript") and Screens.MenuGrey(0) is false and tMenu["fade"] is not empty then return empty
+         if Screens.PageNames("a", "b", empty) is ("a/default_b_card.livecode" & return & "a/default_b_group.livecodescript") and Screens.MenuGrey(0) is false and tMenu["fade"] is not empty and tMenu["lines"] is not empty then return empty
       catch tErr
       end try
       stop using stack "LIB_SCREENS"
@@ -307,6 +308,11 @@ command Mk.AddNew
    if "fade" is not among the items of the uMakerParts of me then Mk.AddFade
    if "does" is not among the items of the uMakerParts of me then Mk.AddDoes
    if "preview" is not among the items of the uMakerParts of me then Mk.AddPreview
+   if "lines" is not among the items of the uMakerParts of me then Mk.AddLines
+   -- the About words are the script's, not the layout: always this script's own
+   if there is a field "AboutText" of card "About" of me then
+      if the text of field "AboutText" of card "About" of me is not Mk.AboutWords() then set the text of field "AboutText" of card "About" of me to Mk.AboutWords()
+   end if
 end Mk.AddNew
 
 command Mk.PartDone pPart
@@ -519,6 +525,53 @@ command Mk.AddDoes
    Mk.PartDone "does"
 end Mk.AddDoes
 
+-- how many lines show (s1-07): a row under the line width and spacing, which was free; made as Line height is: the number,
+-- - and +, Fixed (off: as many as fit, the rest scroll)
+command Mk.AddLines
+   local tWas, tG, tLine
+   put the long id of card "Maker" of me into tG
+   if there is a group "Menu_Properties_Group" of tG then
+      set the defaultStack to the short name of me
+      lock screen
+      put the lockMessages into tWas
+      set the lockMessages to true
+      put the long id of group "Menu_Properties_Group" of tG into tG
+      Mk.Template "field"
+      set the opaque of the templateField to false
+      set the showBorder of the templateField to false
+      set the lockText of the templateField to true
+      set the traversalOn of the templateField to false
+      set the textColor of the templateField to kDim
+      set the textAlign of the templateField to "right"
+      create field "L_Lines" in tG
+      set the rect of field "L_Lines" of tG to 14, 472, 94, 496
+      set the text of field "L_Lines" of tG to "Lines shown"
+      Mk.Template "field"
+      create field "Lines" in tG
+      set the rect of field "Lines" of tG to 100, 472, 152, 496
+      set the toolTip of field "Lines" of tG to "How many lines show at once; a longer list scrolls. Up / Down steps it"
+      repeat for each line tLine in "LinesLess,-,156,Fewer (Shift: 10)" & return & "LinesMore,+,178,More (Shift: 10)"
+         Mk.Template "button"
+         create button (item 1 of tLine) in tG
+         set the rect of button (item 1 of tLine) of tG to item 3 of tLine, 472, item 3 of tLine + 22, 496
+         set the label of button (item 1 of tLine) of tG to item 2 of tLine
+         set the toolTip of button (item 1 of tLine) of tG to item 4 of tLine
+      end repeat
+      Mk.Template "button"
+      set the textSize of the templateButton to 11
+      create button "LinesFixed" in tG
+      set the rect of button "LinesFixed" of tG to 204, 472, 244, 496
+      set the label of button "LinesFixed" of tG to "Fixed"
+      set the toolTip of button "LinesFixed" of tG to "On: always this many. Off: as many as fit, the rest scroll"
+      reset the templateField
+      reset the templateButton
+      if there is a card "About" of me then set the text of field "AboutText" of card "About" of me to Mk.AboutWords()
+      set the lockMessages to tWas
+      unlock screen
+   end if
+   Mk.PartDone "lines"
+end Mk.AddLines
+
 -- the owner, 14 Dec: "Missing / There" was not clear: a look of the picture, not a setting. The words only, nothing moves
 command Mk.AddPreview
    local tG, tWas
@@ -631,11 +684,11 @@ function Mk.AboutWords
          "Makes the menus a game shows on its screen: type the list, pick the look, see it at the size the game shows it, save it." & return & return & \
          "-  Type in the list: a line is an item, an empty line is a gap" & return & \
          "-  ^ v above it move the line the cursor is in. Tab indents it: a page of the item above (those pages come later)" & return & \
-         "-  Up and Down in the Font, Size and Line height boxes step through them" & return & \
+         "-  Up and Down in the Font, Size, Line height and Lines shown boxes step through them" & return & \
          "-  The open tab is what the menu uses: Vector (letters made of lines, the same everywhere) or Font (this computer's)" & return & \
          "-  Normal / Lit says which look Color, Shadow and Glow change; Lit is the item you are on" & return & \
          "-  Under the list: what the item the cursor is in does, and what it needs (missing: it is grey, and skipped)" & return & \
-         "-  In the picture: the mouse or the arrow keys move the lit item, a click or Enter picks it" & return & \
+         "-  In the picture: mouse or arrows move the lit item, a click or Enter picks it; a long list scrolls (wheel, Page keys, bar)" & return & \
          "-  The Game tab (or File > Load... > Game) plays one of our games under the menu; Escape stops and starts it, (no game) takes it away" & return & \
          "-  Fade, under the list of games, lays a veil between the game and the menu; it is saved with the menu" & return & \
          "-  File > Save keeps it as a text file you can also edit by hand (Ctrl S; Ctrl O loads, Ctrl N starts over)" & return & return & \
@@ -1006,6 +1059,15 @@ command Mk.Show
       Mk.Light "Align_" & tItem, tItem is sMenu["align"]
    end repeat
    set the label of button "Anchor" of sC to sMenu["anchor"] && "  v"
+   Mk.PutField "Lines", Mk.BoxValue("Lines")
+   Mk.Light "LinesFixed", sMenu["lines"] is an integer
+   if there is a field "Lines" of sC then
+      if sMenu["lines"] is an integer then
+         set the textColor of field "Lines" of sC to kText
+      else
+         set the textColor of field "Lines" of sC to kDim
+      end if
+   end if
    Mk.ShowLook
    Mk.ShowFade
    Mk.ShowLine
@@ -1437,6 +1499,9 @@ command Mk.Step pName, pBy
       case "LineWidth"
          Mk.Set "line width", max(1, min(kMkLineMax, sMenu["line width"] + pBy))
          break
+      case "Lines"
+         Mk.Set "lines", max(1, min(kMkLinesMax, Mk.BoxValue("Lines") + pBy))
+         break
       case "Spacing"
          Mk.Set "letter spacing", max(0, min(kMkSpaceMax, sMenu["letter spacing"] + pBy))
          break
@@ -1467,6 +1532,10 @@ function Mk.BoxValue pName
          return sMenu["line width"]
       case "Spacing"
          return sMenu["letter spacing"]
+      case "Lines"
+         -- fixed: the number asked for; else how many show now
+         if sMenu["lines"] is an integer then return sMenu["lines"]
+         return max(1, Screens.MenuRows())
       case "Size_Shadow"
       case "Size_Glow"
          return Screens.MenuPart(sMenu[sLook & char 6 to -1 of pName], "size")
@@ -1487,6 +1556,13 @@ command Mk.BoxTyped pName, pText, pDone
          break
       case "Spacing"
          Mk.Set "letter spacing", pText
+         break
+      case "Lines"
+         -- leaving the box untouched does not fix it
+         if pDone is true and pText is Mk.BoxValue("Lines") and sMenu["lines"] is not an integer then break
+         if pText is empty then put "auto" into pText
+         if pDone is not true and pText is "auto" then break
+         Mk.Set "lines", pText
          break
       case "Height"
          -- leaving the box untouched does not fix the height
@@ -1619,6 +1695,20 @@ on mouseUp pButton
          end if
          set the text of field "Height" of sC to Mk.BoxValue("Height")
          break
+      case "LinesLess"
+         Mk.Step "Lines", - tBy
+         break
+      case "LinesMore"
+         Mk.Step "Lines", tBy
+         break
+      case "LinesFixed"
+         if sMenu["lines"] is an integer then
+            Mk.Set "lines", "auto"
+         else
+            Mk.Set "lines", Mk.BoxValue("Lines")
+         end if
+         set the text of field "Lines" of sC to Mk.BoxValue("Lines")
+         break
       case "LineUp"
          Mk.MoveLine -1
          Mk.SelectLine
@@ -1635,7 +1725,7 @@ on mouseUp pButton
             -- the arrow keys go to the picture from here on. A moment later: leaving a box can make the picture anew, and
             -- this click's own button with it
             send "Mk.PictureClick" && Screens.MenuLineOf(the long id of the target) to me in 0 milliseconds
-         else if tName is among the items of "Picture,ScreensVeil" or tName begins with "UG_" then
+         else if tName is among the items of "Picture,ScreensVeil,ScreensBar,ScreensBarThumb" or tName begins with "UG_" then
             focus on nothing
          else if tName begins with "Look_" then
             Mk.Look char 6 to -1 of tName
@@ -1661,6 +1751,17 @@ command Mk.PictureClick pLine
    end if
    Screens.PickMenu pLine
 end Mk.PictureClick
+
+-- the menu's thin bar (s1-07): click or drag, that part of the list shows
+on mouseDown pButton
+   if sC is empty or pButton is not 1 or the short name of the target is not among the items of "ScreensBar,ScreensBarThumb" then pass mouseDown
+   focus on nothing
+   Screens.MenuBarAt the mouseV
+   repeat while the mouse is down
+      Screens.MenuBarAt the mouseV
+      wait 15 milliseconds with messages
+   end repeat
+end mouseDown
 
 on mouseEnter
    if sC is not empty and the short name of the target begins with "ScreensMenu" then
@@ -1812,6 +1913,13 @@ end escapeKey
 
 -- with a game loaded the engine is in the message path: its Escape would end the game, its Caps Lock turn its view with the mouse
 on rawKeyDown pKey
+   -- Home, End, Page Up / Down go to the picture as the arrows do; the wheel when the mouse is over it (s1-07)
+   if pKey is among the items of "65360,65367,65365,65366" and Mk.KeysToPicture() then
+      if Screens.MenuKey(pKey) then exit rawKeyDown
+   end if
+   if pKey is among the items of "65308,65309" and sC is not empty and the short name of this card of me is "Maker" then
+      if the mouseLoc is within the rect of graphic "Picture" of sC and Screens.MenuKey(pKey) then exit rawKeyDown
+   end if
    if sGame is not empty and pKey is 65509 then exit rawKeyDown
    if sGame is not empty and pKey is 65307 then
       escapeKey

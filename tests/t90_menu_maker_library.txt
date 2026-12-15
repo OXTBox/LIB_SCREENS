@@ -71,10 +71,20 @@ try
    put ck("3D: the first control is the deepest copy, the last an item", the short name of control 1 of tG && the short name of control 24 of tG, "ScreensMenuBack_1_3 ScreensMenu_6") & return after tLog
    put ck("3D: a step down and right", (the left of button "ScreensMenuBack_1_2" of tG - the left of button "ScreensMenu_1" of tG) & "/" & (the top of button "ScreensMenuBack_1_2" of tG - the top of button "ScreensMenu_1" of tG), "2/2") & return after tLog
    -- a place it does not fit in
+   -- "lines 6": all six show, smaller (s1-07: without it the list scrolls, below)
+   put 6 into tA["lines"]
    Screens.BuildMenu tA, tC, "10,10,310,210"
    put the long id of group "ScreensMenu" of tC into tG
    put ck("small place: all inside", the top of button "ScreensMenu_1" of tG >= 10 and the bottom of button "ScreensMenu_6" of tG <= 210 and the left of button "ScreensMenu_1" of tG >= 10 and the right of button "ScreensMenu_1" of tG <= 310, true) & return after tLog
    put ck("small place: it says so", Screens.MenuNotes() begins with "Too big", true) & return after tLog
+   put "auto" into tA["lines"]
+   Screens.BuildMenu tA, tC, "10,10,310,210"
+   put the long id of group "ScreensMenu" of tC into tG
+   put 0 into tE
+   repeat with i = 1 to the number of buttons of tG
+      if the visible of button i of tG and (the top of button i of tG < 10 or the bottom of button i of tG > 210) then add 1 to tE
+   end repeat
+   put ck("small place, lines auto: as many as fit at line height 80 (2 lines, 3D: 8 buttons), the rest scroll", Screens.MenuRows() & "/" & the number of buttons of tG & "/" & (there is a graphic "ScreensBar" of tG) & "/" & tE & "/" & (Screens.MenuNotes() contains "Too big"), "2/8/true/0/false") & return after tLog
    put "a very long line of words that can never fit on a card this wide at this size" into tA["items"][3]["label"]
    Screens.BuildMenu tA, tC
    put the long id of group "ScreensMenu" of tC into tG
@@ -99,7 +109,7 @@ try
    put Screens.SetMenuList(tA, "Continue" & return & "Sound" & return & tab & "Music up" & return & tab & "Music up" & return & return & "Über" & return & "Save As...") into tA
    put Screens.MenuText(tA) into tT
    put tT & return into url ("binfile:" & tOut & "/shown.txt")
-   put ckText("file: ids", line 19 to 25 of tT, \
+   put ckText("file: ids", line 20 to 26 of tT, \
          "item         continue            Continue" & return & \
          "item         sound               Sound" & return & \
          "item         sound/musicup       Music up" & return & \

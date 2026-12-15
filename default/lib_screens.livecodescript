@@ -59,6 +59,7 @@ script "LIB_SCREENS"
 ##   ["color"] r,g,b   ["shadow"] ["glow"] "r,g,b  size n", with "  off" after it when it is not drawn
 ##   ["lit color"] ["lit shadow"] ["lit glow"]   the same three for the lit item: the one the arrows or the mouse are on
 ##   ["fade"] 0..100: how strongly a veil lies over the game, under the menu (s1-24; 0: there is none)
+##   ["lines"] auto: as many lines show as fit, the rest scroll; 1..99: that many show (smaller when they don't fit) (s1-07)
 ##   ["items"][n] ["label"] ["id"] ["level"] (1 = a line of the page of the item above) ["rest"]: its other columns in the
 ##                                           file, "name: value" each. Two have a meaning (s1-06): "do: exit", what a pick does
 ##                                           (none: the game is told the item's id), and "needs: saved game", what must be there:
@@ -68,7 +69,9 @@ script "LIB_SCREENS"
 ##   Screens.NewMenu()                       the starting one
 ##   Screens.BuildMenu pMenu, pCard [, pRect, pBack]  draws it in group "ScreensMenu", inside pRect (empty: the whole card);
 ##                                           pBack: the colour behind it, for the veil (empty: the card's own);
-##                                           smaller when it would not fit. Screens.MenuNotes() says what to know
+##                                           smaller when it would not be wide enough. Screens.MenuNotes() says what to know.
+##                                           Only the lines that show have controls (a list of 300 makes as many as one of 10);
+##                                           a scroll gives them their new items. A longer list gets a thin bar, "ScreensBar"
 ##                                           letters "font" and none of its fonts here: vector letters, Plain
 ##   Screens.VectorWord(pText, pSize, pStyle, pLine, pSpace)   the lines of a piece of text in vector letters
 ##   Screens.FadeMenu pValue [, pBack]       only the veil of the menu on the screen: quick enough for a slider over a game
@@ -76,8 +79,11 @@ script "LIB_SCREENS"
 ##   Screens.MenuHost pTarget, pMessage [, pAsk]   who hears a pick: the message, with the item's line, its id and its "do"; and
 ##                                           who is asked what is there: the function pAsk, with a need, true = yes
 ##   Screens.CheckMenu                       asks again (a game was just saved); Screens.MenuGrey(pLine) true: that item is grey
-##   Screens.MenuKey(pKey)                   up, down, home, end (names or raw key numbers) move the lit item, return / enter
-##                                           pick it; true: the key was for the menu
+##   Screens.MenuKey(pKey)                   up, down, home, end, pageup, pagedown (names or raw key numbers) move the lit
+##                                           item, return / enter pick it, wheelup / wheeldown (65309 / 65308) scroll; true: the
+##                                           key was for the menu. The lit item always shows
+##   Screens.MenuScroll pBy / Screens.MenuScrollTo pTop / Screens.MenuBarAt pY   scroll (the host's wheel and bar drag);
+##                                           Screens.MenuTop() the first line that shows, Screens.MenuRows() how many show
 ##   Screens.LightMenu pLine                 this item is lit (the host's mouseEnter); Screens.MenuLit() says which, 0: none
 ##   Screens.MenuLineOf(pControl)            the line a control of the picture belongs to, 0: none
 ##   Screens.PickMenu pLine                  as if picked; the host hears it a moment later (it may take the menu down)
@@ -868,7 +874,7 @@ end Screens.GlowStep
 
 -------------------------------------------------------------------- menu screens from a file (s1-03 step 1)
 
-constant kMenuKeys = "screen,letters,anchor,font,vector style,size,style,align,line height,line width,letter spacing,color,shadow,glow,lit color,lit shadow,lit glow,fade,item,gap"
+constant kMenuKeys = "screen,letters,anchor,font,vector style,size,style,align,line height,line width,letter spacing,color,shadow,glow,lit color,lit shadow,lit glow,fade,lines,item,gap"
 constant kMenuEffectMax = 40
 constant kMenuAnchors = "Top Left,Top Center,Top Right,Center Left,Center,Center Right,Bottom Left,Bottom Center,Bottom Right"
 constant kMenuStyles = "bold,italic,underline,3d"
@@ -878,11 +884,13 @@ constant kMenuHeightMax = 400
 constant kVectorStyles = "Plain,Wide,Tall,Dotted,Broken"
 constant kMenuLineMax = 12        -- how thick a vector letter's lines can be
 constant kMenuSpaceMax = 60       -- and how far apart its letters
+constant kMenuLinesMax = 99       -- "lines": how many show at once (s1-07)
 
 local sFonts, sMenuNotes
 local sMenuNow, sMenuCard, sMenuRows, sMenuFit, sMenuLit      -- the menu on the screen: one at a time
 local sMenuTarget, sMenuMsg, sMenuAsk, sMenuBack
 local sMenuGrey, sMenuBackRGB       -- [line] true: what it needs is not there; the colour behind the menu as r,g,b
+local sMenuTop, sMenuShow, sMenuSlots, sMenuGeo   -- s1-07: the first line that shows, how many show, their controls, where
 
 function Screens.NewMenu
    local tA, tLabel, i
@@ -903,6 +911,7 @@ function Screens.NewMenu
    put "110,50,0  size 6  off" into tA["lit shadow"]
    put "255,120,0  size 10" into tA["lit glow"]
    put 0 into tA["fade"]
+   put "auto" into tA["lines"]
    repeat for each item tLabel in "Continue,Screen,Sound,Controls,Restart,Exit"
       add 1 to i
       put tLabel into tA["items"][i]["label"]
@@ -938,6 +947,10 @@ command Screens.ClearMenu pCard
    put empty into sMenuRows
    put empty into sMenuGrey
    put 0 into sMenuLit
+   put 1 into sMenuTop
+   put 0 into sMenuShow
+   put empty into sMenuSlots
+   put empty into sMenuGeo
 end Screens.ClearMenu
 
 command Screens.DropMenu pCard
@@ -953,7 +966,7 @@ command Screens.DropMenu pCard
 end Screens.DropMenu
 
 command Screens.BuildMenu pMenu, pCard, pRect, pBack
-   local tG, tFont, tStyle, t3D, tSize, tPitch, tRows, tName, tAt, tN, tWide, tTall, tDepth, tFree, tW, tH, tTop, tLeft, tFit, tMargin, tY, tWas, tVector, tVec, tWord, tLine, tSpace, tBox, d, i
+   local tG, tFont, tStyle, t3D, tSize, tPitch, tRows, tN, tWide, tTall, tDepth, tFree, tW, tH, tTop, tLeft, tFit, tMargin, tY, tWas, tVector, tVec, tLine, tSpace, tBox, tShow, tMeasure, tB, tX, s, d, i
    put empty into sMenuNotes
    if pCard is empty or not exists(pCard) then exit Screens.BuildMenu
    if the number of items of pRect is not 4 then put 0, 0, the width of pCard, the height of pCard into pRect
@@ -988,6 +1001,8 @@ command Screens.BuildMenu pMenu, pCard, pRect, pBack
    put the lockMessages into tWas
    set the lockMessages to true
    Screens.DropMenu pCard
+   put empty into sMenuSlots
+   put empty into sMenuGeo
    -- the group is the whole place, so a glow is never cut off at the words; placed before anything is in it
    reset the templateGroup
    create group "ScreensMenu" in pCard
@@ -998,26 +1013,14 @@ command Screens.BuildMenu pMenu, pCard, pRect, pBack
    put min(item 3 of pRect - item 1 of pRect, item 4 of pRect - item 2 of pRect) div 20 into tMargin
    put item 3 of pRect - item 1 of pRect - 2 * tMargin into tW
    put item 4 of pRect - item 2 of pRect - 2 * tMargin into tH
-   put pMenu["size"] into tSize
-   put Screens.MenuPitch(pMenu) into tPitch
-   -- 3D: the same words again behind, darker, a step down and right each (deepest first: all under the items)
-   if t3D and not tVector then
-      repeat with d = Screens.MenuDepth(tSize) down to 1
-         repeat with i = 1 to tN
-            if pMenu["items"][tRows[i]]["label"] is empty then next repeat
-            Screens.MenuWord tG, "ScreensMenuBack_" & tRows[i] & "_" & d, pMenu["items"][tRows[i]]["label"], tFont, tStyle, \
-                  pMenu["align"], Screens.Darker(pMenu["color"])
-            set the uScreensLine of button ("ScreensMenuBack_" & tRows[i] & "_" & d) of tG to tRows[i]
-         end repeat
-      end repeat
+   -- a font's words are measured on one button that goes again: a list of 300 makes no more controls than one of 10 (s1-07)
+   if not tVector then
+      Screens.MenuWord tG, "ScreensMenuMeasure", empty, tFont, tStyle, pMenu["align"], pMenu["color"]
+      put the result into tMeasure
    end if
-   repeat with i = 1 to tN
-      if pMenu["items"][tRows[i]]["label"] is empty then next repeat
-      Screens.MenuWord tG, "ScreensMenu_" & tRows[i], pMenu["items"][tRows[i]]["label"], tFont, tStyle, pMenu["align"], pMenu["color"]
-      set the uScreensLine of button ("ScreensMenu_" & tRows[i]) of tG to tRows[i]
-   end repeat
    Screens.ResetTemplates
-   -- as asked, or smaller until it fits the place
+   -- as asked, or smaller until it fits the place. "lines auto" shows as many lines as fit and scrolls the rest; "lines 8"
+   -- shows 8, smaller if 8 do not fit
    put 1 into tFit
    repeat 8 times
       put max(1, round(pMenu["size"] * tFit)) into tSize
@@ -1026,25 +1029,28 @@ command Screens.BuildMenu pMenu, pCard, pRect, pBack
       put tPitch into tTall
       put max(1, round(pMenu["line width"] * tFit)) into tLine
       put round(pMenu["letter spacing"] * tFit) into tSpace
+      if tMeasure is not empty then set the textSize of tMeasure to tSize
       repeat with i = 1 to tN
-         if there is not a button ("ScreensMenu_" & tRows[i]) of tG then next repeat
+         if pMenu["items"][tRows[i]]["label"] is empty then next repeat
          if tVector then
             put Screens.VectorBox(pMenu["items"][tRows[i]]["label"], tSize, tVec, tLine, tSpace) into tBox
             put max(tWide, item 1 of tBox) into tWide
             put max(tTall, item 2 of tBox) into tTall
             next repeat
          end if
-         set the textSize of button ("ScreensMenu_" & tRows[i]) of tG to tSize
-         put max(tWide, the formattedWidth of button ("ScreensMenu_" & tRows[i]) of tG) into tWide
-         put max(tTall, the formattedHeight of button ("ScreensMenu_" & tRows[i]) of tG) into tTall
+         set the label of tMeasure to pMenu["items"][tRows[i]]["label"]
+         put max(tWide, the formattedWidth of tMeasure) into tWide
+         put max(tTall, the formattedHeight of tMeasure) into tTall
       end repeat
       put 0 into tDepth
       if t3D and tVector then put Screens.VectorDepth(tSize) into tDepth
       if t3D and not tVector then put Screens.MenuDepth(tSize) into tDepth
-      put min(1, tW / max(1, tWide + tDepth), tH / max(1, tN * tPitch + tDepth)) into tFree
+      put Screens.MenuShowing(pMenu["lines"], tN, tH - tDepth, tPitch) into tShow
+      put min(1, tW / max(1, tWide + tDepth), tH / max(1, tShow * tPitch + tDepth)) into tFree
       if tFree >= 1 or tSize <= 1 then exit repeat
       put tFit * tFree * 0.99 into tFit
    end repeat
+   if tMeasure is not empty then delete tMeasure
    if tFit < 1 then put "Too big for the screen: drawn at size" && tSize && "instead of" && pMenu["size"] & return after sMenuNotes
    -- where the block of lines goes
    switch
@@ -1052,10 +1058,10 @@ command Screens.BuildMenu pMenu, pCard, pRect, pBack
          put item 2 of pRect + tMargin into tTop
          break
       case pMenu["anchor"] begins with "Bottom"
-         put item 4 of pRect - tMargin - tN * tPitch - tDepth into tTop
+         put item 4 of pRect - tMargin - tShow * tPitch - tDepth into tTop
          break
       default
-         put item 2 of pRect + tMargin + (tH - tN * tPitch - tDepth) div 2 into tTop
+         put item 2 of pRect + tMargin + (tH - tShow * tPitch - tDepth) div 2 into tTop
    end switch
    switch
       case pMenu["anchor"] ends with "Left"
@@ -1067,60 +1073,261 @@ command Screens.BuildMenu pMenu, pCard, pRect, pBack
       default
          put item 1 of pRect + tMargin + (tW - tWide - tDepth) div 2 into tLeft
    end switch
-   -- every item as wide as the widest, so align shows; as tall as its letters even when the lines are closer
-   repeat with i = 1 to tN
-      if there is not a button ("ScreensMenu_" & tRows[i]) of tG then next repeat
-      put tTop + (i - 1) * tPitch + (tPitch - tTall) div 2 into tY
-      set the rect of button ("ScreensMenu_" & tRows[i]) of tG to tLeft, tY, tLeft + tWide, tY + tTall
-   end repeat
-   if tVector then
-      -- the letters are lines, under the button that takes the mouse (an unfilled graphic feels it on its lines only). The
-      -- button keeps the words, unseen
-      put empty into tWord
-      repeat with i = 1 to tN
-         put "ScreensMenu_" & tRows[i] into tName
-         if there is not a button tName of tG then next repeat
-         set the showName of button tName of tG to false
-         put Screens.VectorWord(pMenu["items"][tRows[i]]["label"], tSize, tVec, tLine, tSpace) into tBox
-         put tLeft into tAt
-         if pMenu["align"] is "center" then put tLeft + (tWide - tBox["width"]) div 2 into tAt
-         if pMenu["align"] is "right" then put tLeft + tWide - tBox["width"] into tAt
-         put tTop + (i - 1) * tPitch + (tPitch - tBox["height"]) div 2 into tY
-         if t3D then Screens.VectorLines tG, "ScreensMenuBack_" & tRows[i], Screens.VectorAt(tBox["back"], tAt, tY), tBox["line"], tName
-         Screens.VectorLines tG, "ScreensMenuLines_" & tRows[i], Screens.VectorAt(tBox["front"], tAt, tY), tBox["line"], tName
-         put Screens.VectorMissing(pMenu["items"][tRows[i]]["label"]) after tWord
-      end repeat
-      if tWord is not empty then put "No vector shape for" && tWord & ": a box is drawn" & return after sMenuNotes
-   end if
-   repeat with d = 5 down to 1
-      repeat with i = 1 to tN
-         put "ScreensMenuBack_" & tRows[i] & "_" & d into tName
-         if there is not a button tName of tG then next repeat
-         if d > tDepth then
-            delete button tName of tG
-            next repeat
-         end if
-         set the textSize of button tName of tG to tSize
-         put the rect of button ("ScreensMenu_" & tRows[i]) of tG into tAt
-         set the rect of button tName of tG to item 1 of tAt + d, item 2 of tAt + d, item 3 of tAt + d, item 4 of tAt + d
-      end repeat
-   end repeat
-   Screens.ResetTemplates
-   -- the lit item stays the lit one as long as it is there, else the nearest
+   -- what the lines that show need to fill themselves again when the list scrolls
+   put tVector into sMenuGeo["vector"]
+   put tVec into sMenuGeo["vec"]
+   put tSize into sMenuGeo["size"]
+   put tLine into sMenuGeo["line"]
+   put tSpace into sMenuGeo["space"]
+   put tLeft into sMenuGeo["left"]
+   put tTop into sMenuGeo["top"]
+   put tWide into sMenuGeo["wide"]
+   put tPitch into sMenuGeo["pitch"]
+   put pMenu["align"] into sMenuGeo["align"]
+   -- the lit item stays the lit one as long as it is there, else the nearest; the list stays where it was scrolled to,
+   -- as far as the lit item lets it
    put pMenu into sMenuNow
    put pCard into sMenuCard
    put tRows into sMenuRows
+   put tShow into sMenuShow
    put min(1, tFit) into sMenuFit
    Screens.MenuBehind pBack
    Screens.AskMenu
    put Screens.MenuNear(sMenuLit) into sMenuLit
-   repeat with i = 1 to tN
-      Screens.MenuDress tRows[i], tRows[i] is sMenuLit
+   if sMenuTop is not an integer then put 1 into sMenuTop
+   put max(1, min(tN - tShow + 1, sMenuTop)) into sMenuTop
+   put Screens.MenuIndexOf(sMenuLit) into i
+   if i > 0 and i < sMenuTop then put i into sMenuTop
+   if i > 0 and i > sMenuTop + tShow - 1 then put i - tShow + 1 into sMenuTop
+   -- one set of controls for each line that shows (named after the item it shows, renamed when the list scrolls).
+   -- 3D: the same words again behind, darker, a step down and right each (deepest first: all under the items)
+   if t3D and not tVector then
+      repeat with d = tDepth down to 1
+         repeat with s = 1 to tShow
+            Screens.MenuWord tG, "ScreensMenuBack_s" & s & "_" & d, empty, tFont, tStyle, pMenu["align"], Screens.Darker(pMenu["color"])
+            put the result into tB
+            put tB into sMenuSlots[s]["back"][d]
+            set the textSize of tB to tSize
+            put tTop + (s - 1) * tPitch + (tPitch - tTall) div 2 + d into tY
+            set the rect of tB to tLeft + d, tY, tLeft + tWide + d, tY + tTall
+         end repeat
+      end repeat
+   end if
+   -- every item as wide as the widest, so align shows; as tall as its letters even when the lines are closer
+   repeat with s = 1 to tShow
+      Screens.MenuWord tG, "ScreensMenu_s" & s, empty, tFont, tStyle, pMenu["align"], pMenu["color"]
+      put the result into tB
+      put tB into sMenuSlots[s]["front"]
+      if not tVector then set the textSize of tB to tSize
+      put tTop + (s - 1) * tPitch + (tPitch - tTall) div 2 into tY
+      set the rect of tB to tLeft, tY, tLeft + tWide, tY + tTall
+      if not tVector then next repeat
+      -- the letters are lines, under the button that takes the mouse (an unfilled graphic feels it on its lines only). The
+      -- button keeps the words, unseen
+      set the showName of tB to false
+      if t3D then
+         Screens.VectorLines tG, "ScreensMenuBack_s" & s, empty, Screens.VectorLine(tVec, tLine), "ScreensMenu_s" & s
+         put the long id of graphic ("ScreensMenuBack_s" & s) of tG into sMenuSlots[s]["vback"]
+      end if
+      Screens.VectorLines tG, "ScreensMenuLines_s" & s, empty, Screens.VectorLine(tVec, tLine), "ScreensMenu_s" & s
+      put the long id of graphic ("ScreensMenuLines_s" & s) of tG into sMenuSlots[s]["lines"]
    end repeat
+   Screens.ResetTemplates
+   if tVector then
+      put empty into tB
+      repeat with i = 1 to tN
+         put Screens.VectorMissing(pMenu["items"][tRows[i]]["label"]) after tB
+      end repeat
+      if tB is not empty then put "No vector shape for" && tB & ": a box is drawn" & return after sMenuNotes
+   end if
+   -- the thin bar beside a list that is longer than what shows (above the veil, which goes first in the group)
+   if tShow < tN then
+      put min(item 3 of pRect - 8, tLeft + tWide + tDepth + max(8, tMargin div 2)) into tX
+      reset the templateGraphic
+      set the style of the templateGraphic to "rectangle"
+      set the filled of the templateGraphic to true
+      set the opaque of the templateGraphic to true
+      set the lineSize of the templateGraphic to 0
+      set the traversalOn of the templateGraphic to false
+      set the backgroundColor of the templateGraphic to Screens.Darker(pMenu["color"])
+      create graphic "ScreensBar" in tG
+      set the rect of it to tX - 1, tTop, tX + 2, tTop + tShow * tPitch
+      put the long id of it into sMenuGeo["bar"]
+      set the backgroundColor of the templateGraphic to pMenu["color"]
+      create graphic "ScreensBarThumb" in tG
+      put the long id of it into sMenuGeo["thumb"]
+      set the toolTip of sMenuGeo["bar"] to "Click or drag: this part of the list"
+      set the toolTip of sMenuGeo["thumb"] to "Drag: scrolls the list"
+      reset the templateGraphic
+   end if
+   Screens.MenuFill
    Screens.MenuVeil
    set the lockMessages to tWas
    unlock screen
 end Screens.BuildMenu
+
+-------------------------------------------------------------------- long lists scroll (s1-07)
+-- Only the lines that show have controls. A scroll gives each of them the item it shows now: its name, words or lines, look.
+
+-- how many lines show: "lines 8" (or all, when there are fewer), "auto": as many as fit in pHeight
+function Screens.MenuShowing pLines, pCount, pHeight, pPitch
+   if pCount < 1 then return 0
+   if pLines is an integer and pLines > 0 then return min(pCount, pLines)
+   return min(pCount, max(1, pHeight div max(1, pPitch)))
+end Screens.MenuShowing
+
+-- the place of the first line that shows, counted in the page's lines (1 = the top of the list)
+function Screens.MenuTop
+   if not Screens.MenuShown() then return 0
+   return sMenuTop
+end Screens.MenuTop
+
+-- how many lines show
+function Screens.MenuRows
+   if not Screens.MenuShown() then return 0
+   return sMenuShow
+end Screens.MenuRows
+
+-- pLine's place in the page's lines; 0: not on this page
+function Screens.MenuIndexOf pLine
+   local i
+   repeat with i = 1 to the number of elements of sMenuRows
+      if sMenuRows[i] is pLine then return i
+   end repeat
+   return 0
+end Screens.MenuIndexOf
+
+function Screens.MenuInView pLine
+   local tAt
+   if not Screens.MenuShown() then return false
+   put Screens.MenuIndexOf(pLine) into tAt
+   return tAt >= sMenuTop and tAt > 0 and tAt < sMenuTop + sMenuShow
+end Screens.MenuInView
+
+-- every line that shows, from sMenuTop: the item, its words or lines, its look; then the bar
+command Screens.MenuFill
+   local s
+   lock screen
+   repeat with s = 1 to sMenuShow
+      Screens.MenuFillSlot s
+   end repeat
+   repeat with s = 1 to sMenuShow
+      Screens.MenuDress sMenuRows[sMenuTop + s - 1], sMenuRows[sMenuTop + s - 1] is sMenuLit
+   end repeat
+   Screens.MenuBarShow
+   unlock screen
+end Screens.MenuFill
+
+command Screens.MenuFillSlot pSlot
+   local tRow, tLabel, tB, tBox, tAt, tY, tOn, d
+   put sMenuRows[sMenuTop + pSlot - 1] into tRow
+   put sMenuNow["items"][tRow]["label"] into tLabel
+   put tLabel is not empty into tOn
+   put sMenuSlots[pSlot]["front"] into tB
+   set the name of tB to "ScreensMenu_" & tRow
+   set the uScreensLine of tB to tRow
+   set the label of tB to tLabel
+   set the visible of tB to tOn
+   repeat for each key d in sMenuSlots[pSlot]["back"]
+      put sMenuSlots[pSlot]["back"][d] into tB
+      set the name of tB to "ScreensMenuBack_" & tRow & "_" & d
+      set the uScreensLine of tB to tRow
+      set the label of tB to tLabel
+      set the visible of tB to tOn
+   end repeat
+   if not sMenuGeo["vector"] then exit Screens.MenuFillSlot
+   if tOn then
+      put Screens.VectorWord(tLabel, sMenuGeo["size"], sMenuGeo["vec"], sMenuGeo["line"], sMenuGeo["space"]) into tBox
+      put sMenuGeo["left"] into tAt
+      if sMenuGeo["align"] is "center" then put sMenuGeo["left"] + (sMenuGeo["wide"] - tBox["width"]) div 2 into tAt
+      if sMenuGeo["align"] is "right" then put sMenuGeo["left"] + sMenuGeo["wide"] - tBox["width"] into tAt
+      put sMenuGeo["top"] + (pSlot - 1) * sMenuGeo["pitch"] + (sMenuGeo["pitch"] - tBox["height"]) div 2 into tY
+   end if
+   put sMenuSlots[pSlot]["lines"] into tB
+   set the name of tB to "ScreensMenuLines_" & tRow
+   set the uScreensLine of tB to tRow
+   if tOn then set the points of tB to Screens.VectorAt(tBox["front"], tAt, tY)
+   set the visible of tB to tOn
+   put sMenuSlots[pSlot]["vback"] into tB
+   if tB is empty then exit Screens.MenuFillSlot
+   set the name of tB to "ScreensMenuBack_" & tRow
+   set the uScreensLine of tB to tRow
+   if tOn then set the points of tB to Screens.VectorAt(tBox["back"], tAt, tY)
+   set the visible of tB to tOn
+end Screens.MenuFillSlot
+
+-- the bar's thumb: as long as the part that shows, where it is
+command Screens.MenuBarShow
+   local tR, tLen, tMax, tY
+   if sMenuGeo["thumb"] is empty or not exists(sMenuGeo["thumb"]) then exit Screens.MenuBarShow
+   put the rect of sMenuGeo["bar"] into tR
+   put max(12, round((item 4 of tR - item 2 of tR) * sMenuShow / max(1, the number of elements of sMenuRows))) into tLen
+   put max(1, the number of elements of sMenuRows - sMenuShow) into tMax
+   put item 2 of tR + round((item 4 of tR - item 2 of tR - tLen) * (sMenuTop - 1) / tMax) into tY
+   set the rect of sMenuGeo["thumb"] to item 1 of tR - 2, tY, item 3 of tR + 2, tY + tLen
+end Screens.MenuBarShow
+
+-- the first line that shows becomes pTop (kept inside the list). Safe in a line's own message: nothing is made or deleted
+command Screens.MenuScrollTo pTop
+   local tWas
+   if not Screens.MenuShown() or sMenuShow < 1 or pTop is not a number then exit Screens.MenuScrollTo
+   put max(1, min(the number of elements of sMenuRows - sMenuShow + 1, round(pTop))) into pTop
+   if pTop is sMenuTop then exit Screens.MenuScrollTo
+   put pTop into sMenuTop
+   put the lockMessages into tWas
+   set the lockMessages to true
+   Screens.MenuFill
+   set the lockMessages to tWas
+end Screens.MenuScrollTo
+
+-- the least scroll that shows pLine
+command Screens.MenuIntoView pLine
+   local tAt
+   if not Screens.MenuShown() then exit Screens.MenuIntoView
+   put Screens.MenuIndexOf(pLine) into tAt
+   if tAt is 0 then exit Screens.MenuIntoView
+   if tAt < sMenuTop then Screens.MenuScrollTo tAt
+   if tAt > sMenuTop + sMenuShow - 1 then Screens.MenuScrollTo tAt - sMenuShow + 1
+end Screens.MenuIntoView
+
+-- the wheel: the list moves pBy lines; a lit item that would leave comes along (the nearest the arrows can stop on). A window of
+-- only grey lines and gaps leaves it where it was
+command Screens.MenuScroll pBy
+   local tAt, tBest, tFar, i
+   if not Screens.MenuShown() then exit Screens.MenuScroll
+   Screens.MenuScrollTo sMenuTop + pBy
+   if sMenuLit is 0 or Screens.MenuInView(sMenuLit) then exit Screens.MenuScroll
+   put Screens.MenuIndexOf(sMenuLit) into tAt
+   repeat with i = sMenuTop to sMenuTop + sMenuShow - 1
+      if not Screens.MenuCanLight(sMenuRows[i]) then next repeat
+      if tBest is empty or abs(i - tAt) < tFar then
+         put i into tBest
+         put abs(i - tAt) into tFar
+      end if
+   end repeat
+   if tBest is not empty then Screens.LightMenu sMenuRows[tBest]
+end Screens.MenuScroll
+
+-- a click or drag on the bar at pY: that part of the list shows
+command Screens.MenuBarAt pY
+   local tR, tLen, tMax
+   if sMenuGeo["bar"] is empty or not exists(sMenuGeo["bar"]) then exit Screens.MenuBarAt
+   put the rect of sMenuGeo["bar"] into tR
+   put the height of sMenuGeo["thumb"] into tLen
+   put the number of elements of sMenuRows - sMenuShow into tMax
+   Screens.MenuScroll round((pY - item 2 of tR - tLen / 2) / max(1, item 4 of tR - item 2 of tR - tLen) * tMax) + 1 - sMenuTop
+end Screens.MenuBarAt
+
+-- Page Up / Down: a page less one further (pDir -1 or 1), or the nearest there the arrows can stop on
+function Screens.MenuPage pDir
+   local tAt, i
+   put Screens.MenuIndexOf(sMenuLit) + pDir * max(1, sMenuShow - 1) into tAt
+   put max(1, min(the number of elements of sMenuRows, tAt)) into tAt
+   repeat with i = tAt to Screens.MenuIndexOf(sMenuLit) step - pDir
+      if Screens.MenuCanLight(sMenuRows[i]) then return sMenuRows[i]
+   end repeat
+   return Screens.MenuNext(sMenuLit, pDir)
+end Screens.MenuPage
 
 -------------------------------------------------------------------- the veil between the game and the menu (s1-24, the owner's idea)
 
@@ -1405,7 +1612,10 @@ end Screens.MenuNear
 command Screens.LightMenu pLine
    local tOld
    if not Screens.MenuShown() then exit Screens.LightMenu
-   if pLine is sMenuLit or not Screens.MenuCanLight(pLine) then exit Screens.LightMenu
+   if not Screens.MenuCanLight(pLine) then exit Screens.LightMenu
+   -- the lit line always shows (s1-07)
+   Screens.MenuIntoView pLine
+   if pLine is sMenuLit then exit Screens.LightMenu
    put sMenuLit into tOld
    put pLine into sMenuLit
    lock screen
@@ -1430,6 +1640,17 @@ end Screens.MenuNext
 
 function Screens.MenuKey pKey
    if not Screens.MenuShown() then return false
+   -- the wheel moves the list, also when nothing can be lit (s1-07)
+   switch pKey
+      case 65308
+      case "wheeldown"
+         Screens.MenuScroll max(1, min(3, sMenuShow - 1))
+         return true
+      case 65309
+      case "wheelup"
+         Screens.MenuScroll - max(1, min(3, sMenuShow - 1))
+         return true
+   end switch
    if sMenuLit is 0 then return false
    switch pKey
       case 65362
@@ -1447,6 +1668,14 @@ function Screens.MenuKey pKey
       case 65367
       case "end"
          Screens.LightMenu Screens.MenuNear(the number of elements of sMenuNow["items"] + 1)
+         return true
+      case 65365
+      case "pageup"
+         Screens.LightMenu Screens.MenuPage(-1)
+         return true
+      case 65366
+      case "pagedown"
+         Screens.LightMenu Screens.MenuPage(1)
          return true
       case 65293
       case 65421
@@ -1924,6 +2153,10 @@ function Screens.MenuText pMenu
          case "line height"
             put pMenu["height"] into tValue
             break
+         case "lines"
+            put pMenu["lines"] into tValue
+            if tValue is empty then put "auto" into tValue
+            break
          case "style"
             put pMenu["style"] into tValue
             if tValue is empty then put "plain" into tValue
@@ -2104,6 +2337,10 @@ function Screens.MenuCheck pKey, pValue
          return empty
       case "letter spacing"
          if pValue is an integer and pValue >= 0 and pValue <= kMenuSpaceMax then return pValue
+         return empty
+      case "lines"
+         if pValue is "auto" then return "auto"
+         if pValue is an integer and pValue >= 1 and pValue <= kMenuLinesMax then return pValue + 0
          return empty
       case "line height"
          if pValue is "auto" then return "auto"

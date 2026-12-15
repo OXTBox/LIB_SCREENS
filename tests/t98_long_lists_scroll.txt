@@ -1,0 +1,213 @@
+-- LIB_SCREENS s1-07 (14 Dec 2026): long lists scroll. Only the lines that show have controls, a scroll gives them their new
+-- items; the lit line always shows; keys, the wheel and the thin bar move the list; "lines" in the file says how many show.
+-- Run: python3 -I ~/projects/OXT-BEYOND/tests/oxt_headless.py --engine both ~/projects/LIB_SCREENS/tests/t98_long_lists_scroll.txt
+local tP, tS, tC, tG, tA, tB, tT, tI, tIds, tErr, tOut, tV, tN, tR, tMs, i
+global gT98Has
+put $HOME & "/projects/LIB_SCREENS/" into tP
+put tP & "tests/_out_t98" into tOut
+if there is not a folder tOut then create folder tOut
+try
+   start using stack (tP & "default/lib_screens.livecodescript")
+   create invisible stack "T98"
+   set the rect of stack "T98" to 0, 0, 900, 600
+   set the script of stack "T98" to "function T98.Has pNeed" & cr & "global gT98Has" & cr & "return pNeed is among the items of gT98Has" & cr & "end T98.Has"
+   put the long id of card 1 of stack "T98" into tC
+   set the defaultStack to "T98"
+   ---------------------------------------------------------------- the setting
+   put Screens.NewMenu() into tA
+   put ck("a new menu: lines auto", tA["lines"], "auto") & return after tLog
+   put ck("lines: 8, auto, and what makes no sense", Screens.MenuCheck("lines", " 8 ") & "/" & Screens.MenuCheck("lines", "auto") & "/" & Screens.MenuCheck("lines", 0) & Screens.MenuCheck("lines", 100) & Screens.MenuCheck("lines", "x") & Screens.MenuCheck("lines", 2.5), "8/auto/") & return after tLog
+   put "screen 1" & cr & "size 30" & cr & "item  a  A" & cr & "item  b  B" into tT
+   put Screens.ReadMenu(tT) into tB
+   put ck("an old file without it: auto, no note", tB["lines"] & "/" & tB["notes"], "auto/") & return after tLog
+   put Screens.MenuText(tB) into tT
+   put ck("written after fade, before the items", T98.LineOf("lines", tT) - T98.LineOf("fade", tT) & "/" & (T98.LineOf("item", tT) > T98.LineOf("lines", tT)), "1/true") & return after tLog
+   put ck("after one save the same text again", Screens.MenuText(Screens.ReadMenu(tT)), tT) & return after tLog
+   replace "lines        auto" with "lines        12" in tT
+   put Screens.ReadMenu(tT) into tB
+   put ck("lines 12 read", tB["lines"], 12) & return after tLog
+   ---------------------------------------------------------------- 300 items cost what 10 cost
+   repeat for each item tI in "font,vector"
+      put T98.Menu(8, tI) into tA
+      Screens.ClearMenu tC
+      Screens.BuildMenu tA, tC, empty, "0,0,0"
+      put the number of controls of group "ScreensMenu" of tC into tN
+      put T98.Menu(300, tI) into tB
+      Screens.ClearMenu tC
+      put the milliseconds into tMs
+      Screens.BuildMenu tB, tC, empty, "0,0,0"
+      put the milliseconds - tMs into tMs
+      put the long id of group "ScreensMenu" of tC into tG
+      put ck(tI & ": 300 items, lines 8: as many controls as 8 items (and the bar)", the number of controls of tG, tN + 2) & return after tLog
+      put "INFO" && tI & ": 300 items built in" && tMs && "ms" & return after tLog
+      put ck(tI & ": 8 show, from the top, the first lit", Screens.MenuRows() & "/" & Screens.MenuTop() & "/" & Screens.MenuLit(), "8/1/1") & return after tLog
+      put ck(tI & ": the bar's thumb at the top, an eighth or more long", (the top of graphic "ScreensBarThumb" of tG is the top of graphic "ScreensBar" of tG) & "/" & (the height of graphic "ScreensBarThumb" of tG >= 12), "true/true") & return after tLog
+      put ck(tI & ": the bar is not under the words", the left of graphic "ScreensBar" of tG > the right of button "ScreensMenu_1" of tG, true) & return after tLog
+      put T98.Ids(tG) into tIds
+      -- End: the last lit, the list at its end
+      get Screens.MenuKey("end")
+      put ck(tI & ": End", Screens.MenuLit() & "/" & Screens.MenuTop() & "/" & (there is a button "ScreensMenu_300" of tG) & "/" & (there is a button "ScreensMenu_1" of tG), "300/293/true/false") & return after tLog
+      put ck(tI & ": End: the same controls, renamed", T98.Ids(tG), tIds) & return after tLog
+      put ck(tI & ": End: the thumb at the bottom", the bottom of graphic "ScreensBarThumb" of tG, the bottom of graphic "ScreensBar" of tG) & return after tLog
+      put ck(tI & ": End: line 300 says 300", the label of button "ScreensMenu_300" of tG & "/" & Screens.MenuLineOf(the long id of button "ScreensMenu_300" of tG), "Line 300/300") & return after tLog
+      put ck(tI & ": End: the lit look on 300, not on 299", the foregroundColor of button "ScreensMenu_300" of tG & "/" & the foregroundColor of button "ScreensMenu_299" of tG, tB["lit color"] & "/" & tB["color"]) & return after tLog
+      if tI is "vector" then
+         put ck("vector: the lines are the item's too", (there is a graphic "ScreensMenuLines_300" of tG) & "/" & the uScreensLine of graphic "ScreensMenuLines_300" of tG & "/" & (the bottom of graphic "ScreensMenuLines_300" of tG > the bottom of graphic "ScreensMenuLines_299" of tG), "true/300/true") & return after tLog
+      end if
+      get Screens.MenuKey("home")
+      put ck(tI & ": Home", Screens.MenuLit() & "/" & Screens.MenuTop(), "1/1") & return after tLog
+      get Screens.MenuKey("pagedown")
+      put ck(tI & ": Page Down: 7 further, the list stays", Screens.MenuLit() & "/" & Screens.MenuTop(), "8/1") & return after tLog
+      get Screens.MenuKey(65366)
+      put ck(tI & ": Page Down again (its key number): in view", Screens.MenuLit() & "/" & Screens.MenuTop(), "15/8") & return after tLog
+      get Screens.MenuKey("down")
+      put ck(tI & ": Down past the bottom: the list moves one", Screens.MenuLit() & "/" & Screens.MenuTop(), "16/9") & return after tLog
+      get Screens.MenuKey("pageup")
+      put ck(tI & ": Page Up", Screens.MenuLit() & "/" & Screens.MenuTop(), "9/9") & return after tLog
+      get Screens.MenuKey("up")
+      put ck(tI & ": Up past the top: the list moves one", Screens.MenuLit() & "/" & Screens.MenuTop(), "8/8") & return after tLog
+      -- the wheel: three lines a step, the lit item comes along when it would leave
+      get Screens.MenuKey("wheeldown")
+      put ck(tI & ": wheel down: 3 lines, the lit one comes along", Screens.MenuTop() & "/" & Screens.MenuLit(), "11/11") & return after tLog
+      get Screens.MenuKey(65309)
+      put ck(tI & ": wheel up (its key number): it stays where it is, it shows", Screens.MenuTop() & "/" & Screens.MenuLit(), "8/11") & return after tLog
+      -- the bar: the bottom of it is the end of the list
+      Screens.MenuBarAt the bottom of graphic "ScreensBar" of tG
+      put ck(tI & ": the bar at its bottom: the end, the lit one comes along", Screens.MenuTop() & "/" & Screens.MenuLit(), "293/293") & return after tLog
+      Screens.MenuBarAt the top of graphic "ScreensBar" of tG - 50
+      put ck(tI & ": above the bar: the top", Screens.MenuTop() & "/" & Screens.MenuLit(), "1/8") & return after tLog
+      Screens.MenuScrollTo 150
+      put ck(tI & ": scrolled to 150 by the host", Screens.MenuTop() & "/" & Screens.MenuLit(), "150/8") & return after tLog
+      Screens.LightMenu 155
+      put ck(tI & ": an item that shows lit: no scroll", Screens.MenuTop() & "/" & Screens.MenuLit(), "150/155") & return after tLog
+      Screens.MenuScrollTo 1
+      Screens.LightMenu 155
+      put ck(tI & ": the lit item lit again when out of view: it comes into view", Screens.MenuTop() & "/" & Screens.MenuLit(), "148/155") & return after tLog
+      put ck(tI & ": still the same controls", T98.Ids(tG), tIds) & return after tLog
+      -- made anew (a key typed in the Maker's list): where it was
+      Screens.BuildMenu tB, tC, empty, "0,0,0"
+      put ck(tI & ": made anew: the same place, the same lit item", Screens.MenuTop() & "/" & Screens.MenuLit(), "148/155") & return after tLog
+      delete variable tB["items"][300]
+      Screens.BuildMenu tB, tC, empty, "0,0,0"
+      put ck(tI & ": a shorter list: kept inside", Screens.MenuTop() & "/" & Screens.MenuLit() & "/" & Screens.MenuRows(), "148/155/8") & return after tLog
+      Screens.ClearMenu tC
+      Screens.BuildMenu tB, tC, empty, "0,0,0"
+      put ck(tI & ": cleared first: the top again", Screens.MenuTop() & "/" & Screens.MenuLit(), "1/1") & return after tLog
+   end repeat
+   ---------------------------------------------------------------- grey lines and gaps across the edge
+   put T98.Menu(30, "font") into tA
+   put empty into tA["items"][9]["label"]
+   put "needs: saved game" into tA["items"][10]["rest"]
+   put empty into gT98Has
+   Screens.ClearMenu tC
+   Screens.MenuHost the long id of stack "T98", empty, "T98.Has"
+   Screens.BuildMenu tA, tC, empty, "0,0,0"
+   put the long id of group "ScreensMenu" of tC into tG
+   Screens.LightMenu 8
+   get Screens.MenuKey("down")
+   put ck("down from 8 skips the gap (9) and the grey 10", Screens.MenuLit() & "/" & Screens.MenuTop(), "11/4") & return after tLog
+   put ck("the gap's line: hidden, and its control there", the visible of button "ScreensMenu_9" of tG & "/" & the visible of button "ScreensMenu_10" of tG, "false/true") & return after tLog
+   put ck("the grey line looks grey", the foregroundColor of button "ScreensMenu_10" of tG is not tA["color"], true) & return after tLog
+   get Screens.MenuKey("up")
+   put ck("up from 11 skips them too", Screens.MenuLit() & "/" & Screens.MenuTop(), "8/4") & return after tLog
+   -- a window of only gaps and grey lines: the wheel leaves the lit item where it is
+   put T98.Menu(30, "font") into tA
+   put 3 into tA["lines"]
+   repeat with i = 3 to 9
+      put empty into tA["items"][i]["label"]
+   end repeat
+   Screens.ClearMenu tC
+   Screens.BuildMenu tA, tC, empty, "0,0,0"
+   get Screens.MenuKey("wheeldown")
+   get Screens.MenuKey("wheeldown")
+   put ck("only gaps in view: the lit one stays", Screens.MenuTop() & "/" & Screens.MenuLit(), "5/1") & return after tLog
+   get Screens.MenuKey("down")
+   put ck("Down then: to 2, which comes into view", Screens.MenuLit() & "/" & Screens.MenuTop(), "2/2") & return after tLog
+   ---------------------------------------------------------------- auto: as many as fit; a short list has no bar
+   put T98.Menu(30, "font") into tA
+   put "auto" into tA["lines"]
+   put 40 into tA["height"]
+   Screens.ClearMenu tC
+   Screens.BuildMenu tA, tC, "0,0,900,600", "0,0,0"
+   put the long id of group "ScreensMenu" of tC into tG
+   put ck("auto at 40 a line in 540: 13 show, not smaller", Screens.MenuRows() & "/" & (Screens.MenuNotes() contains "Too big") & "/" & (the bottom of button "ScreensMenu_13" of tG <= 570), "13/false/true") & return after tLog
+   put T98.Menu(5, "font") into tA
+   put "auto" into tA["lines"]
+   Screens.ClearMenu tC
+   Screens.BuildMenu tA, tC, empty, "0,0,0"
+   put ck("5 items: 5 show, no bar, the wheel does nothing", Screens.MenuRows() & "/" & (there is a graphic "ScreensBar" of group "ScreensMenu" of tC) & "/" & Screens.MenuKey("wheeldown") & "/" & Screens.MenuTop(), "5/false/true/1") & return after tLog
+   put T98.Menu(30, "font") into tA
+   put 20 into tA["lines"]
+   put 60 into tA["height"]
+   Screens.ClearMenu tC
+   Screens.BuildMenu tA, tC, "0,0,900,600", "0,0,0"
+   put ck("lines 20 at 60 a line: 20 show, smaller, and said", Screens.MenuRows() & "/" & (Screens.MenuNotes() contains "Too big"), "20/true") & return after tLog
+   Screens.ClearMenu tC
+   ---------------------------------------------------------------- the Maker
+   go invisible stack (tP & "menu_maker/Menu_Screen_Maker.livecode")
+   put "Menu_Screen_Maker" into tS
+   set the defaultStack to tS
+   put the long id of card "Maker" of stack tS into tC
+   put ck("the Maker has the Lines row, under the line width", (there is a field "Lines" of tC) & "/" & the rect of field "Lines" of tC & "/" & the visible of field "L_Lines" of tC, "true/100,472,152,496/true") & return after tLog
+   repeat with i = 1 to 40
+      put "Line" && i & return after tT
+   end repeat
+   dispatch "Mk.ListTyped" to stack tS with line 1 to 40 of tT
+   put the long id of group "ScreensMenu" of tC into tG
+   put ck("40 lines in the Maker: the picture scrolls", (Screens.MenuRows() < 40) & "/" & (there is a graphic "ScreensBar" of tG) & "/" & field "Lines" of tC & "/" & the backgroundColor of button "LinesFixed" of tC, "true/true/" & Screens.MenuRows() & "/44,44,54") & return after tLog
+   send "rawKeyDown 65367" to tC
+   put ck("End in the Maker: the last line lit and showing", Screens.MenuLit() & "/" & Screens.MenuTop(), "40/" & (41 - Screens.MenuRows())) & return after tLog
+   send "rawKeyDown 65360" to tC
+   put ck("Home in the Maker", Screens.MenuLit() & "/" & Screens.MenuTop(), "1/1") & return after tLog
+   send "mouseUp 1" to button "LinesFixed" of tC
+   put T98.F("Mk.Menu", tS) into tA
+   put ck("Fixed: the number that showed", tA["lines"] & "/" & the backgroundColor of button "LinesFixed" of tC, Screens.MenuRows() & "/60,110,170") & return after tLog
+   put tA["lines"] into tV
+   send "mouseUp 1" to button "LinesLess" of tC
+   put T98.F("Mk.Menu", tS) into tA
+   put ck("- : one fewer", tA["lines"] & "/" & Screens.MenuRows() & "/" & field "Lines" of tC, (tV - 1) & "/" & (tV - 1) & "/" & (tV - 1)) & return after tLog
+   send "mouseUp 1" to button "LinesFixed" of tC
+   put T98.F("Mk.Menu", tS) into tA
+   put ck("Fixed off: auto again", tA["lines"] & "/" & Screens.MenuRows(), "auto/" & tV) & return after tLog
+   put ck("the file has it", Screens.MenuText(tA) contains "lines        auto", true) & return after tLog
+catch tErr
+   put "FAIL threw:" && tErr & return after tLog
+end try
+if there is a stack "T98" then delete stack "T98"
+return tLog
+--HANDLERS--
+function T98.Menu pCount, pLetters
+   local tA, i
+   put Screens.NewMenu() into tA
+   put pLetters into tA["letters"]
+   put "DejaVu Sans" into tA["font"]
+   put 30 into tA["size"]
+   put 8 into tA["lines"]
+   put empty into tA["items"]
+   repeat with i = 1 to pCount
+      put "Line" && i into tA["items"][i]["label"]
+      put 0 into tA["items"][i]["level"]
+   end repeat
+   return tA
+end T98.Menu
+
+function T98.Ids pG
+   local tOut, i
+   repeat with i = 1 to the number of controls of pG
+      put the short id of control i of pG & comma after tOut
+   end repeat
+   return tOut
+end T98.Ids
+
+function T98.LineOf pWord, pText
+   local i
+   repeat with i = 1 to the number of lines of pText
+      if word 1 of line i of pText is pWord then return i
+   end repeat
+   return 0
+end T98.LineOf
+
+function T98.F pName, pStack
+   dispatch function pName to stack pStack
+   return the result
+end T98.F
