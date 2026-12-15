@@ -134,7 +134,7 @@ function Mk.UseScreens
       try
          put Screens.NewMenu() into tMenu
          -- the newest thing in it: an older copy has no such handler
-         if Screens.PageNames("a", "b", empty) is ("a/default_b_card.livecode" & return & "a/default_b_group.livecodescript") and Screens.MenuGrey(0) is false and tMenu["fade"] is not empty and tMenu["scrollbar"] is not empty and Screens.MenuName(0) is empty and tMenu["picture"] is "off" and Screens.MenuIsPainted() is among the words of "true false" then return empty
+         if Screens.PageNames("a", "b", empty) is ("a/default_b_card.livecode" & return & "a/default_b_group.livecodescript") and Screens.MenuGrey(0) is false and tMenu["fade"] is not empty and tMenu["scrollbar"] is not empty and Screens.MenuName(0) is empty and tMenu["picture"] is "off" and Screens.MenuIsPainted() is among the words of "true false" and Screens.MenuPageOf() is an integer then return empty
       catch tErr
       end try
       stop using stack "LIB_SCREENS"
@@ -2300,8 +2300,9 @@ on escapeKey
       go card "Maker"
    else if the visible of field "FontList" of sC then
       Mk.ShowFonts false
-   else if Mk.KeysToPicture() and Screens.MenuBack() then
-      -- s1-13: the picture was on a page, or asked "Are you sure?": one step back
+   else if the short name of this card of me is "Maker" and (Screens.MenuPageOf() > 0 or Screens.MenuAsking() > 0) then
+      -- s1-13: the picture is on a page, or asks "Are you sure?": one step back (also while the item list has the keyboard)
+      get Screens.MenuBack()
    else
       Mk.PauseGame
    end if

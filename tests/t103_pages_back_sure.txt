@@ -26,6 +26,8 @@ try
          "item  sure  Credits  ask: yes" & cr & \
          "item  exit  Exit  do: exit" into tT
    put Screens.ReadMenu(tT) into tA
+   put Screens.LoadMenu(tP & "Data/Default/MyGame/Screens/Pages_Example.txt") into tT
+   put ck("the example file reads: vector letters, pages", tT["error"] & "/" & tT["letters"] & "/" & tT["items"][5]["level"] & tT["items"][6]["level"] & "/" & Screens.ItemPart(tT["items"][10], "do"), "/vector/22/exit") & return after tLog
    put ck("read: levels", tA["items"][3]["level"] & tA["items"][5]["level"] & tA["items"][7]["level"], "120") & return after tLog
    put ck("the file again: the same", Screens.MenuText(Screens.ReadMenu(Screens.MenuText(tA))), Screens.MenuText(tA)) & return after tLog
    repeat for each item tI in "vector,font"
