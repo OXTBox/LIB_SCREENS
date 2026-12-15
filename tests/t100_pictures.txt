@@ -48,18 +48,18 @@ try
    put the long id of group "ScreensMenu" of tC into tG
    put ck("one image a line", the number of images of tG, 3) & return after tLog
    put ck("its size: the first still's", the width of image "ScreensMenuPic_1" of tG & "x" & the height of image "ScreensMenuPic_1" of tG, "60x40") & return after tLog
-   put ck("line 1 shows Box.png", the filename of image "ScreensMenuPic_1" of tG, tF & "Box.png") & return after tLog
-   put ck("line 2 shows Ring.gif, held", the filename of image "ScreensMenuPic_2" of tG & "/" & the repeatCount of image "ScreensMenuPic_2" of tG, tF & "Ring.gif/0") & return after tLog
+   put ck("line 1 shows Box.png", the uScreensFile of image "ScreensMenuPic_1" of tG, tF & "Box.png") & return after tLog
+   put ck("line 2 shows Ring.gif, held", the uScreensFile of image "ScreensMenuPic_2" of tG & "/" & the repeatCount of image "ScreensMenuPic_2" of tG, tF & "Ring.gif/0") & return after tLog
    put ck("line 3: no picture, a plain card", the visible of image "ScreensMenuPic_3" of tG & "/" & the visible of graphic "ScreensMenuCard_3" of tG, "false/true") & return after tLog
    put ck("the words right of the picture", the left of button "ScreensMenu_1" of tG > the right of image "ScreensMenuPic_1" of tG, true) & return after tLog
    put ck("the picture is a part of its line", Screens.MenuLineOf(the long id of image "ScreensMenuPic_2" of tG), 2) & return after tLog
    ---------------------------------------------------------------- the lit line plays its GIF
    put ck("lit: line 1, nothing plays yet", Screens.MenuLit() & "/" & Screens.MenuPlaying(), "1/0") & return after tLog
    Screens.MenuPlayLit
-   put ck("now line 1 plays Box.gif", Screens.MenuPlaying() & "/" & the filename of image "ScreensMenuPic_1" of tG & "/" & the repeatCount of image "ScreensMenuPic_1" of tG, "1/" & tF & "Box.gif/-1") & return after tLog
+   put ck("now line 1 plays Box.gif", Screens.MenuPlaying() & "/" & the uScreensFile of image "ScreensMenuPic_1" of tG & "/" & the repeatCount of image "ScreensMenuPic_1" of tG, "1/" & tF & "Box.gif/-1") & return after tLog
    put ck("a GIF of 3 pictures", the frameCount of image "ScreensMenuPic_1" of tG, 3) & return after tLog
    Screens.LightMenu 2
-   put ck("light line 2: line 1 back to its still", the filename of image "ScreensMenuPic_1" of tG & "/" & Screens.MenuPlaying(), tF & "Box.png/0") & return after tLog
+   put ck("light line 2: line 1 back to its still", the uScreensFile of image "ScreensMenuPic_1" of tG & "/" & Screens.MenuPlaying(), tF & "Box.png/0") & return after tLog
    Screens.MenuPlayLit
    put ck("line 2 plays", Screens.MenuPlaying() & "/" & the repeatCount of image "ScreensMenuPic_2" of tG, "2/-1") & return after tLog
    Screens.LightMenu 3
@@ -91,7 +91,7 @@ try
    put the long id of group "ScreensMenu" of tC into tG
    put Screens.MenuRows() into tR
    put ck("40 lines, a few show, as many images", Screens.MenuRows() < 40 and the number of images of tG is Screens.MenuRows(), true) & return after tLog
-   put ck("line 2's picture from its name line", the filename of image "ScreensMenuPic_2" of tG, tF & "Ring.gif") & return after tLog
+   put ck("line 2's picture from its name line", the uScreensFile of image "ScreensMenuPic_2" of tG, tF & "Ring.gif") & return after tLog
    put ck("line 3: a card", the visible of graphic "ScreensMenuCard_3" of tG, true) & return after tLog
    put 0 into tMax
    repeat with i = 1 to 30
@@ -99,7 +99,7 @@ try
       get Screens.MenuKey("down")
       put max(tMax, the milliseconds - tMs) into tMax
    end repeat
-   put ck("30 steps down: line 31 lit, its picture beside it", Screens.MenuLit() & "/" & the filename of image ("ScreensMenuPic_31") of tG, "31/" & tF & "Box.png") & return after tLog
+   put ck("30 steps down: line 31 lit, its picture beside it", Screens.MenuLit() & "/" & the uScreensFile of image ("ScreensMenuPic_31") of tG, "31/" & tF & "Box.png") & return after tLog
    put ck("a step under 33 ms (worst" && tMax && "ms)", tMax < 33, true) & return after tLog
    Screens.MenuPlayLit
    put ck("line 31 plays", Screens.MenuPlaying(), 31) & return after tLog

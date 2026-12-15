@@ -1396,8 +1396,8 @@ end Screens.MenuFillSlot
 
 -------------------------------------------------------------------- pictures beside the lines (s1-10)
 -- Each line that shows has an image and a plain card. A line shows its still; the lit one plays its GIF once it has stayed
--- lit kPicWait ms (measured 14 Dec, both engines, no window: a small GIF 1 to 56 ms to load, as the engine unpacks every
--- picture; 8 stills on a scroll step 1 ms).
+-- lit kPicWait ms (measured 14 Dec: a small GIF 1 to 65 ms to load, as the engine unpacks every picture; 8 stills on a
+-- scroll step 1 ms with no window, a still 3 to 4 ms in OXT-Beyond on Windows). Read as bytes, see Screens.MenuSetPic.
 
 command Screens.MenuPictures pFolder
    put pFolder into sMenuPicDir
@@ -1439,7 +1439,7 @@ function Screens.PicSize pFile, pGroup
    set the lockMessages to true
    reset the templateImage
    create image "ScreensMenuMeasurePic" in pGroup
-   set the filename of it to pFile
+   set the text of it to url ("binfile:" & pFile)
    put the formattedWidth of it, the formattedHeight of it into sMenuPicSize[pFile]
    delete it
    set the lockMessages to tWas
@@ -1478,16 +1478,24 @@ command Screens.MenuFillPic pSlot, pRow, pOn
    else
       set the blendLevel of tP to 0
    end if
-   if pRow is sMenuPlaying and the filename of tP is line 2 of tFiles then
+   if pRow is sMenuPlaying and the uScreensFile of tP is line 2 of tFiles then
       set the visible of tP to true
       exit Screens.MenuFillPic
    end if
    if pRow is sMenuPlaying then put 0 into sMenuPlaying
-   if the filename of tP is not line 1 of tFiles then set the filename of tP to line 1 of tFiles
+   Screens.MenuSetPic tP, line 1 of tFiles
    set the repeatCount of tP to 0
    set the currentFrame of tP to 1
    set the visible of tP to true
 end Screens.MenuFillPic
+
+-- a file into an image, unless it is there already. Its bytes are read and put in: measured 14 Dec in OXT-Beyond on Windows,
+-- from \\wsl$: "set the filename" 1.7 to 14 s for a small GIF (the engine reads it in small pieces), this way 6 to 65 ms
+command Screens.MenuSetPic pImage, pFile
+   if the uScreensFile of pImage is pFile then exit Screens.MenuSetPic
+   set the text of pImage to url ("binfile:" & pFile)
+   set the uScreensFile of pImage to pFile
+end Screens.MenuSetPic
 
 -- the lit line's GIF in a moment; the one playing before goes back to its still
 command Screens.MenuPlaySoon
@@ -1522,7 +1530,7 @@ command Screens.MenuPlayLit
    if tP is empty or not exists(tP) then exit Screens.MenuPlayLit
    put line 2 of Screens.PictureFiles(sMenuPic[sMenuLit]) into tFile
    if tFile is empty then exit Screens.MenuPlayLit
-   if the filename of tP is not tFile then set the filename of tP to tFile
+   Screens.MenuSetPic tP, tFile
    set the repeatCount of tP to -1
    put sMenuLit into sMenuPlaying
 end Screens.MenuPlayLit
