@@ -69,6 +69,9 @@ script "LIB_SCREENS"
 ##                                           "by name" at the end ("left  by name", the owner 14 Dec): a line with no picture of its
 ##                                           own takes one named after its words, in a Data folder (the player's own first, then ours):
 ##                                             GUI/Menus/<menu>/<line>.png (or .gif)   or   Images/GUI/<menu>_<line>.png (or .gif)
+##                                           else a default: Images/GUI/Default/<line>.png (for every menu: EXIT, Continue...), else
+##                                           the one for all, Images/GUI/Default.png (the owner's gradient, black to 54 %). A default
+##                                           never sets the pictures' size: it is drawn at the size of the others (240 x 160 when none)
 ##                                           <menu> is the menu file's name without .txt (["name"], given by LoadMenu, never written);
 ##                                           <line> its words as shown, without \ / : * ? " < > |; spaces may also be _
 ##   Screens.MenuPictures pFolder            where pictures without a folder of their own are (the host says; empty: none)
@@ -1092,7 +1095,7 @@ command Screens.BuildMenu pMenu, pCard, pRect, pBack
          put item 2 of tFile into tPicH0
       else
          repeat with i = 1 to min(tN, 24)
-            put line 1 of Screens.PictureFiles(Screens.RowPicture(tRows[i], pMenu)) into tFile
+            put line 1 of Screens.PictureFiles(Screens.RowPicture(tRows[i], pMenu, true)) into tFile
             if tFile is empty then next repeat
             put Screens.PicSize(tFile, tG) into tFile
             put item 1 of tFile into tPicW0
@@ -1450,14 +1453,14 @@ function Screens.PictureFiles pValue
 end Screens.PictureFiles
 
 -- a row's picture: its own (a "picture:" column, a filled list's picture), else one found by its words (by name)
-function Screens.RowPicture pRow, pMenu
+function Screens.RowPicture pRow, pMenu, pNoDefault
    local tLabel
    if sMenuPic[pRow] is not empty then return sMenuPic[pRow]
    if sMenuByName is not true then return empty
    if pMenu is empty then put sMenuNow into pMenu
    put pMenu["items"][pRow]["label"] into tLabel
    if tLabel is empty then return empty
-   return Screens.PictureByName(sMenuName0, tLabel)
+   return Screens.PictureByName(sMenuName0, tLabel, pNoDefault)
 end Screens.RowPicture
 
 command Screens.MenuDataRoots pRoots
@@ -1467,15 +1470,14 @@ end Screens.MenuDataRoots
 
 -- GUI/Menus/<menu>/<line> or Images/GUI/<menu>_<line> (.png or .gif) in a Data folder, the player's own first: that path
 -- without its extension, found once a drawing; empty: none
-function Screens.PictureByName pMenu, pLine
-   local tKey, tRoots, tRoot, tName, tTry, tC
-   put "byname:" & pMenu & "/" & pLine into tKey
+function Screens.PictureByName pMenu, pLine, pNoDefault
+   local tKey, tRoots, tRoot, tName, tTry, tC, tPlaces
+   put "byname:" & pMenu & "/" & pLine & "/" & (pNoDefault is true) into tKey
    if sMenuPicFiles[tKey] is not empty then
       if sMenuPicFiles[tKey] is "none" then return empty
       return sMenuPicFiles[tKey]
    end if
    put "none" into sMenuPicFiles[tKey]
-   if pMenu is empty then return empty
    repeat for each char tC in "\/:*?" & quote & "<>|"
       replace tC with empty in pLine
       replace tC with empty in pMenu
@@ -1484,20 +1486,26 @@ function Screens.PictureByName pMenu, pLine
    if pLine is empty then return empty
    put sMenuRoots into tRoots
    if tRoots is empty then put Screens.DataRoots() into tRoots
-   repeat for each line tRoot in tRoots
-      put pLine into tName
-      repeat 2 times
-         repeat for each item tTry in "/GUI/Menus/" & pMenu & "/" & tName & ",/Images/GUI/" & pMenu & "_" & tName
-            if there is a file (tRoot & tTry & ".png") or there is a file (tRoot & tTry & ".gif") then
-               put tRoot & tTry into sMenuPicFiles[tKey]
+   -- the menu's own pictures in every Data folder first, then the defaults: one for the line's words, then the one for all
+   -- (a menu not saved yet has no name: only the defaults)
+   if pMenu is not empty then put "/GUI/Menus/" & pMenu & "/<line>" & return & "/Images/GUI/" & pMenu & "_<line>" & return into tPlaces
+   if pNoDefault is not true then put "/Images/GUI/Default/<line>" & return & "/Images/GUI/Default" after tPlaces
+   repeat for each line tTry in tPlaces
+      repeat for each line tRoot in tRoots
+         put pLine into tName
+         repeat 2 times
+            get tTry
+            replace "<line>" with tName in it
+            if there is a file (tRoot & it & ".png") or there is a file (tRoot & it & ".gif") then
+               put tRoot & it into sMenuPicFiles[tKey]
                return sMenuPicFiles[tKey]
             end if
+            if tName contains space and tTry contains "<line>" then
+               replace space with "_" in tName
+            else
+               exit repeat
+            end if
          end repeat
-         if tName contains space then
-            replace space with "_" in tName
-         else
-            exit repeat
-         end if
       end repeat
    end repeat
    return empty

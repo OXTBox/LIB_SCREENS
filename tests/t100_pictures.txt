@@ -129,6 +129,21 @@ try
    put ck("Delta's own picture wins", the uScreensFile of image "ScreensMenuPic_4" of tG, tF & "Box.png") & return after tLog
    Screens.MenuPlayLit
    put ck("lit Alpha plays its GIF found by name", Screens.MenuPlaying() & "/" & the uScreensFile of image "ScreensMenuPic_1" of tG, "1/" & tT & "/GUI/Menus/MyMenu/Alpha.gif") & return after tLog
+   ---------------------------------------------------------------- the defaults: Images/GUI/Default/<line>, then Images/GUI/Default
+   put tP & "tests/fixtures/data2" into tR
+   Screens.MenuDataRoots tT & return & tR
+   put ck("a menu's own picture before a default", Screens.PictureByName("MyMenu", "Alpha"), tT & "/GUI/Menus/MyMenu/Alpha") & return after tLog
+   put ck("a default for the line's words", Screens.PictureByName("MyMenu", "Exit"), tR & "/Images/GUI/Default/Exit") & return after tLog
+   put ck("else the one for all", Screens.PictureByName("MyMenu", "Gamma"), tR & "/Images/GUI/Default") & return after tLog
+   put ck("a menu with no name: the defaults only", Screens.PictureByName(empty, "Alpha"), tR & "/Images/GUI/Default") & return after tLog
+   put ck("asked without defaults: none", Screens.PictureByName("MyMenu", "Gamma", true), empty) & return after tLog
+   put Screens.ReadMenu("screen 1" & cr & "letters font" & cr & "font DejaVu Sans" & cr & "size 24" & cr & "picture left  by name" & cr & "item  g  Gamma" & cr & "item  x  Exit") into tA
+   put "Nameless" into tA["name"]
+   Screens.ClearMenu tC
+   Screens.BuildMenu tA, tC, empty, "0,0,0"
+   put the long id of group "ScreensMenu" of tC into tG
+   put ck("defaults only: drawn at 240 x 160, not their own size", the width of image "ScreensMenuPic_1" of tG & "x" & the height of image "ScreensMenuPic_1" of tG, "240x160") & return after tLog
+   put ck("Gamma shows the one for all, Exit its own default", the uScreensFile of image "ScreensMenuPic_1" of tG & "|" & the uScreensFile of image "ScreensMenuPic_2" of tG, tR & "/Images/GUI/Default.png|" & tR & "/Images/GUI/Default/Exit.png") & return after tLog
    Screens.MenuDataRoots empty
    delete file (tP & "tests/_out_t100.txt")
    ---------------------------------------------------------------- the Maker: one button, once, where it was free
