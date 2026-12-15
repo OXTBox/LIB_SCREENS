@@ -69,7 +69,11 @@ try
    end repeat
    Screens.PickMenu 4
    wait 50 milliseconds with messages
-   put ck("EXIT", gT96Said, "4,exit,exit") & return after tLog
+   put ck("s1-13: asked first", Screens.MenuPageLines(), "Are you sure?" & return & "No" & return & "Yes") & return after tLog
+   get Screens.MenuKey("down")
+   get Screens.MenuKey("return")
+   wait 50 milliseconds with messages
+   put ck("EXIT, after Yes", gT96Said, "4,exit,exit") & return after tLog
    put Screens.NewMenu() into tB
    Screens.BuildMenu tB, tC
    Screens.PickMenu 2
@@ -208,6 +212,10 @@ try
    dispatch "Mk.GoLine" to stack tS with 5
    dispatch "Mk.Picked" to stack tS with "do", "The game|Exit"
    Screens.PickMenu 5
+   wait 50 milliseconds with messages
+   put ck("s1-13: EXIT asks first, and the Maker says so", field "Status" of tC contains "EXIT: Are you sure?", true) & return after tLog
+   get Screens.MenuKey("down")
+   get Screens.MenuKey("return")
    wait 50 milliseconds with messages
    put ck("EXIT: the ready-made one", field "Status" of tC contains "Picked: EXIT. The game ends", true) & return after tLog
    put ck("saved as a copy", T96.F("Mk.SaveFile", tOut & "/Antack.txt"), empty) & return after tLog

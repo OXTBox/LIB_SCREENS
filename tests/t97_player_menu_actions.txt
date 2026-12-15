@@ -114,6 +114,12 @@ return tLog
 command T97.Pick pLine
    Screens.PickMenu pLine
    wait 50 milliseconds with messages
+   -- s1-13: Restart and Exit ask "Are you sure?" first: Yes
+   if Screens.MenuAsking() > 0 then
+      get Screens.MenuKey("down")
+      get Screens.MenuKey("return")
+      wait 50 milliseconds with messages
+   end if
 end T97.Pick
 function T97.Shown pC, pText
    local i, tF

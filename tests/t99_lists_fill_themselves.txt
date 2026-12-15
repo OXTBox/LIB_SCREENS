@@ -49,6 +49,10 @@ try
    put ck("a pick: the item's line, its id, its action, and the name", gT99Said, "2,levels,play level,Level 2") & return after tLog
    Screens.PickMenu 8
    wait 20 milliseconds with messages
+   put ck("s1-13: asked first", Screens.MenuPageLines(), "Are you sure?" & return & "No" & return & "Yes") & return after tLog
+   get Screens.MenuKey("down")
+   get Screens.MenuKey("return")
+   wait 50 milliseconds with messages
    put ck("a line of its own after a list: its own line, no name", gT99Said, "5,exit,exit,") & return after tLog
    -- the list grows: the lit one stays the same name
    Screens.LightMenu 4

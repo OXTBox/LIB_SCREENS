@@ -1480,22 +1480,47 @@ function Mk.DoesText pLine
    local tDo, tChoice, tIds
    set the itemDelimiter to tab
    put Mk.PartOf(pLine, "do") into tDo
-   if tDo is empty and Mk.HasPage(pLine) then return "It opens its page (pages come in a later step)"
+   if tDo is empty and Mk.HasPage(pLine) then return "It opens its page, with Back at the end (Escape goes back too)"
    if tDo is empty then
       put Screens.MenuIds(sMenu) into tIds
-      return "The game is told" && quote & tIds["items"][pLine]["id"] & quote
+      return "The game is told" && quote & tIds["items"][pLine]["id"] & quote & Mk.AskNote(pLine, tDo)
    end if
    put Mk.Choice("action", tDo) into tChoice
    if tChoice is empty then return quote & tDo & quote && "is not an action I know: no game answers it"
    if Mk.Choice("page", tDo) is not empty then return item 5 of tChoice & "." && Mk.PageSays(pLine)
    switch item 4 of tChoice
       case "player"
-         return item 5 of tChoice
+         return item 5 of tChoice & Mk.AskNote(pLine, tDo)
       case "game"
-         return item 5 of tChoice & ": the game itself has to do that, and none does yet"
+         return item 5 of tChoice & ": the game itself has to do that, and none does yet" & Mk.AskNote(pLine, tDo)
    end switch
    return item 5 of tChoice & ": comes in a later step"
 end Mk.DoesText
+
+-- s1-13: Restart, Exit, Save game over a saved game, and any item with "ask: yes" ask "Are you sure?" first
+function Mk.AskNote pLine, pDo
+   local tAsk
+   put Mk.PartOf(pLine, "ask") into tAsk
+   if tAsk is "no" then return empty
+   if tAsk is "yes" or pDo is "restart" or pDo is "exit" then return ". It asks" && quote & "Are you sure?" & quote && "first"
+   if pDo is "save game" then return ". Over a saved game it asks" && quote & "Are you sure?" & quote && "first"
+   return empty
+end Mk.AskNote
+
+-- s1-13: the picture opened a page, asks "Are you sure?", or is back on its first page
+on Screens.MenuPaged pKind, pWords
+   switch pKind
+      case "page"
+         put "The page of" && pWords & ": Back or Escape goes back" into sSay
+         break
+      case "ask"
+         put pWords & ": Are you sure? No or Escape goes back, Yes picks it" into sSay
+         break
+      default
+         put "The first page" into sSay
+   end switch
+   Mk.ShowStatus
+end Screens.MenuPaged
 
 function Mk.NeedsText pLine
    local tNeed, tChoice
@@ -2275,6 +2300,8 @@ on escapeKey
       go card "Maker"
    else if the visible of field "FontList" of sC then
       Mk.ShowFonts false
+   else if Mk.KeysToPicture() and Screens.MenuBack() then
+      -- s1-13: the picture was on a page, or asked "Are you sure?": one step back
    else
       Mk.PauseGame
    end if

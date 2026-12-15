@@ -133,6 +133,19 @@ script "LIB_SCREENS"
 ##   Screens.MenuList(pMenu) / Screens.SetMenuList(pMenu, pLines)   the items as plain lines (tab = indented, an empty
 ##                                           line = a gap); an item keeps its id while its line is typed in or moved
 ##   Screens.FontFor(pFonts)                 the first of the fonts this computer has, else empty
+## PAGES, BACK and "ARE YOU SURE?" (s1-13, 15 Dec 2026). The indented lines under an item are its page: a pick of an item with
+## a page (and no "do:") shows that page in the same place, the same look, with one more line at the end, Back. Pages can hold
+## pages. Escape goes back too (Screens.MenuKey, or the host calls Screens.MenuBack()); on the first page Escape is the host's.
+## Before Restart, Exit, and Save game over a saved game ("do: restart / exit / save game") one shared page asks first:
+## "Are you sure?" (grey, never lit), No (lit first), Yes. No or Escape: back where it was; Yes: the host hears the first pick.
+## An item's column "ask: yes" asks before any pick of it, "ask: no" never asks.
+##   Screens.MenuBack()                      back one page (or out of "Are you sure?"); false: already on the first page
+##   Screens.MenuPageOf()                    the item line (of the menu as written) whose page shows; 0: the first page
+##   Screens.MenuAsking()                    the item line waiting for Yes; 0: none
+##   Screens.MenuHasPage(pSrc)               true: that item line has indented lines under it
+##   Screens.MenuPageLines() / Screens.MenuLitWords()   the words of the page's lines, a line each / of the lit one
+##   Screens.MenuOpenPage pSrc               shows that item's page (as a pick would)
+## The host hears dispatch "Screens.MenuPaged" with what shows now ("first", "page" or "ask") and the item line's words.
 ##
 ## The host keeps its own meaning for each item (the Game Player: RESUME goes on, EXIT closes).
 ## Every control's name begins with "Screens"; none takes the keyboard (traversalOn false), so
@@ -938,6 +951,10 @@ local sMenuPicBytes                               -- [file] a still's bytes, rea
 local sMenuByName, sMenuName0, sMenuRoots         -- "by name" is on; the menu's name; the Data folders to look in (tests)
 local sMenuPicSize, sMenuPicFiles                 -- [file] the size of a still, measured once; [value] its files, found once a drawing
 local sMenuPainted                                -- s1-12: true when the host paints the menu itself (xRay): the group stays hidden
+local sMenuPage, sMenuTrail, sMenuConfirm, sMenuConfirmList, sMenuRect, sMenuBackArg   -- s1-13: the item line whose page shows (0: the first),
+                                                  -- the pages before it ("page,top" a line), the row waiting for Yes, where
+                                                  -- and on what the menu was drawn (to draw it again on another page)
+constant kAskFirst = "restart,exit"               -- what asks "Are you sure?" first (and "save game" over a saved game)
 constant kPicWait = 150     -- ms a line stays lit before its GIF is loaded (holding an arrow key loads none)
 constant kPicGap = 12       -- between a picture and its words
 
@@ -1005,6 +1022,9 @@ command Screens.ClearMenu pCard
    put 0 into sMenuShow
    put empty into sMenuSlots
    put empty into sMenuGeo
+   put 0 into sMenuPage
+   put empty into sMenuTrail
+   put empty into sMenuConfirm
 end Screens.ClearMenu
 
 command Screens.DropMenu pCard
@@ -1068,12 +1088,45 @@ command Screens.BuildMenu pMenu, pCard, pRect, pBack
    else
       delete the last char of tStyle
    end if
-   -- the lines of the first page; the indented ones are pages of their own
-   repeat with i = 1 to the number of elements of pMenu["items"]
-      if pMenu["items"][i]["level"] > 0 then next repeat
+   -- the lines of the page that shows (s1-13): the first page, or the indented lines of one item, with Back at the end; or the
+   -- one shared "Are you sure?" page. A page whose item went (the menu was changed): the first page again
+   put pRect into sMenuRect
+   put pBack into sMenuBackArg
+   -- "Are you sure?" belongs to the menu it was asked in: another menu (other lines) is drawn without it
+   if sMenuConfirm is not empty and Screens.MenuList(sMenuOrig) is not sMenuConfirmList then put empty into sMenuConfirm
+   if sMenuPage is not an integer or (sMenuPage > 0 and not Screens.MenuHasPage(sMenuPage)) then
+      put 0 into sMenuPage
+      put empty into sMenuTrail
+   end if
+   put 0 into tN
+   if sMenuConfirm is empty then
+      repeat with i = 1 to the number of elements of pMenu["items"]
+         if not Screens.MenuOnPage(sMenuSrc[i]) then next repeat
+         add 1 to tN
+         put i into tRows[tN]
+      end repeat
+   end if
+   put the number of elements of pMenu["items"] into i
+   if sMenuConfirm is not empty then
+      put "Are you sure?" into pMenu["items"][i + 1]["label"]
+      put "ask" into pMenu["items"][i + 1]["extra"]
+      put true into pMenu["items"][i + 1]["none"]
+      put "No" into pMenu["items"][i + 2]["label"]
+      put "no" into pMenu["items"][i + 2]["extra"]
+      put "Yes" into pMenu["items"][i + 3]["label"]
+      put "yes" into pMenu["items"][i + 3]["extra"]
+      repeat with d = 1 to 3
+         put 0 into pMenu["items"][i + d]["level"]
+         add 1 to tN
+         put i + d into tRows[tN]
+      end repeat
+   else if sMenuPage > 0 then
+      put "Back" into pMenu["items"][i + 1]["label"]
+      put "back" into pMenu["items"][i + 1]["extra"]
+      put 0 into pMenu["items"][i + 1]["level"]
       add 1 to tN
-      put i into tRows[tN]
-   end repeat
+      put i + 1 into tRows[tN]
+   end if
    lock screen
    put the lockMessages into tWas
    set the lockMessages to true
@@ -2292,6 +2345,8 @@ function Screens.MenuKey pKey
          Screens.MenuScroll - max(1, min(3, sMenuShow - 1))
          return true
    end switch
+   -- Escape: back one page, or out of "Are you sure?" (s1-13); on the first page it is the host's
+   if pKey is 65307 or pKey is "escape" then return Screens.MenuBack()
    if sMenuLit is 0 then return false
    switch pKey
       case 65362
@@ -2335,14 +2390,207 @@ command Screens.PickMenu pLine
 end Screens.PickMenu
 
 command Screens.TellPick pLine
-   local tNow, tSrc
-   if sMenuTarget is empty or sMenuMsg is empty or not exists(sMenuTarget) then exit Screens.TellPick
-   -- one that was never saved has no id yet: the one it will get. A line of a list: its item, and the name (s1-08)
+   local tSrc, tDo, tName
+   if not Screens.MenuShown() then exit Screens.TellPick
+   -- the lines this library adds (s1-13): Back, No, Yes
+   switch sMenuNow["items"][pLine]["extra"]
+      case "back"
+      case "no"
+         get Screens.MenuBack()
+         exit Screens.TellPick
+      case "yes"
+         put Screens.MenuSource(sMenuConfirm) into tSrc
+         put sMenuName[sMenuConfirm] into tName
+         put sMenuConfirm into sMenuLit
+         put empty into sMenuConfirm
+         Screens.MenuRedraw
+         Screens.TellHost tSrc, tName
+         exit Screens.TellPick
+   end switch
    put Screens.MenuSource(pLine) into tSrc
    if tSrc is 0 then exit Screens.TellPick
-   put Screens.MenuIds(sMenuOrig) into tNow
-   dispatch sMenuMsg to sMenuTarget with tSrc, tNow["items"][tSrc]["id"], Screens.ItemPart(tNow["items"][tSrc], "do"), sMenuName[pLine]
+   put Screens.ItemPart(sMenuOrig["items"][tSrc], "do") into tDo
+   if tDo is "back" then
+      get Screens.MenuBack()
+      exit Screens.TellPick
+   end if
+   if tDo is empty and Screens.MenuHasPage(tSrc) then
+      Screens.MenuOpenPage tSrc
+      exit Screens.TellPick
+   end if
+   if Screens.MenuAsksFirst(tSrc) then
+      put pLine into sMenuConfirm
+      put Screens.MenuList(sMenuOrig) into sMenuConfirmList
+      -- No is lit first: the second of the three lines added at the end
+      put the number of elements of sMenuNow["items"] + 2 into sMenuLit
+      if sMenuPage > 0 then subtract 1 from sMenuLit
+      put 1 into sMenuTop
+      Screens.MenuRedraw
+      Screens.TellPaged
+      exit Screens.TellPick
+   end if
+   Screens.TellHost tSrc, sMenuName[pLine]
 end Screens.TellPick
+
+-- the host hears a pick: the item line, its id (one that was never saved has no id yet: the one it will get), its "do", and the
+-- name of a line of a list (s1-08)
+command Screens.TellHost pSrc, pName
+   local tNow
+   if sMenuTarget is empty or sMenuMsg is empty or not exists(sMenuTarget) then exit Screens.TellHost
+   if pSrc is not an integer or pSrc < 1 then exit Screens.TellHost
+   put Screens.MenuIds(sMenuOrig) into tNow
+   dispatch sMenuMsg to sMenuTarget with pSrc, tNow["items"][pSrc]["id"], Screens.ItemPart(tNow["items"][pSrc], "do"), pName
+end Screens.TellHost
+
+-------------------------------------------------------------------- pages, Back and "Are you sure?" (s1-13)
+
+-- the item line pSrc (of the menu as written) has indented lines under it
+function Screens.MenuHasPage pSrc
+   if pSrc is not an integer or pSrc < 1 then return false
+   if sMenuOrig["items"][pSrc]["label"] is empty then return false
+   if pSrc + 1 > the number of elements of sMenuOrig["items"] then return false
+   return sMenuOrig["items"][pSrc + 1]["level"] > sMenuOrig["items"][pSrc]["level"]
+end Screens.MenuHasPage
+
+-- is the item line pSrc a line of the page that shows: one step deeper than the page's item, inside its block
+function Screens.MenuOnPage pSrc
+   local tLevel, j
+   if pSrc is not an integer or pSrc < 1 then return false
+   if sMenuPage is not an integer or sMenuPage < 1 then return sMenuOrig["items"][pSrc]["level"] is 0
+   if pSrc <= sMenuPage then return false
+   put sMenuOrig["items"][sMenuPage]["level"] into tLevel
+   repeat with j = sMenuPage + 1 to pSrc
+      if sMenuOrig["items"][j]["level"] <= tLevel then return false
+   end repeat
+   return sMenuOrig["items"][pSrc]["level"] is tLevel + 1
+end Screens.MenuOnPage
+
+-- the words of every line of the page that shows, a line each (the ones scrolled away too); the words of the lit one
+function Screens.MenuPageLines
+   local tOut, i
+   if not Screens.MenuShown() then return empty
+   repeat with i = 1 to the number of elements of sMenuRows
+      put sMenuNow["items"][sMenuRows[i]]["label"] & return after tOut
+   end repeat
+   return char 1 to -2 of tOut
+end Screens.MenuPageLines
+
+function Screens.MenuLitWords
+   if not Screens.MenuShown() or sMenuLit < 1 then return empty
+   return sMenuNow["items"][sMenuLit]["label"]
+end Screens.MenuLitWords
+
+function Screens.MenuPageOf
+   if sMenuPage is an integer then return sMenuPage
+   return 0
+end Screens.MenuPageOf
+
+function Screens.MenuAsking
+   if sMenuConfirm is empty then return 0
+   return Screens.MenuSource(sMenuConfirm)
+end Screens.MenuAsking
+
+command Screens.MenuOpenPage pSrc
+   local i
+   if not Screens.MenuShown() or not Screens.MenuHasPage(pSrc) then exit Screens.MenuOpenPage
+   if sMenuPage is not an integer then put 0 into sMenuPage
+   put sMenuPage & comma & sMenuTop & return after sMenuTrail
+   put pSrc into sMenuPage
+   put empty into sMenuConfirm
+   put 1 into sMenuTop
+   -- the page's first line is lit (the nearest one that can be, when it is grey)
+   put 0 into sMenuLit
+   repeat with i = 1 to the number of elements of sMenuSrc
+      if sMenuSrc[i] > pSrc then
+         put i into sMenuLit
+         exit repeat
+      end if
+   end repeat
+   Screens.MenuRedraw
+   Screens.TellPaged
+end Screens.MenuOpenPage
+
+-- Back, No, Escape: out of "Are you sure?" (the line asked about lit again), else the page before (the item of this page lit)
+function Screens.MenuBack
+   local tLast, tWas, i
+   if not Screens.MenuShown() then return false
+   if sMenuConfirm is not empty then
+      put sMenuConfirm into sMenuLit
+      put empty into sMenuConfirm
+      Screens.MenuRedraw
+      Screens.TellPaged
+      return true
+   end if
+   if sMenuPage is not an integer or sMenuPage < 1 then return false
+   put sMenuPage into tWas
+   put line -1 of sMenuTrail into tLast
+   delete line -1 of sMenuTrail
+   put item 1 of tLast into sMenuPage
+   if sMenuPage is not an integer then put 0 into sMenuPage
+   put item 2 of tLast into sMenuTop
+   put 0 into sMenuLit
+   repeat with i = 1 to the number of elements of sMenuSrc
+      if sMenuSrc[i] is tWas then
+         put i into sMenuLit
+         exit repeat
+      end if
+   end repeat
+   Screens.MenuRedraw
+   Screens.TellPaged
+   return true
+end Screens.MenuBack
+
+-- does a pick of the item line pSrc ask "Are you sure?" first
+function Screens.MenuAsksFirst pSrc
+   local tAsk, tDo
+   put Screens.ItemPart(sMenuOrig["items"][pSrc], "ask") into tAsk
+   if tAsk is "no" then return false
+   if tAsk is "yes" then return true
+   put Screens.ItemPart(sMenuOrig["items"][pSrc], "do") into tDo
+   if tDo is among the items of kAskFirst then return true
+   -- saving over a game that is there
+   if tDo is "save game" then return Screens.MenuNeedHas("saved game")
+   return false
+end Screens.MenuAsksFirst
+
+-- the host's answer to one need (as Screens.AskMenu asks it); no host: false
+function Screens.MenuNeedHas pNeed
+   local tErr
+   if sMenuTarget is empty or sMenuAsk is empty or not exists(sMenuTarget) then return false
+   try
+      dispatch function sMenuAsk to sMenuTarget with pNeed
+      if it is "handled" then return the result is true
+   catch tErr
+   end try
+   return false
+end Screens.MenuNeedHas
+
+-- the same menu again in the same place, on the page that is to show now
+command Screens.MenuRedraw
+   if not Screens.MenuShown() then exit Screens.MenuRedraw
+   Screens.BuildMenu sMenuOrig, sMenuCard, sMenuRect, sMenuBackArg
+end Screens.MenuRedraw
+
+-- the host hears what shows now: "first", "page" or "ask", and the words of the item line it is for
+command Screens.TellPaged
+   local tKind, tSrc
+   if sMenuTarget is empty or not exists(sMenuTarget) then exit Screens.TellPaged
+   if sMenuConfirm is not empty then
+      put "ask" into tKind
+      put Screens.MenuSource(sMenuConfirm) into tSrc
+   else if sMenuPage > 0 then
+      put "page" into tKind
+      put sMenuPage into tSrc
+   else
+      put "first" into tKind
+      put 0 into tSrc
+   end if
+   if tSrc > 0 then
+      dispatch "Screens.MenuPaged" to sMenuTarget with tKind, sMenuOrig["items"][tSrc]["label"]
+   else
+      dispatch "Screens.MenuPaged" to sMenuTarget with tKind, empty
+   end if
+end Screens.TellPaged
 
 -- one item in its Normal or its Lit look, or grey: the Normal one, without its colour, shadow and glow. Shadow and glow go on the
 -- control that lies deepest: on a 3D menu a glow on the words themselves would cover the dark copies

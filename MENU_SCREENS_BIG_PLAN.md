@@ -117,6 +117,14 @@ small changes. These are made another way, straight from the originals; s1-09 is
 
 ## Done
 
+- **s1-13, pages, Back and "Are you sure?"** (15 Dec, built on `menu-pages`, waits for the owner's look): in lib_screens, an item
+  with indented lines under it (and no `do:`) opens them as its page, same place and look, with **Back** added at the end; pages in
+  pages; Escape goes back (on the first page Escape stays the host's). Restart, Exit, and Save game over a saved game ask first: one
+  shared page, "Are you sure?" (grey), **No** lit first, Yes; No or Escape: back on the line asked about; Yes: the host hears the pick.
+  `ask: yes` / `ask: no` in an item's line changes that. The Maker's picture does all of it (its status says which page shows) and
+  its Does text says what asks first. Works painted too (xRay). Example: `Data/Default/MyGame/Screens/Pages_Example.txt`.
+  Test t103 (48 x 2); t96, t97, t99 now answer Yes. Not yet in games: the Game Player's pause screen and ... menu are not menu
+  files until s1-16, so they don't ask yet.
 - **s1-09, small GIFs** (14 Dec; the owner picked "thin": lines widened a little, then halved): `LIB_GIF/python/small_gifs.py`, copies in
   `LIB_GIF/GIF_LOGS/GIF_SMALL_12_14_2026-0001/games` (never in git), a still `.png` beside each.
 - **s1-11, GAMES** (14 Dec, built on `menu-maker-7`, waits for the owner's look): `games/Vibecode3D_Play_GameList.livecodescript`, `GAMES_menu.txt`,
