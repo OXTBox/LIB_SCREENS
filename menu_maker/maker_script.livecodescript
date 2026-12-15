@@ -17,7 +17,7 @@
 ##        Fade (s1-24), under the list: how strongly a veil in the background's colour lies over the game, under the menu. It is
 ##        kept with the menu; the library draws it
 ## ITEM   under the list (s1-06): what the item in the cursor's line does when it is picked, and what it needs. The choices are the
-##        lines of menu_actions.txt beside this file. Nothing chosen: the game is told the item's name. Missing / There: how the
+##        lines of menu_actions.txt beside this file. Nothing chosen: the game is told the item's name. Preview Init / Active: how the
 ##        picture shows the items that need something (the Maker answers for the game here). Nothing ever happens in the picture
 ## FILE   New, Load, Save, Save As, List > Import / Paste / Put back, About, Exit (Ctrl N, O, S too)
 ## THIS FILE is the script of Menu_Screen_Maker.livecode, which holds the window: the owner moves and sizes its
@@ -306,6 +306,7 @@ command Mk.AddNew
    if "tabs" is not among the items of the uMakerParts of me then Mk.AddTabs
    if "fade" is not among the items of the uMakerParts of me then Mk.AddFade
    if "does" is not among the items of the uMakerParts of me then Mk.AddDoes
+   if "preview" is not among the items of the uMakerParts of me then Mk.AddPreview
 end Mk.AddNew
 
 command Mk.PartDone pPart
@@ -494,7 +495,7 @@ command Mk.AddDoes
          set the rect of field (item 1 of tLine) of tG to item 2 to 5 of tLine
       end repeat
       set the text of field "L_Needs" of tG to "and needs"
-      set the text of field "L_There" of tG to "In the picture that is"
+      set the text of field "L_There" of tG to "Preview:"
       repeat for each line tLine in "Does,255,344,397,368" & return & "Needs,255,400,397,424" & return & \
             "There_no,255,456,326,480" & return & "There_yes,326,456,397,480"
          Mk.Template "button"
@@ -504,12 +505,11 @@ command Mk.AddDoes
       end repeat
       set the label of button "Does" of tG to "Tell the game  v"
       set the label of button "Needs" of tG to "Nothing  v"
-      set the label of button "There_no" of tG to "Missing"
-      set the label of button "There_yes" of tG to "There"
+      set the label of button "There_no" of tG to "Init"
+      set the label of button "There_yes" of tG to "Active"
       set the toolTip of button "Does" of tG to "What picking this item does in a game. Here it only says so"
       set the toolTip of button "Needs" of tG to "Without it the item is grey and the arrows skip it"
-      set the toolTip of button "There_no" of tG to "The picture shows the items that need something in grey"
-      set the toolTip of button "There_yes" of tG to "The picture shows them as they are when it is there"
+      Mk.PreviewTips tG
       reset the templateField
       reset the templateButton
       if there is a card "About" of me then set the text of field "AboutText" of card "About" of me to Mk.AboutWords()
@@ -518,6 +518,28 @@ command Mk.AddDoes
    end if
    Mk.PartDone "does"
 end Mk.AddDoes
+
+-- the owner, 14 Dec: "Missing / There" was not clear: a look of the picture, not a setting. The words only, nothing moves
+command Mk.AddPreview
+   local tG, tWas
+   put the long id of card "Maker" of me into tG
+   if there is a group "Menu_Properties_Group" of tG then
+      put the long id of group "Menu_Properties_Group" of tG into tG
+      put the lockMessages into tWas
+      set the lockMessages to true
+      if there is a field "L_There" of tG then set the text of field "L_There" of tG to "Preview:"
+      if there is a button "There_no" of tG then set the label of button "There_no" of tG to "Init"
+      if there is a button "There_yes" of tG then set the label of button "There_yes" of tG to "Active"
+      Mk.PreviewTips tG
+      set the lockMessages to tWas
+   end if
+   Mk.PartDone "preview"
+end Mk.AddPreview
+
+command Mk.PreviewTips pG
+   if there is a button "There_no" of pG then set the toolTip of button "There_no" of pG to "Preview only: the screen as a new player first sees it (no saved game yet...): items that need something are grey"
+   if there is a button "There_yes" of pG then set the toolTip of button "There_yes" of pG to "Preview only: the screen once what the items need is there: none is grey"
+end Mk.PreviewTips
 
 -- where the owner put each control
 function Mk.SketchPlaces

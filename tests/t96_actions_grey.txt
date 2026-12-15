@@ -109,10 +109,11 @@ try
    send "mouseUp 1" to button "ScreensMenu_1" of group "ScreensMenu" of tC
    wait 50 milliseconds with messages
    put ck("a click on it says why not", field "Status" of tC contains "Continue is grey, so it can't be picked: Grey while there is no saved game", true) & return after tLog
+   put ck("Preview: Init / Active", field "L_There" of tC & the label of button "There_no" of tC & "/" & the label of button "There_yes" of tC, "Preview:Init/Active") & return after tLog
    send "mouseUp 1" to button "There_yes" of tC
-   put ck("There: not grey", Screens.MenuGrey(1) & (the backgroundColor of button "There_yes" of tC is the backgroundColor of button "There_no" of tC), "falsefalse") & return after tLog
+   put ck("Active: not grey", Screens.MenuGrey(1) & (the backgroundColor of button "There_yes" of tC is the backgroundColor of button "There_no" of tC), "falsefalse") & return after tLog
    send "mouseUp 1" to button "There_no" of tC
-   put ck("Missing: grey again", Screens.MenuGrey(1), true) & return after tLog
+   put ck("Init: grey again", Screens.MenuGrey(1), true) & return after tLog
    dispatch "Mk.Picked" to stack tS with "needs", "!cNothing"
    dispatch "Mk.Picked" to stack tS with "do", "!nTell the game"
    put ck("both taken back: nothing to save", T96.Say(tC) & T96.F("Mk.Changed"), "Continue does/Tell the game  v/Nothing  vfalse") & return after tLog
