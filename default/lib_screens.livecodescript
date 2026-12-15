@@ -80,6 +80,13 @@ script "LIB_SCREENS"
 ##                                           so the arrows and the mouse show the same line. Off: only the words take the mouse
 ##   Screens.MenuMouseLine(pControl)         the line the mouse is on through that control, 0: none (an off picture: none)
 ##   Screens.MenuHover pControl              the host's mouseEnter / mouseMove: lights that line
+## A HOST THAT PAINTS THE MENU ITSELF (s1-12, the xt3d bench: raylib draws the whole picture). The menu is built as always,
+## its group stays hidden; each frame the host asks what is there and draws it its own way:
+##   Screens.MenuPainted pOn / Screens.MenuIsPainted()   on: the group "ScreensMenu" is hidden and no picture is read
+##   Screens.MenuScene()                     a line a thing, back to front: rect / lines / text / picture (see the handler)
+##   Screens.MenuControlAt(pX, pY)           the menu's control at a point (the mouse, for the host): a line's words, a
+##                                           picture (mouseover on), the bar; give it to MenuHover / MenuMouseLine as usual
+##   Screens.RGB(pColor)                     r,g,b of any colour (a name too)
 ##   Screens.MenuPictures pFolder            where pictures without a folder of their own are (the host says; empty: none)
 ##   Screens.PictureByName(pMenu, pLine)     the picture found by name: its path without .png / .gif; empty: none
 ##   Screens.MenuDataRoots pRoots            the Data folders "by name" looks in, a line each (tests; empty: Screens.DataRoots())
@@ -930,6 +937,7 @@ local sMenuPic, sMenuPicDir, sMenuPlayMsg, sMenuPlaying   -- s1-10: [row] its pi
 local sMenuPicBytes                               -- [file] a still's bytes, read once
 local sMenuByName, sMenuName0, sMenuRoots         -- "by name" is on; the menu's name; the Data folders to look in (tests)
 local sMenuPicSize, sMenuPicFiles                 -- [file] the size of a still, measured once; [value] its files, found once a drawing
+local sMenuPainted                                -- s1-12: true when the host paints the menu itself (xRay): the group stays hidden
 constant kPicWait = 150     -- ms a line stays lit before its GIF is loaded (holding an arrow key loads none)
 constant kPicGap = 12       -- between a picture and its words
 
@@ -1312,6 +1320,8 @@ command Screens.BuildMenu pMenu, pCard, pRect, pBack
    end if
    Screens.MenuFill
    Screens.MenuVeil
+   -- a host that paints the menu itself (s1-12, xRay) keeps the controls as its plan: where things are, what is lit
+   if sMenuPainted is true then set the visible of tG to false
    set the lockMessages to tWas
    unlock screen
 end Screens.BuildMenu
@@ -1564,6 +1574,11 @@ end Screens.MenuFillPic
 -- A still's bytes are kept once read (all 71 of ours: 0.5 MB), so a scroll reads nothing; a GIF is read each time it is lit
 command Screens.MenuSetPic pImage, pFile
    if the uScreensFile of pImage is pFile then exit Screens.MenuSetPic
+   if sMenuPainted is true then
+      -- the host paints the picture from the file itself (s1-12): nothing is read here
+      set the uScreensFile of pImage to pFile
+      exit Screens.MenuSetPic
+   end if
    if pFile is empty then
       set the text of pImage to empty
    else if pFile ends with ".gif" then
@@ -2078,6 +2093,135 @@ command Screens.MenuHover pControl
    put Screens.MenuMouseLine(pControl) into tLine
    if tLine > 0 and tLine is not sMenuLit then Screens.LightMenu tLine
 end Screens.MenuHover
+
+-------------------------------------------------------------------- a host that paints the menu itself (s1-12, xRay)
+-- The xt3d bench draws with raylib into one picture: LiveCode controls over it would not be "drawn with raylib". So the menu
+-- is built as always (the same places, scrolling, lit line, pictures, keys), its group stays hidden, and the host asks
+-- Screens.MenuScene() each frame what is there and draws it its own way. The mouse: Screens.MenuControlAt(x, y).
+
+command Screens.MenuPainted pOn
+   put pOn is true into sMenuPainted
+   if Screens.MenuShown() then set the visible of group "ScreensMenu" of sMenuCard to not sMenuPainted
+end Screens.MenuPainted
+
+function Screens.MenuIsPainted
+   return sMenuPainted is true
+end Screens.MenuIsPainted
+
+-- what the menu on the screen looks like, a line a thing, back to front, tab between the parts, card pixels:
+--   rect      l,t,r,b   r,g,b,a                              the veil (a = how strong), the bar, its thumb
+--   lines     width     r,g,b,a   shadow   glow   points     vector letters; points "x,y x,y - x,y": "-" lifts the pen
+--   text      l,t,r,b   r,g,b,a   shadow   glow   size  align  words      letters of a font
+--   picture   l,t,r,b   file      a        shadow   glow   playing          a still, or the lit line's GIF (playing true)
+-- shadow and glow: "r,g,b size", empty when none. The lit look's, or the plain one's, as the file says
+function Screens.MenuScene
+   local tG, tC, tName, tRow, tOut, tFx, tPts, tPt, tA, tR, tFile, i
+   if not Screens.MenuShown() then return empty
+   put the long id of group "ScreensMenu" of sMenuCard into tG
+   repeat with i = 1 to the number of controls of tG
+      put the long id of control i of tG into tC
+      if not the visible of tC then next repeat
+      put the short name of tC into tName
+      put the rect of tC into tR
+      switch
+         case tName is "ScreensVeil"
+            put round((100 - the blendLevel of tC) * 255 / 100) into tA
+            put "rect" & tab & tR & tab & Screens.RGB(the backgroundColor of tC) & comma & tA & return after tOut
+            break
+         case tName begins with "ScreensBar"
+            put "rect" & tab & tR & tab & Screens.RGB(the backgroundColor of tC) & ",255" & return after tOut
+            break
+         case word 1 of tC is "graphic" and (tName begins with "ScreensMenuLines_" or tName begins with "ScreensMenuBack_")
+            set the itemDel to "_"
+            put item -1 of tName into tRow
+            set the itemDel to comma
+            put empty into tPts
+            repeat for each line tPt in the points of tC
+               if tPt is empty then
+                  put "- " after tPts
+               else
+                  put tPt & space after tPts
+               end if
+            end repeat
+            put Screens.SceneFx(tRow, tName begins with "ScreensMenuBack_" or there is not a graphic ("ScreensMenuBack_" & tRow) of tG) into tFx
+            put "lines" & tab & the lineSize of tC & tab & Screens.RGB(the foregroundColor of tC) & ",255" & tab & tFx & tab & word 1 to -1 of tPts & return after tOut
+            break
+         case word 1 of tC is "button" and (tName begins with "ScreensMenu_" or tName begins with "ScreensMenuBack_")
+            if sMenuGeo["vector"] is true then break
+            set the itemDel to "_"
+            put item 2 of tName into tRow
+            set the itemDel to comma
+            -- the effects sit on the deepest word of a 3D line (as Screens.MenuDress has it)
+            put Screens.SceneFx(tRow, Screens.SceneFxHere(tG, tName, tRow)) into tFx
+            put "text" & tab & tR & tab & Screens.RGB(the foregroundColor of tC) & ",255" & tab & tFx & tab & the textSize of tC & tab & the textAlign of tC & tab & the label of tC & return after tOut
+            break
+         case word 1 of tC is "image" and tName begins with "ScreensMenuPic_"
+            put the uScreensFile of tC into tFile
+            if tFile is empty then break
+            set the itemDel to "_"
+            put item 2 of tName into tRow
+            set the itemDel to comma
+            put round((100 - the blendLevel of tC) * 255 / 100) into tA
+            put empty & tab into tFx
+            if tRow is sMenuLit and sMenuNow["picture mouseover"] is "on" and sMenuGrey[tRow] is not true then put Screens.SceneFx(tRow, true) into tFx
+            put "picture" & tab & tR & tab & tFile & tab & tA & tab & tFx & tab & (tRow is sMenuPlaying) & return after tOut
+            break
+      end switch
+   end repeat
+   delete the last char of tOut
+   return tOut
+end Screens.MenuScene
+
+-- the font word of a row that wears its shadow and glow: the deepest of a 3D line, else the front one (as Screens.MenuDress)
+function Screens.SceneFxHere pG, pName, pRow
+   local d
+   repeat with d = 5 down to 1
+      if there is a button ("ScreensMenuBack_" & pRow & "_" & d) of pG then return pName is ("ScreensMenuBack_" & pRow & "_" & d)
+   end repeat
+   return pName is ("ScreensMenu_" & pRow)
+end Screens.SceneFxHere
+
+-- a row's shadow and glow for Screens.MenuScene: "shadow<tab>glow", each "r,g,b size" or empty. pOn false: none on this control
+function Screens.SceneFx pRow, pOn
+   local tLook, tOut, tKind, tValue
+   if not pOn or sMenuGrey[pRow] is true then return tab
+   if pRow is sMenuLit then put "lit " into tLook
+   repeat for each item tKind in "shadow,glow"
+      put sMenuNow[tLook & tKind] into tValue
+      if Screens.MenuPart(tValue, "on") then put Screens.RGB(Screens.MenuPart(tValue, "color")) && max(1, round(Screens.MenuPart(tValue, "size") * sMenuFit)) after tOut
+      if tKind is "shadow" then put tab after tOut
+   end repeat
+   return tOut
+end Screens.SceneFx
+
+-- a colour as r,g,b (a name such as "black" too)
+function Screens.RGB pColor
+   local tPixel
+   if the number of items of pColor is 3 then return pColor
+   if pColor is not a color then return "0,0,0"
+   reset the templateGraphic
+   set the backgroundColor of the templateGraphic to pColor
+   put the backgroundPixel of the templateGraphic into tPixel
+   reset the templateGraphic
+   return (tPixel div 65536 mod 256) & comma & (tPixel div 256 mod 256) & comma & (tPixel mod 256)
+end Screens.RGB
+
+-- the menu's control at a point of the card, as the mouse would find it (top first), for a host that paints the menu: a line's
+-- words, a picture (with "picture mouseover on"), the bar or its thumb; empty: none
+function Screens.MenuControlAt pX, pY
+   local tG, tC, tName, i
+   if not Screens.MenuShown() then return empty
+   put the long id of group "ScreensMenu" of sMenuCard into tG
+   repeat with i = the number of controls of tG down to 1
+      put the long id of control i of tG into tC
+      if not the visible of tC or not ((pX, pY) is within the rect of tC) then next repeat
+      put the short name of tC into tName
+      if tName begins with "ScreensBar" then return tC
+      if word 1 of tC is "button" and tName begins with "ScreensMenu_" then return tC
+      if word 1 of tC is "image" and tName begins with "ScreensMenuPic_" and sMenuNow["picture mouseover"] is "on" then return tC
+   end repeat
+   return empty
+end Screens.MenuControlAt
 
 -- can the arrows stop on it? Gaps, grey items and the lines of other pages: no
 function Screens.MenuCanLight pLine
