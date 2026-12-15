@@ -13,6 +13,9 @@
 ## ENGINE  Vibecode3D (Engine 1) in the Game Player; opens games with GameLaunch's GL.Open, as the
 ##         Sequential Runner does. One game at a time: the list stops itself while a game plays.
 ## Not in LIB_GAMES on purpose: everything that walks LIB_GAMES (tests, recordings, the catalog) would meet it.
+## xRay (tube s1-12, 15 Dec): in the xt3d bench (Engine.Info("edition") is "xRay") the same list is drawn by raylib: the
+## menu's controls stay hidden and the bench paints Screens.MenuScene() into its picture, the pictures as textures. A pick
+## asks the bench to play the game in its own view (xbListPlay); when the game ends, the bench plays this list again.
 ######################################################################################
 
 global bPaused, gGameListLast, gGameListStyle, gGameListDry, gGameListSaid
@@ -185,7 +188,12 @@ command GameList.Show
    end if
    Screens.MenuPictures GameList.PictureFolder(tP)
    Screens.MenuHost the long id of me, "GameList.Pick", empty, "GameList.MenuList"
+   Screens.MenuPainted GameList.InXRay()
    put 0, kTop, the width of the owner of me, the height of the owner of me into tRect
+   if GameList.InXRay() and there is an image "view" of me then
+      put the rect of image "view" of me into tRect
+      add kTop to item 2 of tRect
+   end if
    Screens.BuildMenu tMenu, the long id of me, tRect, "0,0,0"
    repeat with i = 1 to 999
       if Screens.MenuSource(i) is 0 then exit repeat
@@ -223,6 +231,23 @@ command GameList.StyleStep pBy
    GameList.Show
 end GameList.StyleStep
 
+-- in the xt3d bench: raylib draws the list (the bench paints Screens.MenuScene)
+function GameList.InXRay
+   local tErr
+   try
+      return Engine.Info("edition") is "xRay"
+   catch tErr
+      return false
+   end try
+end GameList.InXRay
+
+-- the menu's control under the mouse: the engine finds it, or the library when the menu is painted by the bench
+function GameList.Under
+   if Screens.MenuIsPainted() then return Screens.MenuControlAt(the mouseH, the mouseV)
+   if the mouseControl is empty then return empty
+   return the long id of the mouseControl
+end GameList.Under
+
 -- the menu above the game's lines (the player may make a new graphic for a new colour)
 command GameList.KeepOnTop
    local tG
@@ -255,20 +280,23 @@ end rawKeyDown
 on mouseMove pX, pY
    local tLine, tC
    if bPaused is true or not Screens.MenuShown() then pass mouseMove
-   put the mouseControl into tC
+   put GameList.Under() into tC
    if tC is empty then pass mouseMove
-   Screens.MenuHover the long id of tC
+   Screens.MenuHover tC
    pass mouseMove
 end mouseMove
 
 on mouseUp pButton
-   local tLine
+   local tLine, tC
    if bPaused is true or not Screens.MenuShown() then pass mouseUp
-   if the short name of the target begins with "ScreensBar" then
+   put the long id of the target into tC
+   if Screens.MenuIsPainted() then put GameList.Under() into tC
+   if tC is empty then pass mouseUp
+   if the short name of tC begins with "ScreensBar" then
       Screens.MenuBarAt the mouseV
       exit mouseUp
    end if
-   put Screens.MenuMouseLine(the long id of the target) into tLine
+   put Screens.MenuMouseLine(tC) into tLine
    if tLine > 0 then
       Screens.PickMenu tLine
       exit mouseUp
@@ -291,6 +319,11 @@ command GameList.Play pKey
    put pKey into gGameListSaid
    if gGameListDry is true or not the visible of the owner of me then
       Player.Message "Would play" && GameList.Title(pKey), 2000
+      exit GameList.Play
+   end if
+   -- xRay: the bench plays it in its own view, then this list again (a moment later: this script is replaced)
+   if GameList.InXRay() then
+      send ("xbListPlay" && quote & pKey & quote) to me in 10 milliseconds
       exit GameList.Play
    end if
    put GameList.Projects() into tP

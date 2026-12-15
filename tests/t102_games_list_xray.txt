@@ -1,0 +1,162 @@
+-- LIB_SCREENS s1-12 (15 Dec 2026): the GAMES list as the xt3d bench (xRay) has it, here with no raylib: edition "xRay", so the
+-- menu's controls stay hidden and the host paints Screens.MenuScene(); the mouse is found by Screens.MenuControlAt.
+-- Checks what the bench would be told to draw (veil, letters, pictures, the lit look, the playing GIF), and that the list's
+-- keys, mouse and picks work the same. Then painted off: the menu shows as before.
+-- Run: python3 -I ~/projects/OXT-BEYOND/tests/oxt_headless.py --engine both ~/projects/LIB_SCREENS/tests/t102_games_list_xray.txt
+local tP, tS, tC, tErr, tL, tScene, tLine, tN, tLit, tPics, tR, tCtl, tBad, tFile, i
+global gNoMouse, bPaused, gGameListLast, gGameListStyle, gGameListDry, gGameListSaid, gV3DEdition
+put true into gNoMouse
+put empty into gGameListLast
+put empty into gGameListStyle
+put $HOME & "/projects/" into tP
+start using stack (tP & "xt3D_Raylib_Livecode_Bridge/testbench/vibe_engine_xt3d.livecodescript")
+start using stack (tP & "LIB_DEV/livecode/game_launch.livecodescript")
+create invisible stack "Play GameListX"
+set the script of stack "Play GameListX" to textDecode(url ("binfile:" & tP & "LIB_DEV/livecode/game_player.livecodescript"), "UTF-8")
+put ck("player: compiles", the result, empty) & return after tLog
+set the name of card 1 of stack "Play GameListX" to "Play.GameList"
+set the script of card 1 of stack "Play GameListX" to textDecode(url ("binfile:" & tP & "LIB_SCREENS/games/Vibecode3D_Play_GameList.livecodescript"), "UTF-8")
+put ck("GAMES: compiles", the result, empty) & return after tLog
+set the uScriptFile of stack "Play GameListX" to tP & "LIB_SCREENS/games/Vibecode3D_Play_GameList.livecodescript"
+set the uGame of stack "Play GameListX" to "GameList"
+set the uLevels of stack "Play GameListX" to 0
+set the rect of stack "Play GameListX" to "100,100,1000,700"
+put the long id of stack "Play GameListX" into tS
+put the long id of card 1 of stack "Play GameListX" into tC
+set the defaultStack to "Play GameListX"
+try
+   start using stack (tP & "LIB_LOADING_SCREEN/livecode/lib_loading.livecodescript")
+   start using stack (tP & "LIB_CONFIG/livecode/lib_config.livecodescript")
+   Config.UseFolder tP & "LIB_SCREENS/tests/_out_t102/config"     -- never the user's own settings
+   Loading.SetFolder tP & "LIB_SCREENS/tests/_out_t102"
+   dispatch "Player.Start" to tS
+   dispatch "Player.StopTimer" to tS
+   -- the Game Player says "XT" as it starts; the xt3d bench says "xRay" before the list's Game.OnStart builds its menu
+   put "xRay" into gV3DEdition
+   Screens.ClearMenu tC
+   dispatch "GameList.Show" to tC
+   put ck("edition xRay", Engine.Info("edition"), "xRay") & return after tLog
+   ---------------------------------------------------------------- hidden, painted by the host
+   put ck("the menu is up", Screens.MenuShown(), true) & return after tLog
+   put ck("painted by the host", Screens.MenuIsPainted(), true) & return after tLog
+   put ck("its controls hidden", the visible of group "ScreensMenu" of tC, false) & return after tLog
+   put Screens.MenuScene() into tScene
+   put Screens.MenuRows() into tN
+   set the itemDelimiter to tab
+   put 0 into tL
+   put 0 into tPics
+   put empty into tBad
+   repeat for each line tLine in tScene
+      if item 1 of tLine is "lines" then add 1 to tL
+      if item 1 of tLine is "picture" then
+         add 1 to tPics
+         if there is not a file item 3 of tLine then put item 3 of tLine & " " after tBad
+      end if
+      if item 1 of tLine is not among the words of "rect lines text picture" then put "kind:" & item 1 of tLine & " " after tBad
+   end repeat
+   put item 3 of line 1 of tScene into tR
+   set the itemDelimiter to comma
+   put ck("the veil first, at fade 40", word 1 of line 1 of tScene & "/" & item -1 of tR, "rect/" & round(40 * 255 / 100)) & return after tLog
+   set the itemDelimiter to tab
+   put ck("vector letters: a lines entry a line that shows (" & tN & ")", tL, tN) & return after tLog
+   put ck("a picture a line (stills there)", tPics & "/" & tBad, tN & "/") & return after tLog
+   put "INFO first entries:" && char 1 to 160 of line 2 of tScene & return after tLog
+   ---------------------------------------------------------------- nothing read into the hidden images
+   put empty into tBad
+   repeat with i = 1 to the number of images of group "ScreensMenu" of tC
+      if the text of image i of group "ScreensMenu" of tC is not empty then put i & " " after tBad
+   end repeat
+   put ck("no picture read into the hidden images", tBad, empty) & return after tLog
+   ---------------------------------------------------------------- the lit look
+   put Screens.MenuLit() into tLit
+   put GLX.LinesOf(tScene, tLit) into tLine
+   put ck("lit line: lit colour and its glow", item 3 of tLine & "/" & item 5 of tLine, "255,240,120,255/255,120,0 10") & return after tLog
+   put GLX.LinesOf(tScene, tLit + 1) into tLine
+   put ck("the next line: plain colour, no glow", item 3 of tLine & "/" & item 5 of tLine, "128,255,128,255/") & return after tLog
+   put GLX.PicOf(tScene, tLit) into tLine
+   put ck("lit line's picture glows (mouseover on)", item 6 of tLine, "255,120,0 10") & return after tLog
+   ---------------------------------------------------------------- the mouse, by point
+   set the itemDelimiter to comma
+   put the rect of button ("ScreensMenu_" & (tLit + 1)) of group "ScreensMenu" of tC into tR
+   put Screens.MenuControlAt((item 1 of tR + item 3 of tR) div 2, (item 2 of tR + item 4 of tR) div 2) into tCtl
+   put ck("words found by point", the short name of tCtl, "ScreensMenu_" & (tLit + 1)) & return after tLog
+   put the rect of image ("ScreensMenuPic_" & (tLit + 1)) of group "ScreensMenu" of tC into tR
+   put Screens.MenuControlAt((item 1 of tR + item 3 of tR) div 2, (item 2 of tR + item 4 of tR) div 2) into tCtl
+   put ck("picture found by point", the short name of tCtl, "ScreensMenuPic_" & (tLit + 1)) & return after tLog
+   Screens.MenuHover tCtl
+   put ck("hover lights it", Screens.MenuLit(), tLit + 1) & return after tLog
+   put ck("nothing at the far corner", Screens.MenuControlAt(2, 2), empty) & return after tLog
+   ---------------------------------------------------------------- keys; the lit GIF plays
+   dispatch "rawKeyDown" to tC with 65364
+   put ck("Down: next line lit", Screens.MenuLit(), tLit + 2) & return after tLog
+   wait 400 milliseconds with messages
+   put Screens.MenuScene() into tScene
+   put GLX.PicOf(tScene, tLit + 2) into tLine
+   set the itemDelimiter to tab
+   put item 3 of tLine into tFile
+   put ck("after a moment its GIF is said to play", item 7 of tLine & "/" & (tFile ends with ".gif") & "/" & (there is a file tFile), "true/true/true") & return after tLog
+   put ck("and its image still holds nothing", the number of chars of the text of image ("ScreensMenuPic_" & (tLit + 2)) of group "ScreensMenu" of tC, 0) & return after tLog
+   ---------------------------------------------------------------- a pick, dry
+   put true into gGameListDry
+   put Screens.MenuName(tLit + 2) into tLine
+   dispatch "rawKeyDown" to tC with 65293
+   wait 20 milliseconds with messages
+   put ck("Return: it would play that game", GLX.TitleOK(gGameListSaid, tLine), true) & return after tLog
+   put false into gGameListDry
+   ---------------------------------------------------------------- the bench's own rect: a view image on the card
+   set the itemDelimiter to comma
+   create image "view" in tC
+   set the rect of image "view" of tC to 0, 0, 720, 540
+   Screens.ClearMenu tC
+   dispatch "GameList.Show" to tC
+   put ck("with a view: the menu inside it, under the title band", item 2 of the rect of group "ScreensMenu" of tC & "/" & item 4 of the rect of group "ScreensMenu" of tC, "40/540") & return after tLog
+   delete image "view" of tC
+   ---------------------------------------------------------------- painted off: shows as before
+   Screens.MenuPainted false
+   put ck("painted off: the group shows", the visible of group "ScreensMenu" of tC, true) & return after tLog
+   put empty into gV3DEdition
+   dispatch "Player.Start" to tS
+   dispatch "Player.StopTimer" to tS
+   put ck("XT edition: not painted, shown", Screens.MenuIsPainted() & "/" & the visible of group "ScreensMenu" of tC, "false/true") & return after tLog
+catch tErr
+   put "FAIL threw:" && line 1 to 3 of tErr & return after tLog
+end try
+put empty into gV3DEdition
+put false into gGameListDry
+Screens.MenuPainted false
+Screens.ClearMenu tC
+delete stack "Play GameListX"
+return tLog
+--HANDLERS--
+-- the "lines" entry of a row: the control's name ends with _<row>, so the scene lists rows in order of the slots
+function GLX.LinesOf pScene, pRow
+   local tG, tLine, n
+   put Screens.MenuIndexOf(pRow) - Screens.MenuTop() + 1 into n
+   set the itemDelimiter to tab
+   repeat for each line tLine in pScene
+      if item 1 of tLine is "lines" then
+         subtract 1 from n
+         if n is 0 then return tLine
+      end if
+   end repeat
+   return empty
+end GLX.LinesOf
+
+function GLX.PicOf pScene, pRow
+   local tLine, n
+   put Screens.MenuIndexOf(pRow) - Screens.MenuTop() + 1 into n
+   set the itemDelimiter to tab
+   repeat for each line tLine in pScene
+      if item 1 of tLine is "picture" then
+         subtract 1 from n
+         if n is 0 then return tLine
+      end if
+   end repeat
+   return empty
+end GLX.PicOf
+
+function GLX.TitleOK pKey, pTitle
+   replace "_" with empty in pKey
+   replace space with empty in pTitle
+   return pKey is pTitle
+end GLX.TitleOK
