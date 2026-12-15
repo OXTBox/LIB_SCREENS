@@ -58,6 +58,7 @@ ready-made screen by then. Each step is a branch and ends in something to open a
 |---|---|
 | The originals | 480 x 320, 9 KB to 1.9 MB; 4,556 frames together, 2.7 GB if every frame were unpacked at once |
 | Twelve originals playing at once in a scrolling list, OXT-Beyond | **not known**: the test never came back and held OXT-Beyond for many minutes. Loading, playing or something else: s1-10 finds out, one GIF at a time, with a time limit |
+| Why (14 Dec, s1-10) | `set the filename` of a GIF from \\wsl$ in OXT-Beyond on Windows: 1.7 s (Dot Maze) to 14 s (Grid Sprint, 372 pictures) for a SMALL copy. Read the bytes and set the text: 6 to 65 ms. ISSUES 0060 |
 | A small copy (240 x 160, 10 pictures a second, first 4 s, 64 colours) | 13 KB (Dot Maze), 72 KB (Grid Sprint), 161 KB (Dead Days) |
 
 The design doesn't lean on it, whatever the cause: **small copies, and only the lit item's GIF plays.** The others show one still picture. Only the lines
@@ -115,6 +116,12 @@ small changes. These are made another way, straight from the originals; s1-09 is
 6. Vector letters are the default and the fallback (s1-22). Font files that travel with a game come later (s1-23).
 
 ## Done
+
+- **s1-09, small GIFs** (14 Dec; the owner picked "thin": lines widened a little, then halved): `LIB_GIF/python/small_gifs.py`, copies in
+  `LIB_GIF/GIF_LOGS/GIF_SMALL_12_14_2026-0001/games` (never in git), a still `.png` beside each.
+- **s1-10, pictures beside items** (14 Dec, built on `menu-maker-6`, waits for the owner's look): `picture left` (right, above, a size) in
+  the file; stills on the lines, the lit line's GIF plays after 150 ms; plain card when none. Maker: "Pictures" right of Scroll bar.
+  At 240 x 160, 3 lines show on a 600 high picture. Measured live: scroll step 13 ms worst, lit GIF 30 ms.
 
 - **s1-06, what an item does and needs** (14 Dec, built, waits for the owner's look): under the list, for the item the cursor is in: `Does` and `Needs`, two menus
   whose lines come from `menu_maker/menu_actions.txt`. In the file: `do: exit`, `needs: saved game`. Without a `do:` the game is told the item's
