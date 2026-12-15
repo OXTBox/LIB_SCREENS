@@ -1,0 +1,105 @@
+-- LIB_SCREENS s1-06 (14 Dec 2026): the Game Player answers the ready-made actions and needs of a menu screen from a file.
+-- Run: python3 -I ~/projects/OXT-BEYOND/tests/oxt_headless.py --engine both ~/projects/LIB_SCREENS/tests/t97_player_menu_actions.txt
+local tP, tS, tC, tGame, tErr, tA, tLine, tItem, tBad, tN, i
+global gNoMouse, bPaused, gT97
+put true into gNoMouse
+put $HOME & "/projects/" into tP
+start using stack (tP & "xt3D_Raylib_Livecode_Bridge/testbench/vibe_engine_xt3d.livecodescript")
+put "on Game.OnStart" & cr & "global gT97" & cr & "put " & quote & "start;" & quote & " after gT97" & cr & "end Game.OnStart" & cr & "on Game.OnUpdate" & cr & "end Game.OnUpdate" & cr & \
+      "on T97.MenuPick pId, pDo" & cr & "global gT97" & cr & "if pId is " & quote & "odd" & quote & " then pass T97.MenuPick" & cr & "put pId & comma & pDo & " & quote & ";" & quote & " after gT97" & cr & "end T97.MenuPick" & cr & \
+      "function T97.MenuHas pNeed" & cr & "return pNeed is " & quote & "saved game" & quote & cr & "end T97.MenuHas" into tGame
+create invisible stack "Play T97"
+set the script of stack "Play T97" to textDecode(url ("binfile:" & tP & "LIB_DEV/livecode/game_player.livecodescript"), "UTF-8")
+put ck("player: compiles", the result, empty) & return after tLog
+set the name of card 1 of stack "Play T97" to "Play.T97"
+set the script of card 1 of stack "Play T97" to tGame
+put ck("game: compiles", the result, empty) & return after tLog
+set the uScriptFile of stack "Play T97" to tP & "LIB_GAMES/Vibecode3D_Games/Vibecode3D_Play_T97.livecodescript"
+set the uGame of stack "Play T97" to "T97"
+set the uPrefix of stack "Play T97" to "T97"
+set the uLevels of stack "Play T97" to 2
+set the rect of stack "Play T97" to "100,100,1000,700"
+put the long id of stack "Play T97" into tS
+put the long id of card 1 of stack "Play T97" into tC
+set the defaultStack to "Play T97"
+try
+   start using stack (tP & "LIB_LOADING_SCREEN/livecode/lib_loading.livecodescript")
+   start using stack (tP & "LIB_CONFIG/livecode/lib_config.livecodescript")
+   Config.UseFolder tP & "LIB_SCREENS/tests/_out_t97/config"     -- never the user's own settings
+   Loading.SetFolder tP & "LIB_SCREENS/tests/_out_t97"
+   dispatch "Player.Start" to tS
+   dispatch "Player.StopTimer" to tS
+   ---------------------------------------------------------------- a menu over the game, as s1-16 will do it
+   put Screens.ReadMenu("screen 1" & cr & "item  go  Continue  do: continue" & cr & "item  load  Load  do: load game  needs: saved game" & cr & "item  next  Next  needs: next level" & cr & "item  lev  Levels  needs: levels" & cr & \
+         "item  keys  Controls  do: controls  needs: controls" & cr & "item  easy  EASY" & cr & "item  odd  ODD" & cr & "item  again  Restart  do: restart" & cr & "item  exit  EXIT  do: exit") into tA
+   Screens.MenuHost tS, "Player.MenuDo", "Player.MenuHas"
+   Screens.BuildMenu tA, tC
+   repeat with i = 1 to 9
+      put char 1 of Screens.MenuGrey(i) after tN
+   end repeat
+   put ck("needs: levels from the player, saved game from the game, the rest no", tN, "fftftffff") & return after tLog
+   put empty into gT97
+   T97.Pick 6
+   put ck("EASY: the game hears it", gT97, "easy,;") & return after tLog
+   put empty into gT97
+   T97.Pick 2
+   put ck("Load: the game hears it, with the action", gT97, "load,load game;") & return after tLog
+   T97.Pick 7
+   put ck("one the game has no answer to: said", T97.Shown(tC, "This game has no answer to" && quote & "odd" & quote), true) & return after tLog
+   dispatch "Player.TogglePause" to tS
+   put bPaused into tN
+   T97.Pick 1
+   put ck("Continue: goes on", tN & bPaused, "truefalse") & return after tLog
+   T97.Pick 1
+   put ck("Continue when nothing is paused: nothing", bPaused, false) & return after tLog
+   put empty into gT97
+   T97.Pick 8
+   dispatch "Player.StopTimer" to tS
+   put ck("Restart: the game starts over", gT97, "start;") & return after tLog
+   ---------------------------------------------------------------- every action menu_actions.txt calls the player's
+   put 0 into tN
+   repeat for each line tLine in url ("file:" & tP & "LIB_SCREENS/menu_maker/menu_actions.txt")
+      put Screens.Columns(tLine) into tLine
+      set the itemDelimiter to tab
+      if item 1 of tLine is "action" and item 5 of tLine is "player" and item 2 of tLine is not among the items of ("exit" & tab & "console") then
+         add 1 to tN
+         dispatch "Player.MenuDo" to tS with 1, "x", item 2 of tLine
+         if T97.Shown(tC, "no answer") then put item 2 of tLine & comma after tBad
+      end if
+   end repeat
+   put ck("the player answers its actions", tBad & (tN >= 5), true) & return after tLog
+   dispatch "Player.StopTimer" to tS
+   dispatch "Player.MenuDo" to tS with 1, "x", "full screen"
+   put the fullScreen of tS into tItem
+   dispatch "Player.MenuDo" to tS with 1, "x", "full screen"
+   put ck("full screen (no longer in the Does menu, still answered) went on, and off again", tItem & the fullScreen of tS, "truefalse") & return after tLog
+   dispatch "Player.MenuDo" to tS with 1, "x", "screen options"
+   put ck("Screen: its page comes later, said", T97.Shown(tC, "The screen page comes in a later step"), true) & return after tLog
+   dispatch "Player.MenuDo" to tS with 1, "x", "fly"
+   put ck("an unknown action goes to the game", gT97 contains "x,fly;", true) & return after tLog
+   set the uPrefix of stack "Play T97" to empty
+   dispatch "Player.MenuDo" to tS with 1, "x", "fly"
+   put ck("a game without a prefix: said", T97.Shown(tC, "This game has no answer to" && quote & "fly" & quote), true) & return after tLog
+   put ck("exit: the window closes", T97.Exit(tS), false) & return after tLog
+catch tErr
+   put "FAIL threw: " & line 1 to 4 of tErr & return after tLog
+end try
+return tLog
+--HANDLERS--
+command T97.Pick pLine
+   Screens.PickMenu pLine
+   wait 50 milliseconds with messages
+end T97.Pick
+function T97.Shown pC, pText
+   local i, tF
+   repeat with i = 1 to the number of fields of pC
+      put the long id of field i of pC into tF
+      if the visible of tF and the text of tF contains pText then return true
+   end repeat
+   return false
+end T97.Shown
+function T97.Exit pS
+   dispatch "Player.MenuDo" to pS with 1, "x", "exit"
+   wait 50 milliseconds with messages
+   return "Play T97" is among the lines of the openStacks
+end T97.Exit

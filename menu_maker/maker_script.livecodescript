@@ -16,6 +16,9 @@
 ##        Escape stops and starts it. The status line says its frames a second: the test of effects over a moving game
 ##        Fade (s1-24), under the list: how strongly a veil in the background's colour lies over the game, under the menu. It is
 ##        kept with the menu; the library draws it
+## ITEM   under the list (s1-06): what the item in the cursor's line does when it is picked, and what it needs. The choices are the
+##        lines of menu_actions.txt beside this file. Nothing chosen: the game is told the item's name. Preview Init / Active: how the
+##        picture shows the items that need something (the Maker answers for the game here). Nothing ever happens in the picture
 ## FILE   New, Load, Save, Save As, List > Import / Paste / Put back, About, Exit (Ctrl N, O, S too)
 ## THIS FILE is the script of Menu_Screen_Maker.livecode, which holds the window: the owner moves and sizes its
 ##        controls there and saves. `python3 -I put_script.py` puts this text into it and touches nothing else.
@@ -63,6 +66,8 @@ local sPopupFor
 local sGame, sGameFrom, sGameSays      -- the game under the menu, what steers it, how it goes
 local sRuns         -- [game] the recording of the owner's play that steers it (LIB_GIF/RUNNER_LOGS)
 local sLibsBefore   -- the libraries in use before the first game
+local sActions      -- the lines of menu_actions.txt, tab between the columns
+local sThere        -- true: the picture shows items as if what they need is there; else grey
 local sLook         -- which look the colours change: empty = Normal, "lit " = Lit (the start of the file's names)
 
 -------------------------------------------------------------------- open and close
@@ -116,7 +121,8 @@ function Mk.UseScreens
       start using stack tLib
       try
          put Screens.NewMenu() into tMenu
-         if tMenu["fade"] is not empty then return empty       -- the newest thing in it
+         -- the newest thing in it: an older copy has no such handler
+         if Screens.PageNames("a", "b", empty) is ("a/default_b_card.livecode" & return & "a/default_b_group.livecodescript") and Screens.MenuGrey(0) is false and tMenu["fade"] is not empty then return empty
       catch tErr
       end try
       stop using stack "LIB_SCREENS"
@@ -299,6 +305,8 @@ command Mk.AddNew
    if "game" is not among the items of the uMakerParts of me then Mk.AddGame
    if "tabs" is not among the items of the uMakerParts of me then Mk.AddTabs
    if "fade" is not among the items of the uMakerParts of me then Mk.AddFade
+   if "does" is not among the items of the uMakerParts of me then Mk.AddDoes
+   if "preview" is not among the items of the uMakerParts of me then Mk.AddPreview
 end Mk.AddNew
 
 command Mk.PartDone pPart
@@ -466,6 +474,73 @@ command Mk.AddFade
    Mk.PartDone "fade"
 end Mk.AddFade
 
+-- what the item in the cursor's line does and needs (s1-06): under the list, in the Menu tab's group
+command Mk.AddDoes
+   local tWas, tCard, tG, tLine, tB
+   put the long id of card "Maker" of me into tCard
+   if there is a group "Menu_Properties_Group" of tCard then
+      set the defaultStack to the short name of me
+      lock screen
+      put the lockMessages into tWas
+      set the lockMessages to true
+      put the long id of group "Menu_Properties_Group" of tCard into tG
+      repeat for each line tLine in "L_Does,255,320,397,342" & return & "L_Needs,255,376,397,398" & return & "L_There,255,432,397,454"
+         Mk.Template "field"
+         set the opaque of the templateField to false
+         set the showBorder of the templateField to false
+         set the lockText of the templateField to true
+         set the traversalOn of the templateField to false
+         set the textColor of the templateField to kDim
+         create field (item 1 of tLine) in tG
+         set the rect of field (item 1 of tLine) of tG to item 2 to 5 of tLine
+      end repeat
+      set the text of field "L_Needs" of tG to "and needs"
+      set the text of field "L_There" of tG to "Preview:"
+      repeat for each line tLine in "Does,255,344,397,368" & return & "Needs,255,400,397,424" & return & \
+            "There_no,255,456,326,480" & return & "There_yes,326,456,397,480"
+         Mk.Template "button"
+         create button (item 1 of tLine) in tG
+         put the long id of button (item 1 of tLine) of tG into tB
+         set the rect of tB to item 2 to 5 of tLine
+      end repeat
+      set the label of button "Does" of tG to "Tell the game  v"
+      set the label of button "Needs" of tG to "Nothing  v"
+      set the label of button "There_no" of tG to "Init"
+      set the label of button "There_yes" of tG to "Active"
+      set the toolTip of button "Does" of tG to "What picking this item does in a game. Here it only says so"
+      set the toolTip of button "Needs" of tG to "Without it the item is grey and the arrows skip it"
+      Mk.PreviewTips tG
+      reset the templateField
+      reset the templateButton
+      if there is a card "About" of me then set the text of field "AboutText" of card "About" of me to Mk.AboutWords()
+      set the lockMessages to tWas
+      unlock screen
+   end if
+   Mk.PartDone "does"
+end Mk.AddDoes
+
+-- the owner, 14 Dec: "Missing / There" was not clear: a look of the picture, not a setting. The words only, nothing moves
+command Mk.AddPreview
+   local tG, tWas
+   put the long id of card "Maker" of me into tG
+   if there is a group "Menu_Properties_Group" of tG then
+      put the long id of group "Menu_Properties_Group" of tG into tG
+      put the lockMessages into tWas
+      set the lockMessages to true
+      if there is a field "L_There" of tG then set the text of field "L_There" of tG to "Preview:"
+      if there is a button "There_no" of tG then set the label of button "There_no" of tG to "Init"
+      if there is a button "There_yes" of tG then set the label of button "There_yes" of tG to "Active"
+      Mk.PreviewTips tG
+      set the lockMessages to tWas
+   end if
+   Mk.PartDone "preview"
+end Mk.AddPreview
+
+command Mk.PreviewTips pG
+   if there is a button "There_no" of pG then set the toolTip of button "There_no" of pG to "Preview only: the screen as a new player first sees it (no saved game yet...): items that need something are grey"
+   if there is a button "There_yes" of pG then set the toolTip of button "There_yes" of pG to "Preview only: the screen once what the items need is there: none is grey"
+end Mk.PreviewTips
+
 -- where the owner put each control
 function Mk.SketchPlaces
    local tOut
@@ -559,12 +634,12 @@ function Mk.AboutWords
          "-  Up and Down in the Font, Size and Line height boxes step through them" & return & \
          "-  The open tab is what the menu uses: Vector (letters made of lines, the same everywhere) or Font (this computer's)" & return & \
          "-  Normal / Lit says which look Color, Shadow and Glow change; Lit is the item you are on" & return & \
+         "-  Under the list: what the item the cursor is in does, and what it needs (missing: it is grey, and skipped)" & return & \
          "-  In the picture: the mouse or the arrow keys move the lit item, a click or Enter picks it" & return & \
          "-  The Game tab (or File > Load... > Game) plays one of our games under the menu; Escape stops and starts it, (no game) takes it away" & return & \
          "-  Fade, under the list of games, lays a veil between the game and the menu; it is saved with the menu" & return & \
          "-  File > Save keeps it as a text file you can also edit by hand (Ctrl S; Ctrl O loads, Ctrl N starts over)" & return & return & \
-         "Not here yet: what an item does when it is picked; games that load these files." & return & \
-         "Did it work? Tell Claude what you saw, or leave a note. Nothing else is watching this window." into tText
+         "Did it work? Tell Claude, or leave a note; nothing else is watching. Not here yet: games that load these files." into tText
    return tText
 end Mk.AboutWords
 
@@ -855,11 +930,31 @@ command Mk.WholeList pText, pFrom
       delete the last line of pText
    end repeat
    put Screens.SetMenuList(sMenu, pText) into sMenu
+   Mk.KeepByWords
    put 1 into sLine
    put "The list is from" && pFrom && "(File > List > Put back brings the old one)" into sSay
    Mk.FillList
    Mk.Show
 end Mk.WholeList
+
+-- a whole new list: an item keeps its name, what it does and what it needs only where the same words were in the old list (while
+-- typing, a changed line keeps them: that is a rename). sBefore is the old list
+command Mk.KeepByWords
+   local tOld, tUsed, tItem, i
+   repeat with i = 1 to Mk.Count()
+      put sMenu["items"][i] into tItem
+      delete variable tItem["id"]
+      delete variable tItem["rest"]
+      repeat with tOld = 1 to the number of elements of sBefore
+         if tUsed[tOld] is true or tItem["label"] is empty or ("x" & sBefore[tOld]["label"]) is not ("x" & tItem["label"]) then next repeat
+         put true into tUsed[tOld]
+         put sBefore[tOld]["id"] into tItem["id"]
+         put sBefore[tOld]["rest"] into tItem["rest"]
+         exit repeat
+      end repeat
+      put tItem into sMenu["items"][i]
+   end repeat
+end Mk.KeepByWords
 
 command Mk.PutBack
    local tNow
@@ -892,8 +987,8 @@ end Mk.SelectLine
 command Mk.Show
    local tItem
    lock screen
+   Screens.MenuHost the long id of me, "Mk.PicturePicked", "Mk.Has"
    Screens.BuildMenu sMenu, sC, the rect of graphic "Picture" of sC, Mk.Back()
-   Screens.MenuHost the long id of me, "Mk.PicturePicked"
    Mk.ShowLetters
    Mk.PutField "Font", sMenu["font"]
    Mk.PutField "Size", sMenu["size"]
@@ -986,9 +1081,281 @@ end Mk.ChooseColor
 
 -- the library tells us what was picked in the picture. Nothing happens here but saying so
 command Mk.PicturePicked pLine
-   put "Picked:" && sMenu["items"][pLine]["label"] into sSay
+   put "Picked:" && sMenu["items"][pLine]["label"] & "." && Mk.DoesText(pLine) into sSay
    Mk.ShowStatus
 end Mk.PicturePicked
+
+-------------------------------------------------------------------- what an item does and needs (s1-06)
+
+-- the lines of menu_actions.txt of one kind ("action" / "need"), tab between the columns, the kind left out
+function Mk.Choices pKind
+   local tLine, tOut
+   set the itemDelimiter to tab
+   if sActions is empty then
+      repeat for each line tLine in Mk.ReadText(Mk.Folder() & "/menu_actions.txt")
+         if char 1 of tLine is "#" or word 1 of tLine is empty then next repeat
+         put Screens.Columns(tLine) & return after sActions
+      end repeat
+   end if
+   repeat for each line tLine in sActions
+      if item 1 of tLine is pKind then put item 2 to -1 of tLine & return after tOut
+   end repeat
+   return char 1 to -2 of tOut
+end Mk.Choices
+
+-- the line of menu_actions.txt with this name, empty: not one of ours
+function Mk.Choice pKind, pName
+   local tLine
+   set the itemDelimiter to tab
+   repeat for each line tLine in Mk.Choices(pKind)
+      if item 1 of tLine is pName then return tLine
+   end repeat
+   return empty
+end Mk.Choice
+
+-- pPart is "do" or "needs"
+function Mk.PartOf pLine, pPart
+   return Screens.ItemPart(sMenu["items"][pLine], pPart)
+end Mk.PartOf
+
+-- has the item a page: indented lines under it
+function Mk.HasPage pLine
+   return Mk.BlockEnd(pLine) > pLine
+end Mk.HasPage
+
+-- what a pick of this item would do, as a sentence
+function Mk.DoesText pLine
+   local tDo, tChoice, tIds
+   set the itemDelimiter to tab
+   put Mk.PartOf(pLine, "do") into tDo
+   if tDo is empty and Mk.HasPage(pLine) then return "It opens its page (pages come in a later step)"
+   if tDo is empty then
+      put Screens.MenuIds(sMenu) into tIds
+      return "The game is told" && quote & tIds["items"][pLine]["id"] & quote
+   end if
+   put Mk.Choice("action", tDo) into tChoice
+   if tChoice is empty then return quote & tDo & quote && "is not an action I know: no game answers it"
+   if Mk.Choice("page", tDo) is not empty then return item 5 of tChoice & "." && Mk.PageSays(pLine)
+   switch item 4 of tChoice
+      case "player"
+         return item 5 of tChoice
+      case "game"
+         return item 5 of tChoice & ": the game itself has to do that, and none does yet"
+   end switch
+   return item 5 of tChoice & ": comes in a later step"
+end Mk.DoesText
+
+function Mk.NeedsText pLine
+   local tNeed, tChoice
+   set the itemDelimiter to tab
+   put Mk.PartOf(pLine, "needs") into tNeed
+   if tNeed is empty then return "It needs nothing: never grey"
+   put Mk.Choice("need", tNeed) into tChoice
+   if tChoice is empty then return quote & tNeed & quote && "is not a need I know: grey until a game says yes to it"
+   if item 3 of tChoice is "player" then return item 4 of tChoice
+   return item 4 of tChoice & ": the game itself has to say so, and none does yet"
+end Mk.NeedsText
+
+-- the library asks for the picture: is what an item needs there? The switch under the list answers, never the game that plays
+function Mk.Has pNeed
+   return sThere is true
+end Mk.Has
+
+command Mk.There pOn
+   put pOn into sThere
+   put empty into sSay
+   Screens.CheckMenu
+   Mk.ShowDoes
+   Mk.ShowStatus
+end Mk.There
+
+-- pPart "do" or "needs" of the item the cursor is in; pValue empty: none
+command Mk.SetPart pPart, pValue
+   if not Mk.IsItem(sLine) then exit Mk.SetPart
+   put Screens.SetItemPart(sMenu["items"][sLine], pPart, pValue) into sMenu["items"][sLine]
+   put sMenu["items"][sLine]["label"] & "." && Mk.DoesText(sLine) into sSay
+   if pPart is "needs" then put sMenu["items"][sLine]["label"] & "." && Mk.NeedsText(sLine) into sSay
+   Mk.Show
+end Mk.SetPart
+
+function Mk.IsItem pLine
+   return pLine >= 1 and pLine <= Mk.Count() and sMenu["items"][pLine]["label"] is not empty
+end Mk.IsItem
+
+command Mk.ShowDoes
+   local tDoes, tNeeds, tName
+   set the itemDelimiter to tab
+   if there is not a button "Does" of sC then exit Mk.ShowDoes
+   put "-" into tDoes
+   put "-" into tNeeds
+   put "A gap" into tName
+   if Mk.IsItem(sLine) then
+      put sMenu["items"][sLine]["label"] into tName
+      if the number of chars of tName > 14 then put char 1 to 13 of tName & "..." into tName
+      put Mk.PartOf(sLine, "do") into tDoes
+      if Mk.Choice("action", tDoes) is not empty then put item 3 of Mk.Choice("action", tDoes) into tDoes
+      if tDoes is empty and Mk.HasPage(sLine) then put "Open its page" into tDoes
+      if tDoes is empty then put "Tell the game" into tDoes
+      put Mk.PartOf(sLine, "needs") into tNeeds
+      if Mk.Choice("need", tNeeds) is not empty then put item 2 of Mk.Choice("need", tNeeds) into tNeeds
+      if tNeeds is empty then put "Nothing" into tNeeds
+   end if
+   Mk.PutField "L_Does", tName && "does"
+   set the label of button "Does" of sC to tDoes & "  v"
+   if there is a button "Needs" of sC then set the label of button "Needs" of sC to tNeeds & "  v"
+   Mk.Light "There_no", sThere is not true
+   Mk.Light "There_yes", sThere is true
+end Mk.ShowDoes
+
+function Mk.Tick pOn
+   if pOn then return "!c"
+   return "!n"
+end Mk.Tick
+
+-- "Tell the game" (or its page), then the actions, each menu's together
+function Mk.DoesMenu
+   local tOut, tLine, tNow, tGroup
+   set the itemDelimiter to tab
+   put Mk.PartOf(sLine, "do") into tNow
+   put Mk.Tick(tNow is empty) into tOut
+   if Mk.HasPage(sLine) then
+      put "Open its page" after tOut
+   else
+      put "Tell the game" after tOut
+   end if
+   put return & "-" after tOut
+   repeat for each line tLine in Mk.Choices("action")
+      if item 2 of tLine is not tGroup then put return & item 2 of tLine after tOut
+      put item 2 of tLine into tGroup
+      put return & tab & Mk.Tick(item 1 of tLine is tNow) & item 3 of tLine after tOut
+   end repeat
+   return tOut
+end Mk.DoesMenu
+
+function Mk.NeedsMenu
+   local tOut, tLine, tNow
+   set the itemDelimiter to tab
+   put Mk.PartOf(sLine, "needs") into tNow
+   put Mk.Tick(tNow is empty) & "Nothing" & return & "-" into tOut
+   repeat for each line tLine in Mk.Choices("need")
+      put return & Mk.Tick(item 1 of tLine is tNow) & item 2 of tLine after tOut
+   end repeat
+   -- an item that opens a page (Screen, Sound, Controls) needs its page's file (the owner, 14 Dec: here, not under Does)
+   if Mk.Choice("page", Mk.PartOf(sLine, "do")) is not empty then
+      put Mk.PartOf(sLine, "opens") into tNow
+      put return & "-" & return & "Its page file" & return & tab & Mk.Tick(tNow is empty) & "Found by its name" after tOut
+      set the itemDelimiter to "/"
+      if tNow is not empty then put return & tab & "!c" & the last item of tNow after tOut
+      put return & tab & "Choose a file..." after tOut
+   end if
+   return tOut
+end Mk.NeedsMenu
+
+-- a line of those two menus: "The game|Exit", "A saved game"; one that isn't in the file is the first line: none
+command Mk.PartPicked pPart, pItem
+   local tLine, tValue
+   set the itemDelimiter to tab
+   if pItem begins with "Its page file|" then
+      Mk.PagePicked char (the number of chars of "Its page file|" + 1) to -1 of pItem
+      exit Mk.PartPicked
+   end if
+   if pPart is "do" then
+      if Mk.IsItem(sLine) then put Screens.SetItemPart(sMenu["items"][sLine], "opens", empty) into sMenu["items"][sLine]
+      repeat for each line tLine in Mk.Choices("action")
+         if item 2 of tLine & "|" & item 3 of tLine is pItem then put item 1 of tLine into tValue
+      end repeat
+   else
+      repeat for each line tLine in Mk.Choices("need")
+         if item 2 of tLine is pItem then put item 1 of tLine into tValue
+      end repeat
+   end if
+   Mk.SetPart pPart, tValue
+end Mk.PartPicked
+
+-------------------------------------------------------------------- the page of Screen, Sound, Controls (the owner, 14 Dec)
+
+-- the game the page is looked for: the one under the menu, else none (the default page)
+function Mk.PageGame
+   return sGame
+end Mk.PageGame
+
+-- where the page of the item's action is, as a sentence
+function Mk.PageSays pLine
+   local tPage, tOpens, tFile, tRel
+   set the itemDelimiter to tab
+   put Mk.Choice("page", Mk.PartOf(pLine, "do")) into tPage
+   if tPage is empty then return empty
+   put Mk.PartOf(pLine, "opens") into tOpens
+   put Screens.PageFile(tOpens, item 2 of tPage, item 3 of tPage, Mk.PageGame()) into tFile
+   if tFile is not empty then
+      put Screens.DataRelative(tFile) into tRel
+      if tRel is empty then put tFile into tRel
+      return "Its page:" && tRel
+   end if
+   if tOpens is not empty then return "Its page" && tOpens && "is not there"
+   return "No page file yet; it would be" && line -2 of Screens.PageNames(item 2 of tPage, item 3 of tPage, Mk.PageGame())
+end Mk.PageSays
+
+-- "Found by its name", a file chosen before, or "Choose a file..."
+command Mk.PagePicked pWhat
+   local tPage, tStart, tRoot
+   replace "!c" with empty in pWhat
+   replace "!n" with empty in pWhat
+   if not Mk.IsItem(sLine) then exit Mk.PagePicked
+   set the itemDelimiter to tab
+   put Mk.Choice("page", Mk.PartOf(sLine, "do")) into tPage
+   if tPage is empty then exit Mk.PagePicked
+   if pWhat is "Found by its name" then
+      Mk.SetPart "opens", empty
+      exit Mk.PagePicked
+   end if
+   if pWhat is not "Choose a file..." then exit Mk.PagePicked     -- the one chosen before: it stays
+   -- the dialog starts in the page's folder: the player's own Data folder when it has one, else ours
+   repeat for each line tRoot in Screens.DataRoots()
+      if tStart is empty and there is a folder (tRoot & "/" & item 2 of tPage) then put tRoot & "/" & item 2 of tPage into tStart
+   end repeat
+   if tStart is empty then put line -1 of Screens.DataRoots() into tStart
+   answer file ("The page for" && sMenu["items"][sLine]["label"] & ": a card stack or a group script") with tStart
+   if it is not empty then Mk.PageChosen it
+end Mk.PagePicked
+
+-- a file chosen for the page: kept relative to its Data folder, so the menu works on any PC; a file outside one is not kept
+command Mk.PageChosen pFile
+   local tRel, tEnd
+   set the itemDelimiter to "."
+   put the last item of pFile into tEnd
+   if pFile is empty or tEnd is not among the words of "livecode livecodescript oxtstack" then
+      put "A page is a stack (.livecode) or a script (.livecodescript): nothing chosen" into sSay
+      Mk.ShowStatus
+      exit Mk.PageChosen
+   end if
+   put Screens.DataRelative(pFile) into tRel
+   if tRel is empty then
+      put "That file is not in a Data folder (Documents/Data or LIB_SCREENS/Data): nothing chosen" into sSay
+      Mk.ShowStatus
+      exit Mk.PageChosen
+   end if
+   Mk.SetPart "opens", tRel
+end Mk.PageChosen
+
+command Mk.PartMenu pButton
+   if not Mk.IsItem(sLine) then
+      put "A gap does nothing: put the cursor in an item's line" into sSay
+      Mk.ShowStatus
+      exit Mk.PartMenu
+   end if
+   put empty into sActions       -- the file again: a line may have been added
+   if Mk.Choices("action") is empty then
+      put "menu_actions.txt is not beside this window" into sSay
+      Mk.ShowStatus
+      exit Mk.PartMenu
+   end if
+   if pButton is "Does" then
+      Mk.Popup "do", Mk.DoesMenu(), "Does"
+   else
+      Mk.Popup "needs", Mk.NeedsMenu(), "Needs"
+   end if
+end Mk.PartMenu
 
 -- never into the box being typed in
 command Mk.PutField pName, pText
@@ -1018,6 +1385,7 @@ command Mk.ShowLine
    else
       set the text of field "LineNow" of sC to sLine && "of" && Mk.Count()
    end if
+   Mk.ShowDoes
 end Mk.ShowLine
 
 command Mk.ShowStatus
@@ -1209,6 +1577,16 @@ on mouseUp pButton
       case "VectorFontMore"
          Mk.Popup "vector", Mk.VectorMenu(), "VectorFont"
          break
+      case "Does"
+      case "Needs"
+         Mk.PartMenu tName
+         break
+      case "There_no"
+         Mk.There false
+         break
+      case "There_yes"
+         Mk.There true
+         break
       case "LineWidthLess"
          Mk.Step "LineWidth", -1
          break
@@ -1277,6 +1655,10 @@ end mouseUp
 
 command Mk.PictureClick pLine
    focus on nothing
+   if Screens.MenuGrey(pLine) then
+      put sMenu["items"][pLine]["label"] && "is grey, so it can't be picked:" && Mk.NeedsText(pLine) into sSay
+      Mk.ShowStatus
+   end if
    Screens.PickMenu pLine
 end Mk.PictureClick
 
@@ -1777,6 +2159,10 @@ command Mk.Picked pFor, pItem
       replace "!c" with empty in pItem
       replace "!n" with empty in pItem
       Mk.Set "vector style", pItem
+   else if pFor is "do" or pFor is "needs" then
+      replace "!c" with empty in pItem
+      replace "!n" with empty in pItem
+      Mk.PartPicked pFor, pItem
    else
       Mk.FilePick pItem
    end if

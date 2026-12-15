@@ -1,0 +1,256 @@
+-- LIB_SCREENS s1-06 (14 Dec 2026): what an item does and needs: the file's columns, grey items, the pick's message, the Maker's two menus,
+-- and the owner's own Antack menu (a copy: their file is never written).
+-- Run: python3 -I ~/projects/OXT-BEYOND/tests/oxt_headless.py --engine both ~/projects/LIB_SCREENS/tests/t96_actions_grey.txt
+local tP, tS, tC, tG, tA, tB, tT, tI, tErr, tOut, tV
+global gT96Has, gT96Said, gT96Asked
+put $HOME & "/projects/LIB_SCREENS/" into tP
+put tP & "tests/_out_t96" into tOut
+if there is not a folder tOut then create folder tOut
+try
+   start using stack (tP & "default/lib_screens.livecodescript")
+   create invisible stack "T96"
+   set the rect of stack "T96" to 0, 0, 900, 600
+   set the script of stack "T96" to "on T96.Pick pLine, pId, pDo" & cr & "global gT96Said" & cr & "put pLine & comma & pId & comma & pDo into gT96Said" & cr & "end T96.Pick" & cr & \
+         "function T96.Has pNeed" & cr & "global gT96Has, gT96Asked" & cr & "add 1 to gT96Asked" & cr & "if pNeed is " & quote & "boom" & quote & " then put 1 + " & quote & "x" & quote & " into pNeed" & cr & "return pNeed is among the items of gT96Has" & cr & "end T96.Has"
+   put the long id of card 1 of stack "T96" into tC
+   set the defaultStack to "T96"
+   ---------------------------------------------------------------- the columns
+   put "screen 1" & cr & "item  go  Continue  do: continue   needs: saved game   colour: no idea" & cr & "gap" & cr & "item  easy  EASY" & cr & "item  exit  EXIT  Do:exit" & cr & "item  odd  Odd  needs: boom" into tT
+   put Screens.ReadMenu(tT) into tA
+   put Screens.ReadMenu("screen 1" & cr & "item  Exit game  do: exit" & cr & "item  Go  needs: saved game  do: continue") into tB
+   put ck("by hand, without an id", tB["items"][1]["label"] & "/" & Screens.ItemPart(tB["items"][1], "do") & "/" & tB["items"][2]["label"] & "/" & Screens.ItemPart(tB["items"][2], "do") & "/" & T96.Last(Screens.MenuText(tB)), "Exit game/exit/Go/continue/go") & return after tLog
+   put ck("read", Screens.ItemPart(tA["items"][1], "do") & "/" & Screens.ItemPart(tA["items"][1], "needs") & "/" & Screens.ItemPart(tA["items"][3], "do") & "/" & Screens.ItemPart(tA["items"][4], "do"), "continue/saved game//exit") & return after tLog
+   put Screens.SetItemPart(tA["items"][1], "do", "load   game") into tB
+   put ck("one changed, the others as they were", T96.Bars(tB["rest"]), "do: load game|needs: saved game|colour: no idea") & return after tLog
+   put Screens.SetItemPart(tB, "do", empty) into tB
+   put Screens.SetItemPart(tB, "needs", empty) into tB
+   put ck("taken out", tB["rest"], "colour: no idea") & return after tLog
+   put Screens.SetItemPart(tA["items"][3], "needs", "next level") into tB
+   put ck("put in", tB["rest"], "needs: next level") & return after tLog
+   put Screens.MenuText(tA) into tT
+   put ck("the file again: the same", Screens.MenuText(Screens.ReadMenu(tT)), tT) & return after tLog
+   put ck("its line", tT contains "Continue            do: continue  needs: saved game  colour: no idea", true) & return after tLog
+   ---------------------------------------------------------------- grey: nobody to ask, no, yes; each kind of letters
+   repeat for each item tI in "vector,font"
+      put tI into tA["letters"]
+      put "DejaVu Sans" into tA["font"]
+      put "bold,3d" into tA["style"]
+      Screens.ClearMenu tC
+      Screens.MenuHost empty, empty
+      Screens.BuildMenu tA, tC, empty, "0,0,0"
+      put the long id of group "ScreensMenu" of tC into tG
+      put ck(tI & ": nobody to ask: grey, and the first that can be is lit", Screens.MenuGrey(1) & Screens.MenuGrey(3) & Screens.MenuLit(), "truefalse3") & return after tLog
+      put ck(tI & ": its look", T96.Look(tG, 1), "80,80,80 32,32,32 none") & return after tLog
+      put ck(tI & ": the others' look", T96.Look(tG, 4), "128,255,128 51,102,51 none") & return after tLog
+      get Screens.MenuKey("up")
+      put ck(tI & ": the arrows skip it", Screens.MenuLit(), 3) & return after tLog
+      get Screens.MenuKey("home")
+      put ck(tI & ": Home too", Screens.MenuLit(), 3) & return after tLog
+      Screens.LightMenu 1
+      Screens.PickMenu 1
+      put empty into gT96Said
+      put "saved game" into gT96Has
+      Screens.MenuHost the long id of stack "T96", "T96.Pick", "T96.Has"
+      wait 50 milliseconds with messages
+      put ck(tI & ": the mouse can't light or pick it", Screens.MenuLit() & gT96Said, 3) & return after tLog
+      put ck(tI & ": a host that says yes: not grey, the lit one stays", Screens.MenuGrey(1) & Screens.MenuLit() & T96.Look(tG, 1), "false3128,255,128 51,102,51 none") & return after tLog
+      put ck(tI & ": a question that goes wrong is a no, and is said", Screens.MenuGrey(5) & (Screens.MenuNotes() contains "boom"), "truetrue") & return after tLog
+      put 0 into gT96Asked
+      get Screens.MenuKey("up")
+      put ck(tI & ": up to it; the keys never ask the host", Screens.MenuLit() & gT96Asked, "10") & return after tLog
+      get Screens.MenuKey("return")
+      wait 50 milliseconds with messages
+      put ck(tI & ": the pick tells line, id and action", gT96Said, "1,go,continue") & return after tLog
+      put empty into gT96Has
+      Screens.CheckMenu
+      put ck(tI & ": asked again, gone: grey, the next is lit", Screens.MenuGrey(1) & Screens.MenuLit() & (the foregroundColor of button "ScreensMenu_3" of tG), "true3255,240,120") & return after tLog
+      Screens.FadeMenu 0, "255,255,255"
+      put ck(tI & ": on white it is a light grey", T96.Look(tG, 1), "233,233,233 93,93,93 none") & return after tLog
+   end repeat
+   Screens.PickMenu 4
+   wait 50 milliseconds with messages
+   put ck("EXIT", gT96Said, "4,exit,exit") & return after tLog
+   put Screens.NewMenu() into tB
+   Screens.BuildMenu tB, tC
+   Screens.PickMenu 2
+   wait 50 milliseconds with messages
+   put ck("never saved: the id it will get, no action", gT96Said, "2,screen,") & return after tLog
+   put Screens.SetItemPart(tB["items"][1], "needs", "x") into tB["items"][1]
+   put tB["items"][1] into tV
+   delete variable tB["items"]
+   put tV into tB["items"][1]
+   Screens.BuildMenu tB, tC
+   put ck("every item grey: none lit, the keys are not used", Screens.MenuLit() & Screens.MenuKey("down"), "0false") & return after tLog
+   Screens.ClearMenu tC
+   put ck("no menu: nothing is grey", Screens.MenuGrey(1), false) & return after tLog
+   delete stack "T96"
+   ---------------------------------------------------------------- the Maker
+   -- an engine that still holds the library of before this step (OXT-Beyond does, until it is closed)
+   put url ("binfile:" & tP & "default/lib_screens.livecodescript") into tV
+   replace "Screens.PageNames" with "Screens.OldNames" in tV
+   stop using stack "LIB_SCREENS"
+   delete stack "LIB_SCREENS"
+   put tV into url ("binfile:" & tOut & "/old_screens.livecodescript")
+   start using stack (tOut & "/old_screens.livecodescript")
+   go invisible stack (tP & "menu_maker/Menu_Screen_Maker.livecode")
+   put ck("an older library in memory is replaced", (the effective filename of stack "LIB_SCREENS" ends with "/default/lib_screens.livecodescript") & Screens.MenuGrey(0) & (Screens.PageNames("a", "b", "c") is not empty), "truefalsetrue") & return after tLog
+   put "Menu_Screen_Maker" into tS
+   set the defaultStack to tS
+   put the long id of card "Maker" of stack tS into tC
+   put ck("the controls are in the Menu tab's group", the short name of the owner of button "Does" of tC & the short name of the owner of field "L_There" of tC, "Menu_Properties_GroupMenu_Properties_Group") & return after tLog
+   put ck("a new menu: tells the game, needs nothing", T96.Say(tC), "Continue does/Tell the game  v/Nothing  v") & return after tLog
+   put ck("the menu: the first lines", T96.Bars(line 1 to 5 of T96.F("Mk.DoesMenu")), "!cTell the game|-|The game|" & tab & "!nContinue|" & tab & "!nRestart") & return after tLog
+   dispatch "Mk.Picked" to stack tS with "do", "The game|!nExit"
+   put ck("picked", T96.Say(tC) & "/" & T96.F("Mk.Changed"), "Continue does/Exit  v/Nothing  v/true") & return after tLog
+   put ck("and said", field "Status" of tC contains "Continue. The game ends and its window closes", true) & return after tLog
+   put ck("ticked", (tab & "!cExit") is among the lines of T96.F("Mk.DoesMenu"), true) & return after tLog
+   dispatch "Mk.Picked" to stack tS with "needs", "!nA saved game"
+   put ck("a need: grey at once, and the label", T96.Say(tC) & Screens.MenuGrey(1) & Screens.MenuLit(), "Continue does/Exit  v/A saved game  vtrue2") & return after tLog
+   send "mouseUp 1" to button "ScreensMenu_1" of group "ScreensMenu" of tC
+   wait 50 milliseconds with messages
+   put ck("a click on it says why not", field "Status" of tC contains "Continue is grey, so it can't be picked: Grey while there is no saved game", true) & return after tLog
+   put ck("Preview: Init / Active", field "L_There" of tC & the label of button "There_no" of tC & "/" & the label of button "There_yes" of tC, "Preview:Init/Active") & return after tLog
+   send "mouseUp 1" to button "There_yes" of tC
+   put ck("Active: not grey", Screens.MenuGrey(1) & (the backgroundColor of button "There_yes" of tC is the backgroundColor of button "There_no" of tC), "falsefalse") & return after tLog
+   send "mouseUp 1" to button "There_no" of tC
+   put ck("Init: grey again", Screens.MenuGrey(1), true) & return after tLog
+   dispatch "Mk.Picked" to stack tS with "needs", "!cNothing"
+   dispatch "Mk.Picked" to stack tS with "do", "!nTell the game"
+   put ck("both taken back: nothing to save", T96.Say(tC) & T96.F("Mk.Changed"), "Continue does/Tell the game  v/Nothing  vfalse") & return after tLog
+   -- every line of menu_actions.txt: five columns, can be picked, and says a sentence
+   put empty into tV
+   repeat for each line tI in T96.F("Mk.Choices", "action")
+      set the itemDelimiter to tab
+      if the number of items of tI is not 5 or item 4 of tI is not among the items of ("player" & tab & "game" & tab & "later") then put tI & cr after tV
+      dispatch "Mk.Picked" to stack tS with "do", item 2 of tI & "|!n" & item 3 of tI
+      if the label of button "Does" of tC is not item 3 of tI & "  v" or not (field "Status" of tC contains ("Continue." && item 5 of tI)) then put tI & cr after tV
+      if the formattedWidth of button "Does" of tC > 142 then put "wide:" && tI & cr after tV
+   end repeat
+   repeat for each line tI in T96.F("Mk.Choices", "need")
+      if the number of items of tI is not 4 then put tI & cr after tV
+      dispatch "Mk.Picked" to stack tS with "needs", "!n" & item 2 of tI
+      if the label of button "Needs" of tC is not item 2 of tI & "  v" then put tI & cr after tV
+   end repeat
+   set the itemDelimiter to comma
+   put ck("every action and need", tV, empty) & return after tLog
+   -- Screen, Sound, Controls open a page from a file (the owner, 14 Dec)
+   dispatch "Mk.Picked" to stack tS with "needs", "!nNothing"
+   dispatch "Mk.Picked" to stack tS with "do", "Options|!nScreen"
+   put ck("Screen: a page, no file yet", T96.Say(tC) & "/" & (field "Status" of tC contains "No page file yet; it would be GUI/Screen_Options/default_screen_options_card.livecode"), "Continue does/Screen  v/Nothing  v/true") & return after tLog
+   put ck("its page file in the Needs menu", T96.Bars(line -4 to -1 of T96.F("Mk.NeedsMenu")), "-|Its page file|" & tab & "!cFound by its name|" & tab & "Choose a file...") & return after tLog
+   put ck("not in the Does menu", T96.F("Mk.DoesMenu") contains "Its page file", false) & return after tLog
+   dispatch "Mk.SetPart" to stack tS with "opens", "GUI/Screen_Options/Mine_card.livecode"
+   put ck("a file of its own, not there", (field "Status" of tC contains "Its page GUI/Screen_Options/Mine_card.livecode is not there") & (tab & "!cMine_card.livecode" is among the lines of T96.F("Mk.NeedsMenu")), "truetrue") & return after tLog
+   dispatch "Mk.PageChosen" to stack tS with tP & "Data/GUI/Screen_Options/notes.txt"
+   put T96.F("Mk.Menu") into tA
+   put ck("a chosen file that is no page: not kept", (field "Status" of tC contains "nothing chosen") & Screens.ItemPart(tA["items"][1], "opens"), "trueGUI/Screen_Options/Mine_card.livecode") & return after tLog
+   dispatch "Mk.PageChosen" to stack tS with "/elsewhere/Theirs_card.livecode"
+   put ck("a chosen file outside a Data folder: not kept", field "Status" of tC contains "not in a Data folder", true) & return after tLog
+   dispatch "Mk.PageChosen" to stack tS with tP & "Data/GUI/Screen_Options/Ours_group.livecodescript"
+   put T96.F("Mk.Menu") into tA
+   put ck("a chosen file in our Data folder: kept relative", Screens.ItemPart(tA["items"][1], "opens"), "GUI/Screen_Options/Ours_group.livecodescript") & return after tLog
+   dispatch "Mk.Picked" to stack tS with "needs", "Its page file|!nFound by its name"
+   put T96.F("Mk.Menu") into tA
+   put ck("found by its name again", Screens.ItemPart(tA["items"][1], "opens"), empty) & return after tLog
+   dispatch "Mk.SetPart" to stack tS with "opens", "GUI/Screen_Options/Mine_card.livecode"
+   dispatch "Mk.Picked" to stack tS with "do", "The game|!nExit"
+   put T96.F("Mk.Menu") into tA
+   put ck("another action drops the file", Screens.ItemPart(tA["items"][1], "do") & "/" & Screens.ItemPart(tA["items"][1], "opens"), "exit/") & return after tLog
+   dispatch "Mk.Picked" to stack tS with "do", "!nTell the game"
+   put ck("no page part without a page", T96.F("Mk.NeedsMenu") contains "Its page file", false) & return after tLog
+   -- the lookup: the player's Data folder first, the game's own first, never out of the folder
+   put tOut & "/rootA" & cr & tOut & "/rootB" into tV
+   repeat for each item tI in "rootA/GUI/Screen_Options/default_screen_options_card.livecode,rootB/GUI/Screen_Options/default_screen_options_card.livecode,rootB/GUI/Screen_Options/Meadow_screen_options_group.livecodescript,rootB/secret.livecode"
+      set the itemDelimiter to "/"
+      put tOut into tB
+      repeat with tA = 1 to the number of items of tI - 1
+         put "/" & item tA of tI after tB
+         if there is not a folder tB then create folder tB
+      end repeat
+      put "x" into url ("file:" & tOut & "/" & tI)
+      set the itemDelimiter to comma
+   end repeat
+   put ck("the names tried", T96.Bars(Screens.PageNames("GUI/Sound_Options", "sound_options", "Meadow")), "GUI/Sound_Options/Meadow_sound_options_card.livecode|GUI/Sound_Options/Meadow_sound_options_group.livecodescript|GUI/Sound_Options/default_sound_options_card.livecode|GUI/Sound_Options/default_sound_options_group.livecodescript") & return after tLog
+   put ck("default: the player's own first", Screens.PageFile(empty, "GUI/Screen_Options", "screen_options", empty, tV), tOut & "/rootA/GUI/Screen_Options/default_screen_options_card.livecode") & return after tLog
+   put ck("the game's own wins", Screens.PageFile(empty, "GUI/Screen_Options", "screen_options", "Meadow", tV), tOut & "/rootB/GUI/Screen_Options/Meadow_screen_options_group.livecodescript") & return after tLog
+   put ck("named by the item", Screens.PageFile("GUI/Screen_Options/default_screen_options_card.livecode", "GUI/Sound_Options", "sound_options", empty, line 2 of tV), tOut & "/rootB/GUI/Screen_Options/default_screen_options_card.livecode") & return after tLog
+   put ck("none there", Screens.PageFile(empty, "GUI/Sound_Options", "sound_options", "Meadow", tV), empty) & return after tLog
+   put ck("never out of its Data folder", Screens.PageFile("../rootB/secret.livecode", empty, empty, empty, line 1 of tV) & Screens.PageFile(tOut & "/rootB/secret.livecode", empty, empty, empty, tV), empty) & return after tLog
+   put ck("relative", Screens.DataRelative(tOut & "/rootB/GUI/x.livecode", tV) & "/" & Screens.DataRelative("/elsewhere/x.livecode", tV), "GUI/x.livecode/") & return after tLog
+   put ck("ours is a Data folder", line -1 of Screens.DataRoots(), tP & "Data") & return after tLog
+   -- pages, gaps
+   dispatch "Mk.New" to stack tS
+   dispatch "Mk.ListTyped" to stack tS with ("Sound" & cr & tab & "Music" & cr & cr & "Exit")
+   put ck("an item with a page", T96.Say(tC) & line 1 of T96.F("Mk.DoesMenu"), "Sound does/Open its page  v/Nothing  v!cOpen its page") & return after tLog
+   dispatch "Mk.GoLine" to stack tS with 3
+   dispatch "Mk.ShowLine" to stack tS
+   send "mouseUp 1" to button "Does" of tC
+   dispatch "Mk.Picked" to stack tS with "do", "The game|Exit"
+   put ck("a gap does nothing, and says so", T96.Say(tC) & (field "Status" of tC contains "A gap does nothing"), "A gap does/-  v/-  vtrue") & return after tLog
+   -- a rename keeps the action, a whole new list only where the words are the same
+   dispatch "Mk.GoLine" to stack tS with 4
+   dispatch "Mk.Picked" to stack tS with "do", "The game|Exit"
+   dispatch "Mk.ListTyped" to stack tS with ("Sound" & cr & tab & "Music" & cr & cr & "Leave")
+   put T96.F("Mk.Menu") into tA
+   put ck("renamed while typing: keeps it", Screens.ItemPart(tA["items"][4], "do"), "exit") & return after tLog
+   dispatch "Mk.WholeList" to stack tS with ("Leave" & cr & "A" & cr & "B" & cr & "C"), "a test"
+   put T96.F("Mk.Menu") into tA
+   put ck("a whole list: by the words, not the place", Screens.ItemPart(tA["items"][1], "do") & "/" & Screens.ItemPart(tA["items"][4], "do"), "exit/") & return after tLog
+   dispatch "Mk.PutBack" to stack tS
+   put T96.F("Mk.Menu") into tA
+   put ck("put back: with its action", Screens.ItemPart(tA["items"][4], "do"), "exit") & return after tLog
+   ---------------------------------------------------------------- the owner's Antack menu
+   put url ("binfile:" & tP & "Data/Default/MyGame/Screens/Antack_Main_Menu.txt") into tT
+   put ck("Antack: loads", T96.F("Mk.LoadFile", tP & "Data/Default/MyGame/Screens/Antack_Main_Menu.txt") & T96.Say(tC) & T96.F("Mk.Changed"), "EASY does/Tell the game  v/Nothing  vfalse") & return after tLog
+   Screens.PickMenu 1
+   wait 50 milliseconds with messages
+   put ck("EASY: the game is told", field "Status" of tC contains ("Picked: EASY. The game is told" && quote & "easy" & quote), true) & return after tLog
+   dispatch "Mk.GoLine" to stack tS with 5
+   dispatch "Mk.Picked" to stack tS with "do", "The game|Exit"
+   Screens.PickMenu 5
+   wait 50 milliseconds with messages
+   put ck("EXIT: the ready-made one", field "Status" of tC contains "Picked: EXIT. The game ends", true) & return after tLog
+   put ck("saved as a copy", T96.F("Mk.SaveFile", tOut & "/Antack.txt"), empty) & return after tLog
+   put ck("its last line", the last line of url ("file:" & tOut & "/Antack.txt"), "item         exit                EXIT                do: exit") & return after tLog
+   put ck("the owner's file is as it was", url ("binfile:" & tP & "Data/Default/MyGame/Screens/Antack_Main_Menu.txt") is tT, true) & return after tLog
+   -- by hand: an action nobody knows
+   put Screens.ReadMenu("screen 1" & cr & "item  a  A  do: fly  needs: wings") into tA
+   dispatch "Mk.Use" to stack tS with tA
+   put ck("unknown ones are shown, not lost", T96.Say(tC) & T96.F("Mk.DoesText", 1), "A does/fly  v/wings  v" & quote & "fly" & quote && "is not an action I know: no game answers it") & return after tLog
+   dispatch "Mk.New" to stack tS
+   dispatch "closeStackRequest" to stack tS
+catch tErr
+   put "FAIL threw: " & line 1 to 6 of tErr & return after tLog
+end try
+return tLog
+--HANDLERS--
+function T96.Last pText
+   return word 2 of the last line of pText
+end T96.Last
+function T96.F pName, pParam
+   dispatch function pName to stack "Menu_Screen_Maker" with pParam
+   return the result
+end T96.F
+function T96.Bars pText
+   replace tab & tab with tab in pText
+   replace return with "|" in pText
+   if char 1 to 3 of pText is "do:" then replace tab with "|" in pText
+   return pText
+end T96.Bars
+function T96.Say pC
+   return field "L_Does" of pC & "/" & the label of button "Does" of pC & "/" & the label of button "Needs" of pC
+end T96.Say
+-- front colour, the colour of the 3D's back, and whether there is a glow
+function T96.Look pG, pLine
+   local tFront, tBack, tGlow
+   if there is a graphic ("ScreensMenuLines_" & pLine) of pG then
+      put the long id of graphic ("ScreensMenuLines_" & pLine) of pG into tFront
+      put the long id of graphic ("ScreensMenuBack_" & pLine) of pG into tBack
+   else
+      put the long id of button ("ScreensMenu_" & pLine) of pG into tFront
+      put the long id of button ("ScreensMenuBack_" & pLine & "_1") of pG into tBack
+   end if
+   put "none" into tGlow
+   if the outerGlow of tBack is an array or the outerGlow of tFront is an array then put "glow" into tGlow
+   return the foregroundColor of tFront && the foregroundColor of tBack && tGlow
+end T96.Look

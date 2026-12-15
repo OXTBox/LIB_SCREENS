@@ -59,7 +59,12 @@ script "LIB_SCREENS"
 ##   ["color"] r,g,b   ["shadow"] ["glow"] "r,g,b  size n", with "  off" after it when it is not drawn
 ##   ["lit color"] ["lit shadow"] ["lit glow"]   the same three for the lit item: the one the arrows or the mouse are on
 ##   ["fade"] 0..100: how strongly a veil lies over the game, under the menu (s1-24; 0: there is none)
-##   ["items"][n] ["label"] ["id"] ["level"] (1 = a line of the page of the item above) ["rest"]
+##   ["items"][n] ["label"] ["id"] ["level"] (1 = a line of the page of the item above) ["rest"]: its other columns in the
+##                                           file, "name: value" each. Two have a meaning (s1-06): "do: exit", what a pick does
+##                                           (none: the game is told the item's id), and "needs: saved game", what must be there:
+##                                           the host says yes or no, and without a yes the item is grey and can't be picked
+##   Screens.ItemPart(pItem, "do")           one of those columns of ["items"][n]; Screens.SetItemPart(pItem, "do", pValue) gives
+##                                           the item back with it changed (empty: taken out), the other columns as they were
 ##   Screens.NewMenu()                       the starting one
 ##   Screens.BuildMenu pMenu, pCard [, pRect, pBack]  draws it in group "ScreensMenu", inside pRect (empty: the whole card);
 ##                                           pBack: the colour behind it, for the veil (empty: the card's own);
@@ -68,7 +73,9 @@ script "LIB_SCREENS"
 ##   Screens.VectorWord(pText, pSize, pStyle, pLine, pSpace)   the lines of a piece of text in vector letters
 ##   Screens.FadeMenu pValue [, pBack]       only the veil of the menu on the screen: quick enough for a slider over a game
 ##   Screens.ClearMenu pCard                 gone
-##   Screens.MenuHost pTarget, pMessage      who hears a pick: the message, with the item's line and its id
+##   Screens.MenuHost pTarget, pMessage [, pAsk]   who hears a pick: the message, with the item's line, its id and its "do"; and
+##                                           who is asked what is there: the function pAsk, with a need, true = yes
+##   Screens.CheckMenu                       asks again (a game was just saved); Screens.MenuGrey(pLine) true: that item is grey
 ##   Screens.MenuKey(pKey)                   up, down, home, end (names or raw key numbers) move the lit item, return / enter
 ##                                           pick it; true: the key was for the menu
 ##   Screens.LightMenu pLine                 this item is lit (the host's mouseEnter); Screens.MenuLit() says which, 0: none
@@ -874,7 +881,8 @@ constant kMenuSpaceMax = 60       -- and how far apart its letters
 
 local sFonts, sMenuNotes
 local sMenuNow, sMenuCard, sMenuRows, sMenuFit, sMenuLit      -- the menu on the screen: one at a time
-local sMenuTarget, sMenuMsg, sMenuBack
+local sMenuTarget, sMenuMsg, sMenuAsk, sMenuBack
+local sMenuGrey, sMenuBackRGB       -- [line] true: what it needs is not there; the colour behind the menu as r,g,b
 
 function Screens.NewMenu
    local tA, tLabel, i
@@ -928,6 +936,7 @@ command Screens.ClearMenu pCard
    Screens.DropMenu pCard
    put empty into sMenuCard
    put empty into sMenuRows
+   put empty into sMenuGrey
    put 0 into sMenuLit
 end Screens.ClearMenu
 
@@ -1102,11 +1111,12 @@ command Screens.BuildMenu pMenu, pCard, pRect, pBack
    put pCard into sMenuCard
    put tRows into sMenuRows
    put min(1, tFit) into sMenuFit
+   Screens.MenuBehind pBack
+   Screens.AskMenu
    put Screens.MenuNear(sMenuLit) into sMenuLit
    repeat with i = 1 to tN
       Screens.MenuDress tRows[i], tRows[i] is sMenuLit
    end repeat
-   put pBack into sMenuBack
    Screens.MenuVeil
    set the lockMessages to tWas
    unlock screen
@@ -1116,13 +1126,34 @@ end Screens.BuildMenu
 
 -- pValue 0..100; pBack empty: the colour it had. Touches nothing but the veil
 command Screens.FadeMenu pValue, pBack
+   local tLine
    if not Screens.MenuShown() then exit Screens.FadeMenu
    put Screens.MenuCheck("fade", pValue) into pValue
    if pValue is empty then exit Screens.FadeMenu
    put pValue into sMenuNow["fade"]
-   if pBack is not empty then put pBack into sMenuBack
+   if pBack is not empty and pBack is not sMenuBack then
+      Screens.MenuBehind pBack
+      -- grey is made from the colour behind it
+      repeat for each key tLine in sMenuGrey
+         Screens.MenuDress tLine, false
+      end repeat
+   end if
    Screens.MenuVeil
 end Screens.FadeMenu
+
+command Screens.MenuBehind pBack
+   local tColor, tPixel
+   put pBack into sMenuBack
+   put pBack into tColor
+   if tColor is not a color then put the effective backgroundColor of sMenuCard into tColor
+   if tColor is not a color then put "0,0,0" into tColor
+   -- a colour may be a name ("black"): its number tells
+   reset the templateGraphic
+   set the backgroundColor of the templateGraphic to tColor
+   put the backgroundPixel of the templateGraphic into tPixel
+   reset the templateGraphic
+   put (tPixel div 65536 mod 256) & comma & (tPixel div 256 mod 256) & comma & (tPixel mod 256) into sMenuBackRGB
+end Screens.MenuBehind
 
 -- one graphic as big as the menu's place, the first thing in its group: over the game, under the words. It has the colour behind
 -- it: black multiplies (the game goes dark), white screens (it goes light). With any other colour those two never end at the colour
@@ -1178,10 +1209,154 @@ end Screens.MenuVeil
 
 -------------------------------------------------------------------- the lit item, keys and picks (s1-05)
 
-command Screens.MenuHost pTarget, pMessage
+command Screens.MenuHost pTarget, pMessage, pAsk
+   local tNew
+   put pTarget is not sMenuTarget or pAsk is not sMenuAsk into tNew
    put pTarget into sMenuTarget
    put pMessage into sMenuMsg
+   put pAsk into sMenuAsk
+   if tNew then Screens.CheckMenu
 end Screens.MenuHost
+
+-------------------------------------------------------------------- what an item does and needs, grey items (s1-06)
+
+function Screens.ItemPart pItem, pPart
+   local tCol
+   set the itemDelimiter to tab
+   repeat for each item tCol in pItem["rest"]
+      if tCol begins with (pPart & ":") then return Screens.OneSpace(char (the number of chars of pPart + 2) to -1 of tCol)
+   end repeat
+   return empty
+end Screens.ItemPart
+
+function Screens.SetItemPart pItem, pPart, pValue
+   local tCol, tOut, tDone
+   set the itemDelimiter to tab
+   put Screens.OneSpace(pValue) into pValue
+   repeat for each item tCol in pItem["rest"]
+      if tCol begins with (pPart & ":") then
+         if pValue is empty or tDone is true then next repeat
+         put pPart & ":" && pValue into tCol
+         put true into tDone
+      end if
+      put tab & tCol after tOut
+   end repeat
+   if pValue is not empty and tDone is not true then put tab & pPart & ":" && pValue after tOut
+   delete char 1 of tOut
+   put tOut into pItem["rest"]
+   return pItem
+end Screens.SetItemPart
+
+-------------------------------------------------------------------- pages from files (the owner, 14 Dec)
+
+-- Screen, Sound and Controls open a page of their own, every setting of the kind together. A page is a file in a Data folder:
+-- the item's own ("opens: GUI/Screen_Options/MeadowMarsh_screen_options_group.livecodescript"), else the first of these in
+-- pFolder: <pGame>_<pName>_card.livecode, <pGame>_<pName>_group.livecodescript, default_<pName>_card.livecode,
+-- default_<pName>_group.livecodescript. Names relative to a Data folder, a line each
+function Screens.PageNames pFolder, pName, pGame
+   local tOut, tWho, tKind
+   repeat for each item tWho in pGame & comma & "default"
+      if tWho is empty then next repeat
+      repeat for each item tKind in "_card.livecode,_group.livecodescript"
+         put pFolder & "/" & tWho & "_" & pName & tKind & return after tOut
+      end repeat
+   end repeat
+   return char 1 to -2 of tOut
+end Screens.PageNames
+
+-- the Data folders a page is looked for in, the player's own first: Documents/Data (or where LIB_DATA says it moved), then
+-- LIB_SCREENS/Data beside this library. Nothing is made
+function Screens.DataRoots
+   local tOut, tRoot, tErr
+   try
+      if "lib_data" is among the lines of the stacksInUse then put Data.SavedRoot() into tRoot
+   catch tErr
+      put empty into tRoot
+   end try
+   if tRoot is empty then put specialFolderPath("documents") & "/Data" into tRoot
+   if tRoot is not empty and there is a folder tRoot then put tRoot & return into tOut
+   put the effective filename of me into tRoot
+   set the itemDelimiter to "/"
+   put item 1 to -3 of tRoot & "/Data" into tRoot
+   if there is a folder tRoot then put tRoot after tOut
+   if char -1 of tOut is return then delete char -1 of tOut
+   return tOut
+end Screens.DataRoots
+
+-- the whole path of a page's file, empty: none there. pOpens: the item's own name (relative to a Data folder); pRoots: Data folders,
+-- a line each (empty: Screens.DataRoots()). A name that leaves its Data folder ("..", a drive) is never looked at
+function Screens.PageFile pOpens, pFolder, pName, pGame, pRoots
+   local tRoot, tTry, tNames
+   if pRoots is empty then put Screens.DataRoots() into pRoots
+   if pOpens is not empty then
+      put pOpens into tNames
+   else
+      put Screens.PageNames(pFolder, pName, pGame) into tNames
+   end if
+   repeat for each line tTry in tNames
+      if tTry contains ".." or char 1 of tTry is "/" or char 2 of tTry is ":" then next repeat
+      repeat for each line tRoot in pRoots
+         if there is a file (tRoot & "/" & tTry) then return tRoot & "/" & tTry
+      end repeat
+   end repeat
+   return empty
+end Screens.PageFile
+
+-- a whole path written relative to the Data folder it is in, empty: it is in none of them
+function Screens.DataRelative pPath, pRoots
+   local tRoot
+   if pRoots is empty then put Screens.DataRoots() into pRoots
+   repeat for each line tRoot in pRoots
+      if tRoot is not empty and pPath begins with (tRoot & "/") then return char (the number of chars of tRoot + 2) to -1 of pPath
+   end repeat
+   return empty
+end Screens.DataRelative
+
+-- which items of the page are grey now. The host is asked here and nowhere else: not for every arrow key
+command Screens.AskMenu
+   local tNeed, tHas, tErr, i
+   put empty into sMenuGrey
+   repeat with i = 1 to the number of elements of sMenuRows
+      put Screens.ItemPart(sMenuNow["items"][sMenuRows[i]], "needs") into tNeed
+      if tNeed is empty then next repeat
+      put false into tHas
+      if sMenuTarget is not empty and sMenuAsk is not empty and exists(sMenuTarget) then
+         try
+            dispatch function sMenuAsk to sMenuTarget with tNeed
+            if it is "handled" then put the result is true into tHas
+         catch tErr
+            put "Asking for" && quote & tNeed & quote && "went wrong:" && line 1 of tErr & return after sMenuNotes
+         end try
+      end if
+      if not tHas then put true into sMenuGrey[sMenuRows[i]]
+   end repeat
+end Screens.AskMenu
+
+command Screens.CheckMenu
+   local i
+   if not Screens.MenuShown() then exit Screens.CheckMenu
+   Screens.AskMenu
+   put Screens.MenuNear(sMenuLit) into sMenuLit
+   lock screen
+   repeat with i = 1 to the number of elements of sMenuRows
+      Screens.MenuDress sMenuRows[i], sMenuRows[i] is sMenuLit
+   end repeat
+   unlock screen
+end Screens.CheckMenu
+
+function Screens.MenuGrey pLine
+   return Screens.MenuShown() and sMenuGrey[pLine] is true
+end Screens.MenuGrey
+
+-- an item's colour when it is grey: as light as it was, most of the way to the colour behind it
+function Screens.Greyed pColor
+   local tLight, tOut, i
+   put (item 1 of pColor * 30 + item 2 of pColor * 59 + item 3 of pColor * 11) div 100 into tLight
+   repeat with i = 1 to 3
+      put comma & (tLight * 2 + item i of sMenuBackRGB * 3) div 5 after tOut
+   end repeat
+   return char 2 to -1 of tOut
+end Screens.Greyed
 
 function Screens.MenuShown
    if sMenuCard is empty or not exists(sMenuCard) then return false
@@ -1201,12 +1376,12 @@ function Screens.MenuLineOf pControl
    return 0
 end Screens.MenuLineOf
 
--- can the arrows stop on it? Gaps and the lines of other pages: no
+-- can the arrows stop on it? Gaps, grey items and the lines of other pages: no
 function Screens.MenuCanLight pLine
    local i
    if pLine is not an integer then return false
    repeat with i = 1 to the number of elements of sMenuRows
-      if sMenuRows[i] is pLine then return sMenuNow["items"][pLine]["label"] is not empty
+      if sMenuRows[i] is pLine then return sMenuNow["items"][pLine]["label"] is not empty and sMenuGrey[pLine] is not true
    end repeat
    return false
 end Screens.MenuCanLight
@@ -1290,39 +1465,49 @@ command Screens.PickMenu pLine
 end Screens.PickMenu
 
 command Screens.TellPick pLine
-   if sMenuTarget is empty or sMenuMsg is empty then exit Screens.TellPick
-   if exists(sMenuTarget) then dispatch sMenuMsg to sMenuTarget with pLine, sMenuNow["items"][pLine]["id"]
+   local tNow
+   if sMenuTarget is empty or sMenuMsg is empty or not exists(sMenuTarget) then exit Screens.TellPick
+   -- one that was never saved has no id yet: the one it will get
+   put Screens.MenuIds(sMenuNow) into tNow
+   dispatch sMenuMsg to sMenuTarget with pLine, tNow["items"][pLine]["id"], Screens.ItemPart(tNow["items"][pLine], "do")
 end Screens.TellPick
 
--- one item in its Normal or its Lit look. Shadow and glow go on the control that lies deepest: on a 3D menu a glow on the
--- words themselves would cover the dark copies
+-- one item in its Normal or its Lit look, or grey: the Normal one, without its colour, shadow and glow. Shadow and glow go on the
+-- control that lies deepest: on a 3D menu a glow on the words themselves would cover the dark copies
 command Screens.MenuDress pLine, pLit
-   local tG, tLook, tBase, tName, d
+   local tG, tLook, tBase, tName, tColor, tShadow, tGlow, d
    put the long id of group "ScreensMenu" of sMenuCard into tG
    put "ScreensMenu_" & pLine into tBase
    if there is not a button tBase of tG then exit Screens.MenuDress
-   if pLit then put "lit " into tLook
-   set the foregroundColor of button tBase of tG to sMenuNow[tLook & "color"]
+   if sMenuGrey[pLine] is true then
+      put Screens.Greyed(sMenuNow["color"]) into tColor
+   else
+      if pLit then put "lit " into tLook
+      put sMenuNow[tLook & "color"] into tColor
+      put Screens.MenuEffect("shadow", sMenuNow[tLook & "shadow"]) into tShadow
+      put Screens.MenuEffect("glow", sMenuNow[tLook & "glow"]) into tGlow
+   end if
+   set the foregroundColor of button tBase of tG to tColor
    if there is a graphic ("ScreensMenuLines_" & pLine) of tG then
       -- vector letters; the 3D's back has the front's lines in it too, so its glow goes round the whole of it
       put "ScreensMenuLines_" & pLine into tBase
-      set the foregroundColor of graphic tBase of tG to sMenuNow[tLook & "color"]
+      set the foregroundColor of graphic tBase of tG to tColor
       if there is a graphic ("ScreensMenuBack_" & pLine) of tG then
          put "ScreensMenuBack_" & pLine into tBase
-         set the foregroundColor of graphic tBase of tG to Screens.Darker(sMenuNow[tLook & "color"])
+         set the foregroundColor of graphic tBase of tG to Screens.Darker(tColor)
       end if
-      set the dropShadow of graphic tBase of tG to Screens.MenuEffect("shadow", sMenuNow[tLook & "shadow"])
-      set the outerGlow of graphic tBase of tG to Screens.MenuEffect("glow", sMenuNow[tLook & "glow"])
+      set the dropShadow of graphic tBase of tG to tShadow
+      set the outerGlow of graphic tBase of tG to tGlow
       exit Screens.MenuDress
    end if
    repeat with d = 1 to 5
       put "ScreensMenuBack_" & pLine & "_" & d into tName
       if there is not a button tName of tG then exit repeat
-      set the foregroundColor of button tName of tG to Screens.Darker(sMenuNow[tLook & "color"])
+      set the foregroundColor of button tName of tG to Screens.Darker(tColor)
       put tName into tBase
    end repeat
-   set the dropShadow of button tBase of tG to Screens.MenuEffect("shadow", sMenuNow[tLook & "shadow"])
-   set the outerGlow of button tBase of tG to Screens.MenuEffect("glow", sMenuNow[tLook & "glow"])
+   set the dropShadow of button tBase of tG to tShadow
+   set the outerGlow of button tBase of tG to tGlow
 end Screens.MenuDress
 
 -- the engine's own settings for a shadow or glow; empty: none. Smaller with a menu that was drawn smaller to fit
@@ -1806,6 +1991,11 @@ function Screens.ReadMenu pText
          put empty into tItem
          if the number of items of tValue < 2 then
             put tValue into tItem["label"]
+            put 0 into tItem["level"]
+         else if item 2 of tValue begins with "do:" or item 2 of tValue begins with "needs:" then
+            -- written by hand, without an id: "item  Exit  do: exit"
+            put item 1 of tValue into tItem["label"]
+            put item 2 to -1 of tValue into tItem["rest"]
             put 0 into tItem["level"]
          else
             put item 2 of tValue into tItem["label"]
