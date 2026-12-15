@@ -1280,14 +1280,30 @@ command Screens.MenuScrollTo pTop
    set the lockMessages to tWas
 end Screens.MenuScrollTo
 
--- the least scroll that shows pLine
+-- the least scroll that shows pLine. The first item the arrows can stop on also shows what is above it (a grey Continue
+-- at the top), as far as pLine stays in view; the last one what is below it
 command Screens.MenuIntoView pLine
-   local tAt
+   local tAt, tCount, tOther, i
    if not Screens.MenuShown() then exit Screens.MenuIntoView
    put Screens.MenuIndexOf(pLine) into tAt
    if tAt is 0 then exit Screens.MenuIntoView
+   put the number of elements of sMenuRows into tCount
    if tAt < sMenuTop then Screens.MenuScrollTo tAt
    if tAt > sMenuTop + sMenuShow - 1 then Screens.MenuScrollTo tAt - sMenuShow + 1
+   if sMenuTop > 1 and tAt <= sMenuShow then
+      put false into tOther
+      repeat with i = 1 to tAt - 1
+         if Screens.MenuCanLight(sMenuRows[i]) then put true into tOther
+      end repeat
+      if not tOther then Screens.MenuScrollTo 1
+   end if
+   if sMenuTop < tCount - sMenuShow + 1 and tAt >= tCount - sMenuShow + 1 then
+      put false into tOther
+      repeat with i = tAt + 1 to tCount
+         if Screens.MenuCanLight(sMenuRows[i]) then put true into tOther
+      end repeat
+      if not tOther then Screens.MenuScrollTo tCount - sMenuShow + 1
+   end if
 end Screens.MenuIntoView
 
 -- the wheel: the list moves pBy lines; a lit item that would leave comes along (the nearest the arrows can stop on). A window of
@@ -1545,6 +1561,8 @@ command Screens.CheckMenu
    Screens.AskMenu
    put Screens.MenuNear(sMenuLit) into sMenuLit
    lock screen
+   -- the new lit one may be out of view (s1-07)
+   Screens.MenuIntoView sMenuLit
    repeat with i = 1 to the number of elements of sMenuRows
       Screens.MenuDress sMenuRows[i], sMenuRows[i] is sMenuLit
    end repeat

@@ -123,6 +123,40 @@ try
    put ck("only gaps in view: the lit one stays", Screens.MenuTop() & "/" & Screens.MenuLit(), "5/1") & return after tLog
    get Screens.MenuKey("down")
    put ck("Down then: to 2, which comes into view", Screens.MenuLit() & "/" & Screens.MenuTop(), "2/2") & return after tLog
+   ---------------------------------------------------------------- grey and gaps at the ends: still reached
+   put T98.Menu(30, "font") into tA
+   put "needs: saved game" into tA["items"][1]["rest"]
+   put empty into tA["items"][30]["label"]
+   put empty into gT98Has
+   Screens.ClearMenu tC
+   Screens.MenuHost the long id of stack "T98", empty, "T98.Has"
+   Screens.BuildMenu tA, tC, empty, "0,0,0"
+   put ck("a grey first line: the second lit, the top shows", Screens.MenuLit() & "/" & Screens.MenuTop(), "2/1") & return after tLog
+   get Screens.MenuKey("end")
+   put ck("End: 29 lit, the gap under it shows too", Screens.MenuLit() & "/" & Screens.MenuTop(), "29/23") & return after tLog
+   get Screens.MenuKey("home")
+   put ck("Home: 2 lit, the grey 1 above it shows too", Screens.MenuLit() & "/" & Screens.MenuTop(), "2/1") & return after tLog
+   Screens.MenuScrollTo 2
+   get Screens.MenuKey("up")
+   put ck("Up at the first that can be lit: the list goes to its top", Screens.MenuLit() & "/" & Screens.MenuTop(), "2/1") & return after tLog
+   Screens.MenuScrollTo 22
+   Screens.LightMenu 29
+   get Screens.MenuKey("down")
+   put ck("Down at the last: the list goes to its end", Screens.MenuLit() & "/" & Screens.MenuTop(), "29/23") & return after tLog
+   -- the lit item turns grey, and the nearest that can be lit is outside the window
+   put T98.Menu(30, "font") into tA
+   repeat with i = 13 to 20
+      put "needs: key" into tA["items"][i]["rest"]
+   end repeat
+   put "key" into gT98Has
+   Screens.ClearMenu tC
+   Screens.BuildMenu tA, tC, empty, "0,0,0"
+   Screens.LightMenu 20
+   put ck("20 lit", Screens.MenuLit() & "/" & Screens.MenuTop(), "20/13") & return after tLog
+   put empty into gT98Has
+   Screens.CheckMenu
+   put ck("20 turns grey: 21 lit, and it shows", Screens.MenuLit() & "/" & Screens.MenuTop() & "/" & (Screens.MenuInView(21)), "21/14/true") & return after tLog
+   Screens.MenuHost empty, empty
    ---------------------------------------------------------------- auto: as many as fit; a short list has no bar
    put T98.Menu(30, "font") into tA
    put "auto" into tA["lines"]

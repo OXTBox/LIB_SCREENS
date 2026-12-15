@@ -8,6 +8,8 @@
 ## LOOK   font, size, B I U 3D, align, line height, anchor. Up / Down in a box steps its value
 ##        Normal / Lit: which look Color, Shadow and Glow change. Lit = the item the arrows or the mouse are on (s1-05)
 ## PICTURE  the mouse or the arrow keys move the lit item, a click or Enter picks it (it only says what was picked)
+##        A list longer than the picture scrolls (s1-07): wheel over the picture, Home / End, Page Up / Down, the thin bar
+##        (click or drag). LINES SHOWN, under Spacing: how many show (Fixed off: as many as fit)
 ## TABS   Game | Menu | Overlay, and inside Menu: Font | Vector (the owner's sketch of 13 Dec, evening). The open inner tab is the
 ##        kind of lettering the menu has: Vector = lines we draw (a new menu), Font = a font of this computer. Each keeps its own
 ##        settings when the other is open; size, B I U 3D, align, heights and colours are shared
