@@ -91,7 +91,7 @@ small changes. These are made another way, straight from the originals; s1-09 is
   named, the game's own is tried first, then the default; the player's own Data folder (Documents/Data/GUI/...) before ours
   (`LIB_SCREENS/Data/GUI`). A menu item may name its own file (`opens: GUI/Screen_Options/...`), always relative to the Data
   folder. Already built (with s1-06): the three actions, the folders, the lookup (`Screens.PageFile`), and in the Maker "Its page
-  file" in the Does menu (found by its name, or a file chosen). Still to do here: the pages themselves (the old Options card,
+  file" in the Needs menu (found by its name, or a file chosen; the owner moved it there, 14 Dec). Still to do here: the pages themselves (the old Options card,
   TemplateOptions in the owner's keepsake, is the first look), shown in the game's window over the game as the glow panel is,
   and in the xRay bench. Controls has a window today (LIB_INPUT's), used until its page exists.
 - **s1-08.** `item  levels/*  a line for each: level`. The game (or the player) answers with names, and a picture for each if it has
@@ -121,7 +121,7 @@ small changes. These are made another way, straight from the originals; s1-09 is
   name, so EASY, MEDIUM and HARD need nothing chosen. `Missing | There` says how the picture shows the items that need something; it starts on
   Missing, so grey is seen.
   Screen, Sound and Controls open a page, not one setting (the owner, 14 Dec, see s1-17): their page file is shown and can be chosen
-  in the Does menu; Full screen, the volumes and Window size left that menu (the three dot menu keeps them, the player still answers them). Grey is made from the item's own lightness and the colour behind it: no new look control. A pick only says what it would do.
+  in the Needs menu; Full screen, the volumes and Window size left that menu (the three dot menu keeps them, the player still answers them). Grey is made from the item's own lightness and the colour behind it: no new look control. A pick only says what it would do.
   A renamed line keeps its action; a pasted or imported list keeps it only where the words are the same.
   In the Game Player `Player.MenuDo` / `Player.MenuHas` answer (restart, exit, full screen, glow, controls, sounds and console end in the three dot menu's own
   handler); nothing calls them in a real game until s1-16. Volumes and window size wait for s1-17, the lists for s1-08, Back for s1-13. Not in the xRay bench yet.

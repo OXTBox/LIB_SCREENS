@@ -136,9 +136,10 @@ try
    dispatch "Mk.Picked" to stack tS with "needs", "!nNothing"
    dispatch "Mk.Picked" to stack tS with "do", "Options|!nScreen"
    put ck("Screen: a page, no file yet", T96.Say(tC) & "/" & (field "Status" of tC contains "No page file yet; it would be GUI/Screen_Options/default_screen_options_card.livecode"), "Continue does/Screen  v/Nothing  v/true") & return after tLog
-   put ck("its page file in the menu", T96.Bars(line -4 to -1 of T96.F("Mk.DoesMenu")), "-|Its page file|" & tab & "!cFound by its name|" & tab & "Choose a file...") & return after tLog
+   put ck("its page file in the Needs menu", T96.Bars(line -4 to -1 of T96.F("Mk.NeedsMenu")), "-|Its page file|" & tab & "!cFound by its name|" & tab & "Choose a file...") & return after tLog
+   put ck("not in the Does menu", T96.F("Mk.DoesMenu") contains "Its page file", false) & return after tLog
    dispatch "Mk.SetPart" to stack tS with "opens", "GUI/Screen_Options/Mine_card.livecode"
-   put ck("a file of its own, not there", (field "Status" of tC contains "Its page GUI/Screen_Options/Mine_card.livecode is not there") & (tab & "!cMine_card.livecode" is among the lines of T96.F("Mk.DoesMenu")), "truetrue") & return after tLog
+   put ck("a file of its own, not there", (field "Status" of tC contains "Its page GUI/Screen_Options/Mine_card.livecode is not there") & (tab & "!cMine_card.livecode" is among the lines of T96.F("Mk.NeedsMenu")), "truetrue") & return after tLog
    dispatch "Mk.PageChosen" to stack tS with tP & "Data/GUI/Screen_Options/notes.txt"
    put T96.F("Mk.Menu") into tA
    put ck("a chosen file that is no page: not kept", (field "Status" of tC contains "nothing chosen") & Screens.ItemPart(tA["items"][1], "opens"), "trueGUI/Screen_Options/Mine_card.livecode") & return after tLog
@@ -147,7 +148,7 @@ try
    dispatch "Mk.PageChosen" to stack tS with tP & "Data/GUI/Screen_Options/Ours_group.livecodescript"
    put T96.F("Mk.Menu") into tA
    put ck("a chosen file in our Data folder: kept relative", Screens.ItemPart(tA["items"][1], "opens"), "GUI/Screen_Options/Ours_group.livecodescript") & return after tLog
-   dispatch "Mk.Picked" to stack tS with "do", "Its page file|!nFound by its name"
+   dispatch "Mk.Picked" to stack tS with "needs", "Its page file|!nFound by its name"
    put T96.F("Mk.Menu") into tA
    put ck("found by its name again", Screens.ItemPart(tA["items"][1], "opens"), empty) & return after tLog
    dispatch "Mk.SetPart" to stack tS with "opens", "GUI/Screen_Options/Mine_card.livecode"
@@ -155,7 +156,7 @@ try
    put T96.F("Mk.Menu") into tA
    put ck("another action drops the file", Screens.ItemPart(tA["items"][1], "do") & "/" & Screens.ItemPart(tA["items"][1], "opens"), "exit/") & return after tLog
    dispatch "Mk.Picked" to stack tS with "do", "!nTell the game"
-   put ck("no page part without a page", T96.F("Mk.DoesMenu") contains "Its page file", false) & return after tLog
+   put ck("no page part without a page", T96.F("Mk.NeedsMenu") contains "Its page file", false) & return after tLog
    -- the lookup: the player's Data folder first, the game's own first, never out of the folder
    put tOut & "/rootA" & cr & tOut & "/rootB" into tV
    repeat for each item tI in "rootA/GUI/Screen_Options/default_screen_options_card.livecode,rootB/GUI/Screen_Options/default_screen_options_card.livecode,rootB/GUI/Screen_Options/Meadow_screen_options_group.livecodescript,rootB/secret.livecode"

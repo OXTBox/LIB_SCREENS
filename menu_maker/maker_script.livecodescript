@@ -1207,13 +1207,6 @@ function Mk.DoesMenu
       put item 2 of tLine into tGroup
       put return & tab & Mk.Tick(item 1 of tLine is tNow) & item 3 of tLine after tOut
    end repeat
-   if Mk.Choice("page", tNow) is not empty then
-      put Mk.PartOf(sLine, "opens") into tGroup
-      put return & "-" & return & "Its page file" & return & tab & Mk.Tick(tGroup is empty) & "Found by its name" after tOut
-      set the itemDelimiter to "/"
-      if tGroup is not empty then put return & tab & "!c" & the last item of tGroup after tOut
-      put return & tab & "Choose a file..." after tOut
-   end if
    return tOut
 end Mk.DoesMenu
 
@@ -1225,6 +1218,14 @@ function Mk.NeedsMenu
    repeat for each line tLine in Mk.Choices("need")
       put return & Mk.Tick(item 1 of tLine is tNow) & item 2 of tLine after tOut
    end repeat
+   -- an item that opens a page (Screen, Sound, Controls) needs its page's file (the owner, 14 Dec: here, not under Does)
+   if Mk.Choice("page", Mk.PartOf(sLine, "do")) is not empty then
+      put Mk.PartOf(sLine, "opens") into tNow
+      put return & "-" & return & "Its page file" & return & tab & Mk.Tick(tNow is empty) & "Found by its name" after tOut
+      set the itemDelimiter to "/"
+      if tNow is not empty then put return & tab & "!c" & the last item of tNow after tOut
+      put return & tab & "Choose a file..." after tOut
+   end if
    return tOut
 end Mk.NeedsMenu
 
@@ -1232,7 +1233,7 @@ end Mk.NeedsMenu
 command Mk.PartPicked pPart, pItem
    local tLine, tValue
    set the itemDelimiter to tab
-   if pPart is "do" and pItem begins with "Its page file|" then
+   if pItem begins with "Its page file|" then
       Mk.PagePicked char (the number of chars of "Its page file|" + 1) to -1 of pItem
       exit Mk.PartPicked
    end if
