@@ -851,7 +851,7 @@ command Mk.AddScript
    set the listBehavior of field "ScriptItems" to true
    set the dontWrap of field "ScriptItems" to true
    set the vScrollbar of field "ScriptItems" to true
-   set the tabStops of field "ScriptItems" to 200
+   set the tabStops of field "ScriptItems" to 130
    get Mk.Button("ScriptCheck", "Check", "14,480,110,504", "Find the first mistake and select it in the script")
    get Mk.Label("ScriptSays", empty, "14,510,397,628", "left")
    set the dontWrap of field "ScriptSays" to false
@@ -951,10 +951,13 @@ command Mk.ScriptList
          put "menuPick (Does is not My script)" into item itemOffset("menuPick", tLine) of tLine
       end if
       if char -1 of tLine is comma then delete char -1 of tLine
+      if tLine is Screens.ScriptMessages() then put "all four" into tLine
       replace comma with ", " in tLine
       put tLine & return after tOut
    end repeat
    delete char -1 of tOut
+   -- the handlers' column wide enough (it began at 200: cut off)
+   if the tabStops of field "ScriptItems" of sC is 200 then set the tabStops of field "ScriptItems" of sC to 130
    if the text of field "ScriptItems" of sC is not tOut then
       lock messages
       set the text of field "ScriptItems" of sC to tOut

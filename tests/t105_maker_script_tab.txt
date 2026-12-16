@@ -49,7 +49,7 @@ try
    put ck("Exit: mouseEnter made, Does still Exit", (T105.F("Mk.ScriptAt", "mouseEnter.exit") is not empty) & "/" & T105.Part(6, "do") & "/" & T105.F("Mk.ScriptHas", 6), "true/exit/mouseEnter") & return after tLog
    dispatch "Mk.GoLine" to stack tS with 1
    dispatch "Mk.ScriptAddPicked" to stack tS with "All of them"
-   put ck("Continue: all four, in order", T105.F("Mk.ScriptHas", 1), "menuPick,mouseEnter,mouseLeave,arrowKey") & return after tLog
+   put ck("Continue: all four, in order", T105.F("Mk.ScriptHas", 1) & "/" & (field "ScriptItems" of tC contains "all four"), "menuPick,mouseEnter,mouseLeave,arrowKey/true") & return after tLog
    put ck("arrowKey's template takes pKey", field "ScriptText" of tC contains "on arrowKey.continue pKey, pName, pHost", true) & return after tLog
    put ck("the new ones check", T105.F("Mk.ScriptWhy"), empty) & return after tLog
    -- a mistake typed in: said, selected by Check, the file still saved as typed
