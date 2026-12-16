@@ -108,6 +108,11 @@ end preOpenStack
 
 on closeStack
    Mk.NoGame
+   -- the library as a game wants it: scripts run, no hidden script stack left (s1-14)
+   try
+      Screens.MenuScriptsRun true
+      get Screens.MenuScript(empty)
+   end try
    pass closeStack
 end closeStack
 
@@ -818,7 +823,7 @@ end Mk.BuildAbout
 -- An item whose Does is "My script" runs its own handler in the menu's script, written here. The script is one text for all the
 -- items of the menu, saved beside the menu file (Pause.txt: Pause_script.livecodescript). Left: the items, a click goes to the
 -- item's handler (an item that tells the game gets one, and Does: My script); right, over the picture: the script. It is checked
--- as it is typed: a mistake is said under the items, and Check (or leaving the script) selects it. Nothing runs here: a pick in
+-- as it is typed: a mistake is said under the items, and Check selects it. Nothing runs here: a pick in
 -- the picture says which handler a game would run (the owner, 13 Dec: nothing an item does happens while a menu is made).
 
 local sScriptText, sScriptWhy       -- the script last checked, and what the check said (empty: no mistake)
@@ -2594,6 +2599,7 @@ end arrowKey
 -- the keys move the picture's lit item when no box has them
 function Mk.KeysToPicture
    if sC is empty or the short name of this card of me is not "Maker" then return false
+   if Mk.TabNow() is "Script" then return false     -- the picture is under the script (s1-14)
    return word 1 of the focusedObject is not "field"
 end Mk.KeysToPicture
 
@@ -2630,7 +2636,7 @@ on escapeKey
       go card "Maker"
    else if the visible of field "FontList" of sC then
       Mk.ShowFonts false
-   else if the short name of this card of me is "Maker" and (Screens.MenuPageOf() > 0 or Screens.MenuAsking() > 0) then
+   else if the short name of this card of me is "Maker" and Mk.TabNow() is not "Script" and (Screens.MenuPageOf() > 0 or Screens.MenuAsking() > 0) then
       -- s1-13: the picture is on a page, or asks "Are you sure?": one step back (also while the item list has the keyboard)
       get Screens.MenuBack()
    else
@@ -2644,7 +2650,7 @@ on rawKeyDown pKey
    if pKey is among the items of "65360,65367,65365,65366" and Mk.KeysToPicture() then
       if Screens.MenuKey(pKey) then exit rawKeyDown
    end if
-   if pKey is among the items of "65308,65309" and sC is not empty and the short name of this card of me is "Maker" then
+   if pKey is among the items of "65308,65309" and sC is not empty and the short name of this card of me is "Maker" and Mk.TabNow() is not "Script" then
       if the mouseLoc is within the rect of graphic "Picture" of sC and Screens.MenuKey(pKey) then exit rawKeyDown
    end if
    if sGame is not empty and pKey is 65509 then exit rawKeyDown

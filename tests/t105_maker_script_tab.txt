@@ -68,6 +68,7 @@ if there is a stack "Menu_Screen_Maker" then
    set the destroyStack of stack "Menu_Screen_Maker" to true
    close stack "Menu_Screen_Maker"
 end if
+put ck("closed: scripts run again, no hidden script stack", T105.Runs() & "/" & (there is a stack "ScreensScripts"), "true/false") & return after tLog
 return tLog
 --HANDLERS--
 function T105.F pName, pParam
@@ -86,6 +87,13 @@ function T105.Part pLine, pPart
    put the result into tM
    return Screens.ItemPart(tM["items"][pLine], pPart)
 end T105.Part
+-- does a pick run a script now (the Maker set it off)
+function T105.Runs
+   local tM
+   put Screens.ReadMenu("screen 1" & cr & "item  a  A  do: script") into tM
+   put "on Item.a" & cr & "global gT105Ran" & cr & "put 1 into gT105Ran" & cr & "end Item.a" into tM["script"]
+   return Screens.MenuScript(tM["script"]) is empty and Screens.RunItem("a", empty) and Screens.MenuScript(empty) is empty
+end T105.Runs
 function T105.Col pText
    replace tab with "|" in pText
    replace return with "|" in pText

@@ -55,6 +55,22 @@ try
    put empty into gT104Ran
    T104.Sound
    put ck("the good one still runs", gT104Ran, "sound:pick:T104") & return after tLog
+   -- a mistake while it runs is caught and kept
+   put tA into tW
+   put "on Item.sound pWhat" & cr & "put 1 + " & quote & "x" & quote & " into pWhat" & cr & "end Item.sound" into tW["script"]
+   Screens.BuildMenu tW, tC, empty, "0,0,0"
+   put empty into gT104Told
+   T104.Sound
+   put ck("a run-time mistake: caught, said, the host not told", (Screens.MenuScriptWhy() begins with "run: Item.sound,2,") & "|" & gT104Told, "true|") & return after tLog
+   Screens.BuildMenu tA, tC, empty, "0,0,0"
+   -- another menu with a wrong script never keeps this one's
+   put tA into tW
+   put "Other" into tW["name"]
+   put "on Item.sound" & cr & "if x then" & cr & "end Item.sound" into tW["script"]
+   Screens.BuildMenu tW, tC, empty, "0,0,0"
+   put ck("another menu, a wrong script: none in use", Screens.MenuScriptNow(), empty) & return after tLog
+   Screens.BuildMenu tA, tC, empty, "0,0,0"
+   put ck("back to the first: its own again", Screens.MenuScriptNow() is tA["script"], true) & return after tLog
    -- the Maker: picks never run a script
    Screens.MenuScriptsRun false
    put empty into gT104Ran

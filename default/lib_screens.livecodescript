@@ -964,7 +964,7 @@ local sMenuPainted                                -- s1-12: true when the host p
 local sMenuPage, sMenuTrail, sMenuConfirm, sMenuConfirmList, sMenuRect, sMenuBackArg   -- s1-13: the item line whose page shows (0: the first),
                                                   -- the pages before it ("page,top" a line), the row waiting for Yes, where
                                                   -- and on what the menu was drawn (to draw it again on another page)
-local sScriptOn, sScriptNow, sScriptWhy, sScriptErrs   -- s1-14: false: picks never run the menu's script (the Maker); the
+local sScriptOn, sScriptNow, sScriptWhy, sScriptErrs, sScriptFor   -- sScriptFor: the menu (its name) the script in use is of   -- s1-14: false: picks never run the menu's script (the Maker); the
                                                   -- script in use; the last mistake found; the engine's error words
 constant kAskFirst = "restart,exit"               -- what asks "Are you sure?" first (and "save game" over a saved game)
 constant kPicWait = 150     -- ms a line stays lit before its GIF is loaded (holding an arrow key loads none)
@@ -1067,7 +1067,12 @@ command Screens.BuildMenu pMenu, pCard, pRect, pBack
    end if
    put pMenu into sMenuOrig
    put empty into sMenuPicFiles
-   if sScriptOn is not false and pMenu["script"] is not sScriptNow then get Screens.MenuScript(pMenu["script"])
+   if sScriptOn is not false and (pMenu["script"] is not sScriptNow or pMenu["name"] is not sScriptFor) then
+      -- another menu never keeps the one before's script (its own may have a mistake)
+      if pMenu["name"] is not sScriptFor then get Screens.MenuScript(empty)
+      get Screens.MenuScript(pMenu["script"])
+      put pMenu["name"] into sScriptFor
+   end if
    put Screens.MenuFillLists(pMenu) into pMenu
    if tLitSrc is not empty then
       repeat with i = the number of elements of pMenu["items"] down to 1
@@ -3358,7 +3363,7 @@ end Screens.MenuCheck
 --    on Item.sound pWhat, pName, pHost        pWhat "pick" (a click, Return or Enter); pHost: who shows the menu
 -- The script is tried on a spare hidden button first, and only a script with no mistake takes the place of the one in use
 -- (setting a wrong script replaces the good one without a word: 12 Dec measure). It lives in a hidden button, so "me" is
--- that button; the game is pHost.
+-- that button; the game is pHost (dispatch "MyHandler" to pHost: a bare call never reaches the game).
 
 -- the handler of an item id
 function Screens.ScriptHandler pId
@@ -3386,7 +3391,7 @@ function Screens.ScriptNew pId, pLabel
    local tName
    put Screens.ScriptHandler(pId) into tName
    return "on" && tName && "pWhat, pName, pHost" & return & \
-         "   -- " & pLabel & ": picked. pName: a filled list's line; pHost: the game" & return & \
+         "   -- " & pLabel & ": picked. pName: a filled list's line; pHost: the game (dispatch " & quote & "MyHandler" & quote & " to pHost)" & return & \
          "   " & return & \
          "end" && tName
 end Screens.ScriptNew
@@ -3490,9 +3495,17 @@ function Screens.MenuScriptWhy
 end Screens.MenuScriptWhy
 
 -- an item picked with "do: script": true when its handler was there and ran
+-- (a mistake while it runs is caught: Screens.MenuScriptWhy() has it, "run: " and the engine's words, and the pick counts as done)
 function Screens.RunItem pId, pName
+   local tErr
    if sScriptOn is false or sScriptNow is empty or there is not a stack "ScreensScripts" then return false
-   dispatch Screens.ScriptHandler(pId) to Screens.ScriptButton("ScreensScriptUse") with "pick", pName, sMenuTarget
+   try
+      dispatch Screens.ScriptHandler(pId) to Screens.ScriptButton("ScreensScriptUse") with "pick", pName, sMenuTarget
+   catch tErr
+      set the itemDelimiter to comma
+      put "run:" && Screens.ScriptHandler(pId) & comma & item 2 of line 1 of tErr & comma & Screens.ScriptWords(item 1 of line 1 of tErr) into sScriptWhy
+      return true
+   end try
    return it is "handled"
 end Screens.RunItem
 
