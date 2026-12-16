@@ -29,8 +29,9 @@
 ## ITEM   under the list (s1-06): what the item in the cursor's line does when it is picked, and what it needs. The choices are the
 ##        lines of menu_actions.txt beside this file. Nothing chosen: the game is told the item's name. Preview Init / Active: how the
 ##        picture shows the items that need something (the Maker answers for the game here). Nothing ever happens in the picture
-## SCRIPT the fourth tab (s1-14): Does > My script gives an item its own handler (Item.<its id>) in the menu's script, written over
-##        the picture; the items on the left go to their handlers. Checked as it is typed (Check selects the mistake); saved beside
+## SCRIPT the fourth tab (s1-14): the menu's script, written over the picture. Handlers are message.id, as a giant popup's items
+##        would hear: menuPick.sound (picked; Does > My script), mouseEnter / mouseLeave.sound (lit / no longer), arrowKey.sound
+##        (Left / Right while lit). The items on the left go to their handlers; Add a handler makes any of the four. Checked as it is typed (Check selects the mistake); saved beside
 ##        the menu file (Pause_script.livecodescript). Nothing runs here: a pick says which handler a game would run
 ## FILE   New, Load, Save, Save As, List > Import / Paste / Put back, About, Exit (Ctrl N, O, S too)
 ## THIS FILE is the script of Menu_Screen_Maker.livecode, which holds the window: the owner moves and sizes its
@@ -142,7 +143,7 @@ function Mk.UseScreens
       try
          put Screens.NewMenu() into tMenu
          -- the newest thing in it: an older copy has no such handler
-         if Screens.PageNames("a", "b", empty) is ("a/default_b_card.livecode" & return & "a/default_b_group.livecodescript") and Screens.MenuGrey(0) is false and tMenu["fade"] is not empty and tMenu["scrollbar"] is not empty and Screens.MenuName(0) is empty and tMenu["picture"] is "off" and Screens.MenuIsPainted() is among the words of "true false" and Screens.MenuPageOf() is an integer and Screens.ScriptHandler("a/b") is "Item.a.b" then
+         if Screens.PageNames("a", "b", empty) is ("a/default_b_card.livecode" & return & "a/default_b_group.livecodescript") and Screens.MenuGrey(0) is false and tMenu["fade"] is not empty and tMenu["scrollbar"] is not empty and Screens.MenuName(0) is empty and tMenu["picture"] is "off" and Screens.MenuIsPainted() is among the words of "true false" and Screens.MenuPageOf() is an integer and Screens.ScriptHandler("a/b", "arrowKey") is "arrowKey.a.b" then
             Screens.MenuScriptsRun false       -- nothing an item does happens here (s1-14: its script never runs)
             return empty
          end if
@@ -335,6 +336,7 @@ command Mk.AddNew
    if "each" is not among the items of the uMakerParts of me then Mk.AddEach
    if "pictures" is not among the items of the uMakerParts of me then Mk.AddPictures
    if "script" is not among the items of the uMakerParts of me then Mk.AddScript
+   if "scriptadd" is not among the items of the uMakerParts of me then Mk.AddScriptAdd
    -- the About words are the script's, not the layout: always this script's own
    if there is a field "AboutText" of card "About" of me then
       if the text of field "AboutText" of card "About" of me is not Mk.AboutWords() then set the text of field "AboutText" of card "About" of me to Mk.AboutWords()
@@ -820,7 +822,8 @@ command Mk.BuildAbout
 end Mk.BuildAbout
 
 -------------------------------------------------------------------- the SCRIPT tab (s1-14)
--- An item whose Does is "My script" runs its own handler in the menu's script, written here. The script is one text for all the
+-- An item whose Does is "My script" runs its own menuPick.<id> in the menu's script, written here; any item can also have
+-- mouseEnter / mouseLeave / arrowKey handlers (Add a handler). The script is one text for all the
 -- items of the menu, saved beside the menu file (Pause.txt: Pause_script.livecodescript). Left: the items, a click goes to the
 -- item's handler (an item that tells the game gets one, and Does: My script); right, over the picture: the script. It is checked
 -- as it is typed: a mistake is said under the items, and Check selects it. Nothing runs here: a pick in
@@ -875,12 +878,21 @@ command Mk.AddScript
    unlock screen
 end Mk.AddScript
 
--- the item's handler name (the item gets its id for good: the name it is saved under)
-function Mk.ScriptName pLine
+-- the item's handler for a message (none: menuPick)
+function Mk.ScriptName pLine, pMsg
    local tIds
    put Screens.MenuIds(sMenu) into tIds
-   return Screens.ScriptHandler(tIds["items"][pLine]["id"])
+   return Screens.ScriptHandler(tIds["items"][pLine]["id"], pMsg)
 end Mk.ScriptName
+
+-- the messages the item has handlers for, by commas
+function Mk.ScriptHas pLine
+   local tOut, tMsg
+   repeat for each item tMsg in Screens.ScriptMessages()
+      if Mk.ScriptAt(Mk.ScriptName(pLine, tMsg)) is not empty then put tMsg & comma after tOut
+   end repeat
+   return char 1 to -2 of tOut
+end Mk.ScriptHas
 
 -- "first,last" lines of a handler in the script; empty: not written
 function Mk.ScriptAt pName
@@ -932,16 +944,15 @@ command Mk.ScriptList
          put "    " after tOut
       end repeat
       put sMenu["items"][i]["label"] & tab after tOut
-      if Mk.PartOf(i, "do") is "script" then
-         if Mk.ScriptAt(Mk.ScriptName(i)) is empty then
-            put "My script, not written yet" after tOut
-         else
-            put "My script" after tOut
-         end if
-      else if Mk.ScriptAt(Mk.ScriptName(i)) is not empty then
-         put "has a handler, Does is not My script" after tOut
+      put Mk.ScriptHas(i) into tLine
+      if Mk.PartOf(i, "do") is "script" and "menuPick" is not among the items of tLine then
+         put "menuPick to write" & comma & tLine into tLine
+      else if Mk.PartOf(i, "do") is not "script" and "menuPick" is among the items of tLine then
+         put "menuPick (Does is not My script)" into item itemOffset("menuPick", tLine) of tLine
       end if
-      put return after tOut
+      if char -1 of tLine is comma then delete char -1 of tLine
+      replace comma with ", " in tLine
+      put tLine & return after tOut
    end repeat
    delete char -1 of tOut
    if the text of field "ScriptItems" of sC is not tOut then
@@ -980,23 +991,31 @@ command Mk.ScriptTyped pText
    Mk.ShowStatus
 end Mk.ScriptTyped
 
--- go to an item's handler; an item that tells the game (no action, no page) gets one, and Does: My script
-command Mk.ScriptGo pLine
+-- go to an item's handler for a message (made when it is not there). No message: its menuPick when it has one or can have one,
+-- else its first handler. menuPick only for an item that tells the game (it then gets Does: My script) or already has My script;
+-- the others (mouseEnter, mouseLeave, arrowKey) for any item
+command Mk.ScriptGo pLine, pMsg
    local tName, tAt, tDo
    if not Mk.IsItem(pLine) then exit Mk.ScriptGo
    put Screens.MenuIds(sMenu) into sMenu
    put pLine into sLine
-   put Mk.ScriptName(pLine) into tName
    put Mk.PartOf(pLine, "do") into tDo
+   if pMsg is empty then
+      put "menuPick" into pMsg
+      if Mk.ScriptAt(Mk.ScriptName(pLine, "menuPick")) is empty and ((tDo is not empty and tDo is not "script") or (tDo is empty and Mk.HasPage(pLine))) then
+         if Mk.ScriptHas(pLine) is not empty then put item 1 of Mk.ScriptHas(pLine) into pMsg
+      end if
+   end if
+   put Mk.ScriptName(pLine, pMsg) into tName
    put Mk.ScriptAt(tName) into tAt
    if tAt is empty then
-      if tDo is not empty and tDo is not "script" then
-         put sMenu["items"][pLine]["label"] && "does" && Mk.DoesWords(tDo) & ". To give it its own script, choose Does > My script (Menu tab)" into sSay
+      if pMsg is "menuPick" and tDo is not empty and tDo is not "script" then
+         put sMenu["items"][pLine]["label"] && "does" && Mk.DoesWords(tDo) & ". For its own menuPick choose Does > My script (Menu tab); Add a handler has the others" into sSay
          Mk.ShowStatus
          exit Mk.ScriptGo
       end if
-      if tDo is empty and Mk.HasPage(pLine) then
-         put sMenu["items"][pLine]["label"] && "opens its page. To give it its own script, choose Does > My script (Menu tab)" into sSay
+      if pMsg is "menuPick" and tDo is empty and Mk.HasPage(pLine) then
+         put sMenu["items"][pLine]["label"] && "opens its page. For its own menuPick choose Does > My script (Menu tab); Add a handler has the others" into sSay
          Mk.ShowStatus
          exit Mk.ScriptGo
       end if
@@ -1007,14 +1026,14 @@ command Mk.ScriptGo pLine
          end repeat
          put return & return after sMenu["script"]
       end if
-      put Screens.ScriptNew(sMenu["items"][pLine]["id"], sMenu["items"][pLine]["label"]) after sMenu["script"]
+      put Screens.ScriptNew(sMenu["items"][pLine]["id"], sMenu["items"][pLine]["label"], pMsg) after sMenu["script"]
       Mk.ScriptFill
       put Mk.ScriptAt(tName) into tAt
       put sMenu["items"][pLine]["label"] && "now has its handler," && tName & ": write what it does between its first and last line" into sSay
    else
       put sMenu["items"][pLine]["label"] & ":" && tName into sSay
    end if
-   if tDo is empty then
+   if tDo is empty and pMsg is "menuPick" then
       put Screens.SetItemPart(sMenu["items"][pLine], "do", "script") into sMenu["items"][pLine]
       put sSay & ". Does: My script" into sSay
    end if
@@ -1022,6 +1041,67 @@ command Mk.ScriptGo pLine
    Mk.Show
    Mk.ScriptShow item 1 of tAt, item 2 of tAt
 end Mk.ScriptGo
+
+-- Add a handler (the owner, 15 Dec: every usual one as a template): the four messages for the cursor's item, ticked when written
+function Mk.ScriptAddMenu
+   local tOut, tMsg, tWords
+   if not Mk.IsItem(sLine) then return "(choose an item first)"
+   repeat for each item tMsg in Screens.ScriptMessages()
+      switch tMsg
+         case "menuPick"
+            put "picked" into tWords
+            break
+         case "mouseEnter"
+            put "lit (mouse or arrows came onto it)" into tWords
+            break
+         case "mouseLeave"
+            put "no longer lit" into tWords
+            break
+         case "arrowKey"
+            put "Left / Right while lit" into tWords
+            break
+      end switch
+      put Mk.Tick(tMsg is among the items of Mk.ScriptHas(sLine)) & tMsg & ":" && tWords & return after tOut
+   end repeat
+   return tOut & "-" & return & "All of them"
+end Mk.ScriptAddMenu
+
+command Mk.ScriptAddPicked pItem
+   local tMsg
+   if pItem is "All of them" then
+      repeat for each item tMsg in Screens.ScriptMessages()
+         Mk.ScriptGo sLine, tMsg
+      end repeat
+      Mk.ScriptGo sLine
+      exit Mk.ScriptAddPicked
+   end if
+   set the itemDelimiter to ":"
+   put item 1 of pItem into tMsg
+   set the itemDelimiter to comma
+   if tMsg is among the items of Screens.ScriptMessages() then Mk.ScriptGo sLine, tMsg
+end Mk.ScriptAddPicked
+
+-- the button for it, beside Check (once)
+command Mk.AddScriptAdd
+   local tWas, tG
+   put the long id of card "Maker" of me into tG
+   if there is a group "Script_Properties_Group" of tG then
+      set the defaultStack to the short name of me
+      lock screen
+      put the lockMessages into tWas
+      set the lockMessages to true
+      put the long id of group "Script_Properties_Group" of tG into tG
+      Mk.Template "button"
+      create button "ScriptAdd" in tG
+      set the rect of button "ScriptAdd" of tG to 116, 480, 290, 504
+      set the label of button "ScriptAdd" of tG to "Add a handler  v"
+      set the toolTip of button "ScriptAdd" of tG to "menuPick, mouseEnter, mouseLeave, arrowKey: a template for the chosen item"
+      reset the templateButton
+      set the lockMessages to tWas
+      unlock screen
+   end if
+   Mk.PartDone "scriptadd"
+end Mk.AddScriptAdd
 
 -- the words of an action, as the Does menu has them
 function Mk.DoesWords pDo
@@ -2358,6 +2438,9 @@ on mouseUp pButton
       case "ScriptCheck"
          get Mk.ScriptCheck()
          break
+      case "ScriptAdd"
+         Mk.Popup "scriptadd", Mk.ScriptAddMenu(), "ScriptAdd"
+         break
       case "Pictures"
          Mk.Popup "picture", Mk.PictureMenu(), "Pictures"
          break
@@ -3008,6 +3091,10 @@ command Mk.Picked pFor, pItem
       replace "!c" with empty in pItem
       replace "!n" with empty in pItem
       Mk.PicturePick pItem
+   else if pFor is "scriptadd" then
+      replace "!c" with empty in pItem
+      replace "!n" with empty in pItem
+      Mk.ScriptAddPicked pItem
    else
       Mk.FilePick pItem
    end if

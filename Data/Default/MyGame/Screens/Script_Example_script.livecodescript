@@ -1,11 +1,21 @@
--- the script of Script_Example.txt (s1-14): each item whose Does is My script runs its handler here, in a game
+-- the script of Script_Example.txt (s1-14): handlers named message.item, as a popup menu's items would hear them
 
-on Item.hello pWhat, pName, pHost
-   -- Say hello: picked. pName: a filled list's line; pHost: the game
+on menuPick.hello pName, pHost
+   -- Say hello: picked (a click, Return or Enter). To reach the game: dispatch "MyHandler" to pHost
    beep
-end Item.hello
+end menuPick.hello
 
-on Item.sound pWhat, pName, pHost
-   -- Sound: picked. pName: a filled list's line; pHost: the game
+on mouseEnter.hello pName, pHost
+   -- Say hello: lit (the mouse or the arrow keys came onto it)
    
-end Item.sound
+end mouseEnter.hello
+
+on menuPick.sound pName, pHost
+   -- Sound: picked (a click, Return or Enter). To reach the game: dispatch "MyHandler" to pHost
+   
+end menuPick.sound
+
+on arrowKey.sound pKey, pName, pHost
+   -- Sound: Left or Right while it is lit (pKey: left / right)
+   
+end arrowKey.sound

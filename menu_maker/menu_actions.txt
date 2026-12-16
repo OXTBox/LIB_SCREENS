@@ -47,7 +47,7 @@ action  back            Pages         Back            player  The page before th
 action  play level      Choose        Play level      player  The level picked in a list of levels plays
 action  play game       Choose        Play game       game    The game picked in a list of games plays (the GAMES list, s1-11)
 
-action  script          Anything else  My script     menu       The item's own handler runs (Item.<its id>), written in the Script tab (s1-14)
+action  script          Anything else  My script     menu       The item's own menuPick.<its id> runs, written in the Script tab (s1-14)
 
 need    saved game                    A saved game    game    Grey while there is no saved game
 need    next level                    A next level    game    Grey on the last level

@@ -17,35 +17,44 @@ try
    put ck("its controls", there is a field "ScriptText" of tC and there is a field "ScriptItems" of tC and there is a button "ScriptCheck" of tC, true) & return after tLog
    put ck("hidden on the Menu tab", the visible of group "Script_Properties_Group" of tC, false) & return after tLog
    put T105.F("Mk.LoadFile", tOut & "/Mine.txt") into tT
-   put ck("load: the script came with it", tT & "/" & (the number of lines of Screens.ScriptHandlers(T105.Menu("script"))), "/2") & return after tLog
+   put ck("load: the script came with it", tT & "/" & (the number of lines of Screens.ScriptHandlers(T105.Menu("script"))), "/5") & return after tLog
    put ck("loaded, nothing to save", T105.F("Mk.Changed"), false) & return after tLog
    dispatch "Mk.Tab" to stack tS with "Script"
    put ck("the Script tab shows, the Menu tab hides", the visible of group "Script_Properties_Group" of tC & "/" & the visible of group "Menu_Properties_Group" of tC, "true/false") & return after tLog
    put ck("the script in its box", field "ScriptText" of tC is T105.Menu("script"), true) & return after tLog
-   put ck("the items and their scripts", T105.Col(the text of field "ScriptItems" of tC), "Continue||Options||    Sound|My script|Level *|My script|Nothing written|My script, not written yet|Exit|") & return after tLog
+   put ck("the items and their scripts", T105.Col(the text of field "ScriptItems" of tC), "Continue||Options||    Sound|menuPick|Level *|menuPick, mouseEnter, mouseLeave, arrowKey|Nothing written|menuPick to write|Exit|") & return after tLog
    put ck("no mistake said", field "ScriptSays" of tC contains "No mistakes", true) & return after tLog
    -- Does says what would run; a pick in the picture runs nothing
    dispatch "Mk.GoLine" to stack tS with 3
-   put ck("Sound: its own script", T105.F("Mk.DoesText", 3), "Its own script runs: Item.sound (SCRIPT tab)") & return after tLog
+   put ck("Sound: its own script", T105.F("Mk.DoesText", 3), "Its own script runs: menuPick.sound (SCRIPT tab)") & return after tLog
    dispatch "Mk.ShowDoes" to stack tS
    put ck("Does says My script", the label of button "Does" of tC, "My script  v") & return after tLog
    put empty into gT104Ran
    Screens.PickMenu 4
    wait 50 milliseconds with messages
-   put ck("a pick runs nothing, says what would", gT104Ran & "|" & (field "Status" of tC contains "Its own script runs: Item.levels"), "|true") & return after tLog
+   put ck("a pick runs nothing, says what would", gT104Ran & "|" & (field "Status" of tC contains "Its own script runs: menuPick.levels"), "|true") & return after tLog
    -- an item with no handler yet gets one
    dispatch "Mk.ScriptGo" to stack tS with 5
-   put ck("Nothing written: its handler made", T105.F("Mk.ScriptAt", "Item.quiet") is not empty and field "ScriptText" of tC contains "on Item.quiet pWhat, pName, pHost", true) & return after tLog
+   put ck("Nothing written: its handler made", T105.F("Mk.ScriptAt", "menuPick.quiet") is not empty and field "ScriptText" of tC contains "on menuPick.quiet pName, pHost", true) & return after tLog
    put ck("now something to save", T105.F("Mk.Changed"), true) & return after tLog
    -- an item that tells the game gets one and Does: My script; one with an action is left alone
    dispatch "Mk.ScriptGo" to stack tS with 1
-   put ck("Continue: a handler and My script", (T105.F("Mk.ScriptAt", "Item.continue") is not empty) & "/" & T105.Part(1, "do"), "true/script") & return after tLog
+   put ck("Continue: a handler and My script", (T105.F("Mk.ScriptAt", "menuPick.continue") is not empty) & "/" & T105.Part(1, "do"), "true/script") & return after tLog
    dispatch "Mk.ScriptGo" to stack tS with 6
-   put ck("Exit keeps Exit, no handler", (T105.F("Mk.ScriptAt", "Item.exit") is empty) & "/" & T105.Part(6, "do") & "/" & (field "Status" of tC contains "Does > My script"), "true/exit/true") & return after tLog
+   put ck("Exit keeps Exit, no handler", (T105.F("Mk.ScriptAt", "menuPick.exit") is empty) & "/" & T105.Part(6, "do") & "/" & (field "Status" of tC contains "Does > My script"), "true/exit/true") & return after tLog
+   -- Add a handler: any item can have the others; All of them
+   dispatch "Mk.GoLine" to stack tS with 6
+   put ck("Add a handler: four, none ticked for Exit", T105.F("Mk.ScriptAddMenu") contains "!nmouseEnter:" and the number of lines of T105.F("Mk.ScriptAddMenu") is 6, true) & return after tLog
+   dispatch "Mk.ScriptAddPicked" to stack tS with "mouseEnter: lit"
+   put ck("Exit: mouseEnter made, Does still Exit", (T105.F("Mk.ScriptAt", "mouseEnter.exit") is not empty) & "/" & T105.Part(6, "do") & "/" & T105.F("Mk.ScriptHas", 6), "true/exit/mouseEnter") & return after tLog
+   dispatch "Mk.GoLine" to stack tS with 1
+   dispatch "Mk.ScriptAddPicked" to stack tS with "All of them"
+   put ck("Continue: all four, in order", T105.F("Mk.ScriptHas", 1), "menuPick,mouseEnter,mouseLeave,arrowKey") & return after tLog
+   put ck("arrowKey's template takes pKey", field "ScriptText" of tC contains "on arrowKey.continue pKey, pName, pHost", true) & return after tLog
    put ck("the new ones check", T105.F("Mk.ScriptWhy"), empty) & return after tLog
    -- a mistake typed in: said, selected by Check, the file still saved as typed
    put T105.Menu("script") into tT
-   dispatch "Mk.ScriptTyped" to stack tS with tT & cr & cr & "on Item.oops" & cr & "   put 1 intoo x" & cr & "end Item.oops"
+   dispatch "Mk.ScriptTyped" to stack tS with tT & cr & cr & "on menuPick.oops" & cr & "   put 1 intoo x" & cr & "end menuPick.oops"
    put ck("a mistake is said", (field "ScriptSays" of tC contains ("Line" && the number of lines of tT + 3)) & "/" & (field "ScriptSays" of tC contains "preposition"), "true/true") & return after tLog
    put ck("Does warns of it", T105.F("Mk.ScriptDoes", 3) contains "mistake", true) & return after tLog
    put ck("Check finds it", T105.F("Mk.ScriptCheck"), true) & return after tLog
@@ -58,7 +67,7 @@ try
    dispatch "Mk.New" to stack tS
    put ck("New: no script", T105.Menu("script") & "/" & field "ScriptText" of tC, "/") & return after tLog
    put T105.F("Mk.LoadFile", tOut & "/Mine2.txt") into tA
-   put ck("loaded again: the script as saved", T105.Menu("script") contains "on Item.quiet" and T105.Menu("script") contains "intoo", true) & return after tLog
+   put ck("loaded again: the script as saved", T105.Menu("script") contains "on menuPick.quiet" and T105.Menu("script") contains "intoo", true) & return after tLog
    dispatch "Mk.Tab" to stack tS with "Menu"
    put ck("back on the Menu tab", the visible of group "Script_Properties_Group" of tC & "/" & the visible of group "Menu_Properties_Group" of tC, "false/true") & return after tLog
 catch tErr
@@ -91,7 +100,7 @@ end T105.Part
 function T105.Runs
    local tM
    put Screens.ReadMenu("screen 1" & cr & "item  a  A  do: script") into tM
-   put "on Item.a" & cr & "global gT105Ran" & cr & "put 1 into gT105Ran" & cr & "end Item.a" into tM["script"]
+   put "on menuPick.a" & cr & "global gT105Ran" & cr & "put 1 into gT105Ran" & cr & "end menuPick.a" into tM["script"]
    return Screens.MenuScript(tM["script"]) is empty and Screens.RunItem("a", empty) and Screens.MenuScript(empty) is empty
 end T105.Runs
 function T105.Col pText

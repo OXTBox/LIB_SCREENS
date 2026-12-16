@@ -146,16 +146,18 @@ script "LIB_SCREENS"
 ##   Screens.MenuPageLines() / Screens.MenuLitWords()   the words of the page's lines, a line each / of the lit one
 ##   Screens.MenuOpenPage pSrc               shows that item's page (as a pick would)
 ## The host hears dispatch "Screens.MenuPaged" with what shows now ("first", "page" or "ask") and the item line's words.
-## AN ITEM'S OWN SCRIPT (s1-14, 15 Dec 2026): "do: script" runs the item's handler in the menu's script, a file beside the menu
-## file (Pause.txt: Pause_script.livecodescript; LoadMenu reads it into ["script"], SaveMenu writes it). Item "options/sound" is
-## handler Item.options.sound, which hears pWhat ("pick"), pName (a filled list's line) and pHost (who shows the menu); with no
-## handler (or no script in use) the host is told the pick as always. A script is checked on a spare hidden button first; only
+## AN ITEM'S OWN SCRIPT (s1-14, 15 Dec 2026): the menu's script, a file beside the menu file (Pause.txt: Pause_script.livecodescript;
+## LoadMenu reads it into ["script"], SaveMenu writes it), has handlers named message.id, as a giant popup's items would hear:
+## menuPick.sound pName, pHost (picked; only with "do: script"), mouseEnter.sound / mouseLeave.sound pName, pHost (lit / no longer),
+## arrowKey.sound pKey, pName, pHost (Left / Right while lit). pName: a filled list's line; pHost: who shows the menu. With no
+## menuPick handler (or no script in use) the host is told the pick as always; Left / Right with no handler stay the host's. A script is checked on a spare hidden button first; only
 ## one with no mistake is used (BuildMenu does that with ["script"]), else the one before stays.
 ##   Screens.MenuScript(pText)               use this script: empty, or its first mistake "line, character, words" (kept out)
 ##   Screens.ScriptMistake(pText)            that check alone (also a handler written twice, which the engine allows)
 ##   Screens.MenuScriptsRun pOn              false: picks never run a script (the Maker); Screens.MenuScriptNow() what is in use
-##   Screens.ScriptHandler(pId) / Screens.ScriptHandlers(pText) / Screens.ScriptNew(pId, pLabel) / Screens.ScriptFile(pMenuFile)
+##   Screens.ScriptHandler(pId, pMsg) / Screens.ScriptHandlers(pText) / Screens.ScriptNew(pId, pLabel, pMsg) / Screens.ScriptFile(pMenuFile)
 ##                                           an item's handler name; "name, first line, last line" lines; a new empty handler; the file
+##   Screens.ScriptMessages()                menuPick,mouseEnter,mouseLeave,arrowKey
 ##
 ## The host keeps its own meaning for each item (the Game Player: RESUME goes on, EXIT closes).
 ## Every control's name begins with "Screens"; none takes the keyboard (traversalOn false), so
@@ -964,7 +966,9 @@ local sMenuPainted                                -- s1-12: true when the host p
 local sMenuPage, sMenuTrail, sMenuConfirm, sMenuConfirmList, sMenuRect, sMenuBackArg   -- s1-13: the item line whose page shows (0: the first),
                                                   -- the pages before it ("page,top" a line), the row waiting for Yes, where
                                                   -- and on what the menu was drawn (to draw it again on another page)
-local sScriptOn, sScriptNow, sScriptWhy, sScriptErrs, sScriptFor   -- sScriptFor: the menu (its name) the script in use is of   -- s1-14: false: picks never run the menu's script (the Maker); the
+local sScriptOn, sScriptNow, sScriptWhy, sScriptErrs, sScriptFor   -- sScriptFor: the menu (its name) the script in use is of
+local sScriptLit                                  -- "id|name" of the item last told mouseEnter (empty: none)
+constant kScriptMsgs = "menuPick,mouseEnter,mouseLeave,arrowKey"   -- the messages an item's script can have (the owner, 15 Dec)   -- s1-14: false: picks never run the menu's script (the Maker); the
                                                   -- script in use; the last mistake found; the engine's error words
 constant kAskFirst = "restart,exit"               -- what asks "Are you sure?" first (and "save game" over a saved game)
 constant kPicWait = 150     -- ms a line stays lit before its GIF is loaded (holding an arrow key loads none)
@@ -1037,6 +1041,7 @@ command Screens.ClearMenu pCard
    put 0 into sMenuPage
    put empty into sMenuTrail
    put empty into sMenuConfirm
+   Screens.LitSoon
 end Screens.ClearMenu
 
 command Screens.DropMenu pCard
@@ -1395,6 +1400,7 @@ command Screens.BuildMenu pMenu, pCard, pRect, pBack
    if sMenuPainted is true then set the visible of tG to false
    set the lockMessages to tWas
    unlock screen
+   Screens.LitSoon
 end Screens.BuildMenu
 
 -------------------------------------------------------------------- long lists scroll (s1-07)
@@ -2334,6 +2340,7 @@ command Screens.LightMenu pLine
    Screens.MenuDress pLine, true
    Screens.MenuPlaySoon
    unlock screen
+   Screens.LitSoon
 end Screens.LightMenu
 
 -- the next item the arrows can stop on, pBy -1 or 1; the same one at the ends (as on the pause screen)
@@ -2397,6 +2404,12 @@ function Screens.MenuKey pKey
       case "enter"
          Screens.PickMenu sMenuLit
          return true
+      case 65361
+      case "left"
+         return Screens.MenuArrow("left")
+      case 65363
+      case "right"
+         return Screens.MenuArrow("right")
    end switch
    return false
 end Screens.MenuKey
@@ -2456,7 +2469,7 @@ command Screens.TellHost pSrc, pName
    local tNow
    if pSrc is not an integer or pSrc < 1 then exit Screens.TellHost
    put Screens.MenuIds(sMenuOrig) into tNow
-   if Screens.ItemPart(tNow["items"][pSrc], "do") is "script" and Screens.RunItem(tNow["items"][pSrc]["id"], pName) then exit Screens.TellHost
+   if Screens.ItemPart(tNow["items"][pSrc], "do") is "script" and Screens.RunItem(tNow["items"][pSrc]["id"], pName, "menuPick") then exit Screens.TellHost
    if sMenuTarget is empty or sMenuMsg is empty or not exists(sMenuTarget) then exit Screens.TellHost
    dispatch sMenuMsg to sMenuTarget with pSrc, tNow["items"][pSrc]["id"], Screens.ItemPart(tNow["items"][pSrc], "do"), pName
 end Screens.TellHost
@@ -3357,17 +3370,23 @@ function Screens.MenuCheck pKey, pValue
 end Screens.MenuCheck
 
 -------------------------------------------------------------------- an item's own script (s1-14)
--- A menu file can have a script beside it: Pause.txt -> Pause_script.livecodescript, plain handlers, one for each item whose
--- line says "do: script". Item "options/sound" is handler Item.options.sound (a "/" is a "."; any other sign that a handler
--- name can't hold is a "_"). It hears what happened and the name of a filled list's line:
---    on Item.sound pWhat, pName, pHost        pWhat "pick" (a click, Return or Enter); pHost: who shows the menu
+-- A menu file can have a script beside it: Pause.txt -> Pause_script.livecodescript, plain handlers named as the message a
+-- control would get, a dot, and the item's id (the owner, 15 Dec: the menu is a giant popup, its items hear what a popup's do):
+--    on menuPick.sound pName, pHost        picked (a click, Return or Enter); only for an item whose line says "do: script"
+--    on mouseEnter.sound pName, pHost      lit: the mouse or the arrow keys came onto it
+--    on mouseLeave.sound pName, pHost      no longer lit
+--    on arrowKey.sound pKey, pName, pHost  Left or Right while it is lit (pKey "left" / "right"); not written: the host has the key
+-- pName: the line's name in a list that fills itself; pHost: who shows the menu. An id "a/b" is "a.b"; any other sign that a
+-- handler name can't hold is a "_".
 -- The script is tried on a spare hidden button first, and only a script with no mistake takes the place of the one in use
 -- (setting a wrong script replaces the good one without a word: 12 Dec measure). It lives in a hidden button, so "me" is
--- that button; the game is pHost (dispatch "MyHandler" to pHost: a bare call never reaches the game).
+-- that button; the game is pHost (dispatch "MyHandler" to pHost: a bare call never reaches the game). Up / Down stay the menu's:
+-- they move the lit item (mouseLeave, mouseEnter).
 
--- the handler of an item id
-function Screens.ScriptHandler pId
+-- the handler of an item id for a message (none: menuPick)
+function Screens.ScriptHandler pId, pMsg
    local tOut, tChar
+   if pMsg is empty then put "menuPick" into pMsg
    repeat for each char tChar in pId
       if tChar is "/" or tChar is "." then
          put "." after tOut
@@ -3377,8 +3396,13 @@ function Screens.ScriptHandler pId
          put "_" after tOut
       end if
    end repeat
-   return "Item." & tOut
+   return pMsg & "." & tOut
 end Screens.ScriptHandler
+
+-- the messages an item's script can have
+function Screens.ScriptMessages
+   return kScriptMsgs
+end Screens.ScriptMessages
 
 -- the script file of a menu file
 function Screens.ScriptFile pMenuFile
@@ -3386,14 +3410,28 @@ function Screens.ScriptFile pMenuFile
    return pMenuFile & "_script.livecodescript"
 end Screens.ScriptFile
 
--- a new, empty handler for an item: what the Maker puts in when an item gets a script
-function Screens.ScriptNew pId, pLabel
-   local tName
-   put Screens.ScriptHandler(pId) into tName
-   return "on" && tName && "pWhat, pName, pHost" & return & \
-         "   -- " & pLabel & ": picked. pName: a filled list's line; pHost: the game (dispatch " & quote & "MyHandler" & quote & " to pHost)" & return & \
-         "   " & return & \
-         "end" && tName
+-- a new, empty handler for an item and a message (none: menuPick): what the Maker puts in
+function Screens.ScriptNew pId, pLabel, pMsg
+   local tName, tParams, tSays
+   if pMsg is empty then put "menuPick" into pMsg
+   put Screens.ScriptHandler(pId, pMsg) into tName
+   put "pName, pHost" into tParams
+   switch pMsg
+      case "menuPick"
+         put "picked (a click, Return or Enter). To reach the game: dispatch " & quote & "MyHandler" & quote & " to pHost" into tSays
+         break
+      case "mouseEnter"
+         put "lit (the mouse or the arrow keys came onto it)" into tSays
+         break
+      case "mouseLeave"
+         put "no longer lit" into tSays
+         break
+      case "arrowKey"
+         put "pKey, pName, pHost" into tParams
+         put "Left or Right while it is lit (pKey: left / right)" into tSays
+         break
+   end switch
+   return "on" && tName && tParams & return & "   -- " & pLabel & ":" && tSays & return & "   " & return & "end" && tName
 end Screens.ScriptNew
 
 -- the handlers of a script, a line each: name, first line, last line (as the text is: also a handler written twice)
@@ -3494,20 +3532,60 @@ function Screens.MenuScriptWhy
    return sScriptWhy
 end Screens.MenuScriptWhy
 
--- an item picked with "do: script": true when its handler was there and ran
--- (a mistake while it runs is caught: Screens.MenuScriptWhy() has it, "run: " and the engine's words, and the pick counts as done)
-function Screens.RunItem pId, pName
-   local tErr
+-- an item's handler for a message (none: menuPick): true when it was there and ran. pKey: arrowKey's left / right
+-- (a mistake while it runs is caught: Screens.MenuScriptWhy() has it, "run: " and the engine's words, and it counts as done)
+function Screens.RunItem pId, pName, pMsg, pKey
+   local tErr, tB, tName
    if sScriptOn is false or sScriptNow is empty or there is not a stack "ScreensScripts" then return false
+   put Screens.ScriptHandler(pId, pMsg) into tName
+   put Screens.ScriptButton("ScreensScriptUse") into tB
    try
-      dispatch Screens.ScriptHandler(pId) to Screens.ScriptButton("ScreensScriptUse") with "pick", pName, sMenuTarget
+      if pMsg is "arrowKey" then
+         dispatch tName to tB with pKey, pName, sMenuTarget
+      else
+         dispatch tName to tB with pName, sMenuTarget
+      end if
    catch tErr
       set the itemDelimiter to comma
-      put "run:" && Screens.ScriptHandler(pId) & comma & item 2 of line 1 of tErr & comma & Screens.ScriptWords(item 1 of line 1 of tErr) into sScriptWhy
+      put "run:" && tName & comma & item 2 of line 1 of tErr & comma & Screens.ScriptWords(item 1 of line 1 of tErr) into sScriptWhy
       return true
    end try
    return it is "handled"
 end Screens.RunItem
+
+-- the lit item changed (or the menu went): mouseLeave to the one before, mouseEnter to this one, a moment later (a handler may
+-- take the menu down). "Are you sure?" lines and Back are the library's: they hear nothing
+command Screens.LitSoon
+   if sScriptOn is false or (sScriptNow is empty and sScriptLit is empty) then exit Screens.LitSoon
+   send "Screens.LitTell" to me in 0 milliseconds
+end Screens.LitSoon
+
+command Screens.LitTell
+   local tNow, tOld, tSrc, tIds
+   if Screens.MenuShown() and sMenuLit > 0 and sMenuNow["items"][sMenuLit]["extra"] is empty and sMenuConfirm is empty then
+      put Screens.MenuSource(sMenuLit) into tSrc
+      if tSrc is an integer and tSrc > 0 then
+         put Screens.MenuIds(sMenuOrig) into tIds
+         put tIds["items"][tSrc]["id"] & "|" & sMenuName[sMenuLit] into tNow
+      end if
+   end if
+   if tNow is sScriptLit then exit Screens.LitTell
+   put sScriptLit into tOld
+   put tNow into sScriptLit
+   set the itemDelimiter to "|"
+   if tOld is not empty then get Screens.RunItem(item 1 of tOld, item 2 to -1 of tOld, "mouseLeave")
+   if tNow is not empty then get Screens.RunItem(item 1 of tNow, item 2 to -1 of tNow, "mouseEnter")
+end Screens.LitTell
+
+-- Left / Right on the lit item: its arrowKey handler; false when it has none (the host keeps the key)
+function Screens.MenuArrow pKey
+   local tSrc, tIds
+   if sMenuLit < 1 or sMenuNow["items"][sMenuLit]["extra"] is not empty or sMenuConfirm is not empty then return false
+   put Screens.MenuSource(sMenuLit) into tSrc
+   if tSrc is not an integer or tSrc < 1 then return false
+   put Screens.MenuIds(sMenuOrig) into tIds
+   return Screens.RunItem(tIds["items"][tSrc]["id"], sMenuName[sMenuLit], "arrowKey", pKey)
+end Screens.MenuArrow
 
 -- the hidden stack of the two buttons, made when first wanted; the default stack stays what it was
 function Screens.ScriptButton pName
