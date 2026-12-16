@@ -29,6 +29,10 @@
 ## ITEM   under the list (s1-06): what the item in the cursor's line does when it is picked, and what it needs. The choices are the
 ##        lines of menu_actions.txt beside this file. Nothing chosen: the game is told the item's name. Preview Init / Active: how the
 ##        picture shows the items that need something (the Maker answers for the game here). Nothing ever happens in the picture
+## SCRIPT the fourth tab (s1-14): the menu's script, written over the picture. Handlers are message.id, as a giant popup's items
+##        would hear: menuPick.sound (picked; Does > My script), mouseEnter / mouseLeave.sound (lit / no longer), arrowKey.sound
+##        (Left / Right while lit). The items on the left go to their handlers; Add a handler makes any of the four. Checked as it is typed (Check selects the mistake); saved beside
+##        the menu file (Pause_script.livecodescript). Nothing runs here: a pick says which handler a game would run
 ## FILE   New, Load, Save, Save As, List > Import / Paste / Put back, About, Exit (Ctrl N, O, S too)
 ## THIS FILE is the script of Menu_Screen_Maker.livecode, which holds the window: the owner moves and sizes its
 ##        controls there and saves. `python3 -I put_script.py` puts this text into it and touches nothing else.
@@ -105,6 +109,11 @@ end preOpenStack
 
 on closeStack
    Mk.NoGame
+   -- the library as a game wants it: scripts run, no hidden script stack left (s1-14)
+   try
+      Screens.MenuScriptsRun true
+      get Screens.MenuScript(empty)
+   end try
    pass closeStack
 end closeStack
 
@@ -134,7 +143,10 @@ function Mk.UseScreens
       try
          put Screens.NewMenu() into tMenu
          -- the newest thing in it: an older copy has no such handler
-         if Screens.PageNames("a", "b", empty) is ("a/default_b_card.livecode" & return & "a/default_b_group.livecodescript") and Screens.MenuGrey(0) is false and tMenu["fade"] is not empty and tMenu["scrollbar"] is not empty and Screens.MenuName(0) is empty and tMenu["picture"] is "off" and Screens.MenuIsPainted() is among the words of "true false" and Screens.MenuPageOf() is an integer then return empty
+         if Screens.PageNames("a", "b", empty) is ("a/default_b_card.livecode" & return & "a/default_b_group.livecodescript") and Screens.MenuGrey(0) is false and tMenu["fade"] is not empty and tMenu["scrollbar"] is not empty and Screens.MenuName(0) is empty and tMenu["picture"] is "off" and Screens.MenuIsPainted() is among the words of "true false" and Screens.MenuPageOf() is an integer and Screens.ScriptHandler("a/b", "arrowKey") is "arrowKey.a.b" then
+            Screens.MenuScriptsRun false       -- nothing an item does happens here (s1-14: its script never runs)
+            return empty
+         end if
       catch tErr
       end try
       stop using stack "LIB_SCREENS"
@@ -323,6 +335,8 @@ command Mk.AddNew
    if "scrollbar" is not among the items of the uMakerParts of me then Mk.AddScrollBar
    if "each" is not among the items of the uMakerParts of me then Mk.AddEach
    if "pictures" is not among the items of the uMakerParts of me then Mk.AddPictures
+   if "script" is not among the items of the uMakerParts of me then Mk.AddScript
+   if "scriptadd" is not among the items of the uMakerParts of me then Mk.AddScriptAdd
    -- the About words are the script's, not the layout: always this script's own
    if there is a field "AboutText" of card "About" of me then
       if the text of field "AboutText" of card "About" of me is not Mk.AboutWords() then set the text of field "AboutText" of card "About" of me to Mk.AboutWords()
@@ -784,11 +798,11 @@ function Mk.AboutWords
    put "Monday, December 14, 2026" & return & "Menu_Screen_Maker" & return & "Menu Screen Maker (the list, its look, and the lit item)" & return & return & \
          "Makes the menus a game shows on its screen: type the list, pick the look, see it at the size the game shows it, save it." & return & return & \
          "-  Type in the list: a line is an item, an empty line is a gap" & return & \
-         "-  ^ v above it move the line the cursor is in. Tab indents it: a page of the item above (those pages come later)" & return & \
+         "-  ^ v above it move the line the cursor is in. Tab indents it: a page of the item above, with Back" & return & \
          "-  Up and Down in the Font, Size, Line height and Lines shown boxes step through them" & return & \
          "-  The open tab is what the menu uses: Vector (letters made of lines, the same everywhere) or Font (this computer's)" & return & \
          "-  Normal / Lit says which look Color, Shadow and Glow change; Lit is the item you are on" & return & \
-         "-  Under the list: what the cursor's item does, needs (missing: grey, skipped), and if it is a line for each level, save..." & return & \
+         "-  Under the list: what the cursor's item does (My script: its own, in the Script tab), needs, if it is a line for each level..." & return & \
          "-  In the picture: mouse or arrows move the lit item, a click or Enter picks it; a long list scrolls (wheel, Page keys, bar)" & return & \
          "-  The Game tab (or File > Load... > Game) plays one of our games under the menu; Escape stops and starts it, (no game) takes it away" & return & \
          "-  Fade, under the list of games, lays a veil between the game and the menu; it is saved with the menu" & return & \
@@ -807,29 +821,397 @@ command Mk.BuildAbout
    get Mk.Button("AboutBack", "Back to the maker", "60,560,260,596", empty)
 end Mk.BuildAbout
 
+-------------------------------------------------------------------- the SCRIPT tab (s1-14)
+-- An item whose Does is "My script" runs its own menuPick.<id> in the menu's script, written here; any item can also have
+-- mouseEnter / mouseLeave / arrowKey handlers (Add a handler). The script is one text for all the
+-- items of the menu, saved beside the menu file (Pause.txt: Pause_script.livecodescript). Left: the items, a click goes to the
+-- item's handler (an item that tells the game gets one, and Does: My script); right, over the picture: the script. It is checked
+-- as it is typed: a mistake is said under the items, and Check selects it. Nothing runs here: a pick in
+-- the picture says which handler a game would run (the owner, 13 Dec: nothing an item does happens while a menu is made).
+
+local sScriptText, sScriptWhy       -- the script last checked, and what the check said (empty: no mistake)
+
+command Mk.AddScript
+   local tWas, tCard, tTabs, tF
+   put the long id of card "Maker" of me into tCard
+   set the defaultStack to the short name of me
+   lock screen
+   put the lockMessages into tWas
+   set the lockMessages to true
+   go card "Maker"
+   -- a fourth tab, after the owner's three
+   if there is a button "Layers Tab Menu" of tCard then
+      put the text of button "Layers Tab Menu" of tCard into tTabs
+      if "Script" is not among the lines of tTabs then set the text of button "Layers Tab Menu" of tCard to tTabs & return & "Script"
+   end if
+   get Mk.Label("L_ScriptItems", "The items: a click goes to its handler (an item that tells the game gets one)", "14,72,397,110", "left")
+   set the dontWrap of field "L_ScriptItems" to false
+   get Mk.Field("ScriptItems", "14,112,397,470", "Click an item to go to its handler in the script")
+   set the lockText of field "ScriptItems" to true
+   set the listBehavior of field "ScriptItems" to true
+   set the dontWrap of field "ScriptItems" to true
+   set the vScrollbar of field "ScriptItems" to true
+   set the tabStops of field "ScriptItems" to 130
+   get Mk.Button("ScriptCheck", "Check", "14,480,110,504", "Find the first mistake and select it in the script")
+   get Mk.Label("ScriptSays", empty, "14,510,397,628", "left")
+   set the dontWrap of field "ScriptSays" to false
+   set the textColor of field "ScriptSays" to kText
+   -- the script, over the picture while this tab is open
+   get Mk.Field("ScriptText", "410,40,1310,640", "The menu's script: a handler for each item whose Does is My script")
+   put it into tF
+   set the dontWrap of tF to true
+   set the vScrollbar of tF to true
+   set the hScrollbar of tF to true
+   set the backgroundColor of tF to kPaper
+   set the textColor of tF to kText
+   set the textFont of tF to "Courier New"
+   set the textSize of tF to 14
+   set the tabStops of tF to 24
+   Mk.Group "Script_Properties_Group", "L_ScriptItems,field" & return & "ScriptItems,field" & return & "ScriptCheck,button" & return & \
+         "ScriptSays,field" & return & "ScriptText,field"
+   if there is a group "Script_Properties_Group" of tCard then set the visible of group "Script_Properties_Group" of tCard to false
+   reset the templateField
+   reset the templateButton
+   Mk.PartDone "script"
+   if there is a card "About" of me then set the text of field "AboutText" of card "About" of me to Mk.AboutWords()
+   set the lockMessages to tWas
+   unlock screen
+end Mk.AddScript
+
+-- the item's handler for a message (none: menuPick)
+function Mk.ScriptName pLine, pMsg
+   local tIds
+   put Screens.MenuIds(sMenu) into tIds
+   return Screens.ScriptHandler(tIds["items"][pLine]["id"], pMsg)
+end Mk.ScriptName
+
+-- the messages the item has handlers for, by commas
+function Mk.ScriptHas pLine
+   local tOut, tMsg
+   repeat for each item tMsg in Screens.ScriptMessages()
+      if Mk.ScriptAt(Mk.ScriptName(pLine, tMsg)) is not empty then put tMsg & comma after tOut
+   end repeat
+   return char 1 to -2 of tOut
+end Mk.ScriptHas
+
+-- "first,last" lines of a handler in the script; empty: not written
+function Mk.ScriptAt pName
+   local tLine
+   repeat for each line tLine in Screens.ScriptHandlers(sMenu["script"])
+      if item 1 of tLine is pName then return item 2 to 3 of tLine
+   end repeat
+   return empty
+end Mk.ScriptAt
+
+-- the first mistake ("line,character,words"), checked once a text
+function Mk.ScriptWhy
+   if sMenu["script"] is not sScriptText then
+      put sMenu["script"] into sScriptText
+      if sScriptText is empty then
+         put empty into sScriptWhy
+      else
+         put Screens.ScriptMistake(sScriptText) into sScriptWhy
+      end if
+   end if
+   return sScriptWhy
+end Mk.ScriptWhy
+
+-- what Does says of an item with "do: script"
+function Mk.ScriptDoes pLine
+   local tName, tWhy
+   put Mk.ScriptName(pLine) into tName
+   put Mk.ScriptWhy() into tWhy
+   if Mk.ScriptAt(tName) is empty then return "Its own script would run, but" && tName && "is not written yet (SCRIPT tab): until then the game is told its name"
+   if tWhy is not empty then return "Its own script runs (" & tName & "), once the script's mistake on line" && item 1 of tWhy && "is put right (SCRIPT tab)"
+   return "Its own script runs:" && tName && "(SCRIPT tab)"
+end Mk.ScriptDoes
+
+function Mk.FileName pPath
+   set the itemDelimiter to "/"
+   return item -1 of pPath
+end Mk.FileName
+
+-- the items, a line each, and what their script is
+command Mk.ScriptList
+   local tOut, tLine, i
+   if sC is empty or there is not a field "ScriptItems" of sC then exit Mk.ScriptList
+   repeat with i = 1 to Mk.Count()
+      if not Mk.IsItem(i) then
+         put "-" & return after tOut
+         next repeat
+      end if
+      repeat sMenu["items"][i]["level"] times
+         put "    " after tOut
+      end repeat
+      put sMenu["items"][i]["label"] & tab after tOut
+      put Mk.ScriptHas(i) into tLine
+      if Mk.PartOf(i, "do") is "script" and "menuPick" is not among the items of tLine then
+         put "menuPick to write" & comma & tLine into tLine
+      else if Mk.PartOf(i, "do") is not "script" and "menuPick" is among the items of tLine then
+         put "menuPick (Does is not My script)" into item itemOffset("menuPick", tLine) of tLine
+      end if
+      if char -1 of tLine is comma then delete char -1 of tLine
+      if tLine is Screens.ScriptMessages() then put "all four" into tLine
+      replace comma with ", " in tLine
+      put tLine & return after tOut
+   end repeat
+   delete char -1 of tOut
+   -- the handlers' column wide enough (it began at 200: cut off)
+   if the tabStops of field "ScriptItems" of sC is 200 then set the tabStops of field "ScriptItems" of sC to 130
+   if the text of field "ScriptItems" of sC is not tOut then
+      lock messages
+      set the text of field "ScriptItems" of sC to tOut
+      if Mk.IsItem(sLine) then set the hilitedLine of field "ScriptItems" of sC to sLine
+      unlock messages
+   end if
+end Mk.ScriptList
+
+-- what the check says, under the items
+command Mk.ScriptSays
+   local tWhy, tText
+   if sC is empty or there is not a field "ScriptSays" of sC then exit Mk.ScriptSays
+   put Mk.ScriptWhy() into tWhy
+   if sMenu["script"] is empty then
+      put "No script yet. Choose an item, or Does > My script on the Menu tab." into tText
+      set the textColor of field "ScriptSays" of sC to kDim
+   else if tWhy is empty then
+      put "No mistakes. A game runs it; here a pick only says what would run." into tText
+      set the textColor of field "ScriptSays" of sC to kDim
+   else
+      put "Line" && item 1 of tWhy & ", character" && item 2 of tWhy & ":" && item 3 to -1 of tWhy & return & \
+            "A game keeps the last script with no mistake until this one is right." into tText
+      set the textColor of field "ScriptSays" of sC to kWarn
+   end if
+   if the text of field "ScriptSays" of sC is not tText then set the text of field "ScriptSays" of sC to tText
+end Mk.ScriptSays
+
+-- the script was typed in
+command Mk.ScriptTyped pText
+   put pText into sMenu["script"]
+   Mk.ScriptSays
+   Mk.ScriptList
+   Mk.ShowDoes
+   Mk.ShowStatus
+end Mk.ScriptTyped
+
+-- go to an item's handler for a message (made when it is not there). No message: its menuPick when it has one or can have one,
+-- else its first handler. menuPick only for an item that tells the game (it then gets Does: My script) or already has My script;
+-- the others (mouseEnter, mouseLeave, arrowKey) for any item
+command Mk.ScriptGo pLine, pMsg
+   local tName, tAt, tDo
+   if not Mk.IsItem(pLine) then exit Mk.ScriptGo
+   put Screens.MenuIds(sMenu) into sMenu
+   put pLine into sLine
+   put Mk.PartOf(pLine, "do") into tDo
+   if pMsg is empty then
+      put "menuPick" into pMsg
+      if Mk.ScriptAt(Mk.ScriptName(pLine, "menuPick")) is empty and ((tDo is not empty and tDo is not "script") or (tDo is empty and Mk.HasPage(pLine))) then
+         if Mk.ScriptHas(pLine) is not empty then put item 1 of Mk.ScriptHas(pLine) into pMsg
+      end if
+   end if
+   put Mk.ScriptName(pLine, pMsg) into tName
+   put Mk.ScriptAt(tName) into tAt
+   if tAt is empty then
+      if pMsg is "menuPick" and tDo is not empty and tDo is not "script" then
+         put sMenu["items"][pLine]["label"] && "does" && Mk.DoesWords(tDo) & ". For its own menuPick choose Does > My script (Menu tab); Add a handler has the others" into sSay
+         Mk.ShowStatus
+         exit Mk.ScriptGo
+      end if
+      if pMsg is "menuPick" and tDo is empty and Mk.HasPage(pLine) then
+         put sMenu["items"][pLine]["label"] && "opens its page. For its own menuPick choose Does > My script (Menu tab); Add a handler has the others" into sSay
+         Mk.ShowStatus
+         exit Mk.ScriptGo
+      end if
+      -- one empty line between handlers
+      if sMenu["script"] is not empty then
+         repeat while char -1 of sMenu["script"] is return
+            delete char -1 of sMenu["script"]
+         end repeat
+         put return & return after sMenu["script"]
+      end if
+      put Screens.ScriptNew(sMenu["items"][pLine]["id"], sMenu["items"][pLine]["label"], pMsg) after sMenu["script"]
+      Mk.ScriptFill
+      put Mk.ScriptAt(tName) into tAt
+      put sMenu["items"][pLine]["label"] && "now has its handler," && tName & ": write what it does between its first and last line" into sSay
+   else
+      put sMenu["items"][pLine]["label"] & ":" && tName into sSay
+   end if
+   if tDo is empty and pMsg is "menuPick" then
+      put Screens.SetItemPart(sMenu["items"][pLine], "do", "script") into sMenu["items"][pLine]
+      put sSay & ". Does: My script" into sSay
+   end if
+   Mk.Tab "Script"
+   Mk.Show
+   Mk.ScriptShow item 1 of tAt, item 2 of tAt
+end Mk.ScriptGo
+
+-- Add a handler (the owner, 15 Dec: every usual one as a template): the four messages for the cursor's item, ticked when written
+function Mk.ScriptAddMenu
+   local tOut, tMsg, tWords
+   if not Mk.IsItem(sLine) then return "(choose an item first)"
+   repeat for each item tMsg in Screens.ScriptMessages()
+      switch tMsg
+         case "menuPick"
+            put "picked" into tWords
+            break
+         case "mouseEnter"
+            put "lit (mouse or arrows came onto it)" into tWords
+            break
+         case "mouseLeave"
+            put "no longer lit" into tWords
+            break
+         case "arrowKey"
+            put "Left / Right while lit" into tWords
+            break
+      end switch
+      put Mk.Tick(tMsg is among the items of Mk.ScriptHas(sLine)) & tMsg & ":" && tWords & return after tOut
+   end repeat
+   return tOut & "-" & return & "All of them"
+end Mk.ScriptAddMenu
+
+command Mk.ScriptAddPicked pItem
+   local tMsg
+   if pItem is "All of them" then
+      repeat for each item tMsg in Screens.ScriptMessages()
+         Mk.ScriptGo sLine, tMsg
+      end repeat
+      Mk.ScriptGo sLine
+      exit Mk.ScriptAddPicked
+   end if
+   set the itemDelimiter to ":"
+   put item 1 of pItem into tMsg
+   set the itemDelimiter to comma
+   if tMsg is among the items of Screens.ScriptMessages() then Mk.ScriptGo sLine, tMsg
+end Mk.ScriptAddPicked
+
+-- the button for it, beside Check (once)
+command Mk.AddScriptAdd
+   local tWas, tG
+   put the long id of card "Maker" of me into tG
+   if there is a group "Script_Properties_Group" of tG then
+      set the defaultStack to the short name of me
+      lock screen
+      put the lockMessages into tWas
+      set the lockMessages to true
+      put the long id of group "Script_Properties_Group" of tG into tG
+      Mk.Template "button"
+      create button "ScriptAdd" in tG
+      set the rect of button "ScriptAdd" of tG to 116, 480, 290, 504
+      set the label of button "ScriptAdd" of tG to "Add a handler  v"
+      set the toolTip of button "ScriptAdd" of tG to "menuPick, mouseEnter, mouseLeave, arrowKey: a template for the chosen item"
+      reset the templateButton
+      set the lockMessages to tWas
+      unlock screen
+   end if
+   Mk.PartDone "scriptadd"
+end Mk.AddScriptAdd
+
+-- the words of an action, as the Does menu has them
+function Mk.DoesWords pDo
+   set the itemDelimiter to tab
+   if Mk.Choice("action", pDo) is not empty then return item 3 of Mk.Choice("action", pDo)
+   return pDo
+end Mk.DoesWords
+
+-- the script field's text from the menu (a load, a new handler): never while it is typed in
+command Mk.ScriptFill
+   if sC is empty or there is not a field "ScriptText" of sC then exit Mk.ScriptFill
+   if the text of field "ScriptText" of sC is sMenu["script"] then exit Mk.ScriptFill
+   lock messages
+   set the text of field "ScriptText" of sC to sMenu["script"]
+   unlock messages
+end Mk.ScriptFill
+
+-- lines pFirst to pLast in sight, the cursor at the end of the line under the first (the handler's body)
+command Mk.ScriptShow pFirst, pLast
+   local tF, tPitch
+   if sC is empty or there is not a field "ScriptText" of sC or pFirst is not an integer then exit Mk.ScriptShow
+   put the long id of field "ScriptText" of sC into tF
+   put the effective textHeight of tF into tPitch
+   if tPitch is not an integer or tPitch < 1 then put 18 into tPitch
+   set the vScroll of tF to max(0, (pFirst - 3) * tPitch)
+   if the visible of tF and Mk.TabNow() is "Script" then
+      focus on tF
+      if pLast > pFirst + 1 then
+         select after line (pLast - 1) of tF
+      else
+         select after line pFirst of tF
+      end if
+   end if
+end Mk.ScriptShow
+
+-- Check: the mistake selected in the script (true: there was one)
+function Mk.ScriptCheck
+   local tWhy, tF, tAt, tLine, tChar
+   put sMenu["script"] into sScriptText
+   if sScriptText is empty then
+      put empty into sScriptWhy
+   else
+      put Screens.ScriptMistake(sScriptText) into sScriptWhy
+   end if
+   put sScriptWhy into tWhy
+   Mk.ScriptSays
+   if tWhy is empty then
+      if sMenu["script"] is not empty then put "The script has no mistakes" into sSay
+      Mk.ShowStatus
+      return false
+   end if
+   put item 1 of tWhy into tLine
+   put max(1, item 2 of tWhy) into tChar
+   put "The script has a mistake on line" && tLine into sSay
+   Mk.ShowStatus
+   if sC is empty or there is not a field "ScriptText" of sC or Mk.TabNow() is not "Script" then return true
+   put the long id of field "ScriptText" of sC into tF
+   if tLine > the number of lines of field "ScriptText" of sC then return true
+   put the number of chars of line 1 to (tLine - 1) of field "ScriptText" of sC into tAt
+   if tLine > 1 then add 1 to tAt
+   if tChar > the number of chars of line tLine of field "ScriptText" of sC then put max(1, the number of chars of line tLine of field "ScriptText" of sC) into tChar
+   focus on tF
+   if the number of chars of line tLine of field "ScriptText" of sC is 0 then
+      select before char (tAt + 1) of tF
+   else
+      select char (tAt + 1) to (tAt + the number of chars of line tLine of field "ScriptText" of sC) of tF
+   end if
+   set the vScroll of tF to max(0, (tLine - 3) * the effective textHeight of tF)
+   return true
+end Mk.ScriptCheck
+
+-- the script tab's group lies over the picture: on top after every drawing
+command Mk.ScriptOnTop
+   if sC is empty or there is not a group "Script_Properties_Group" of sC then exit Mk.ScriptOnTop
+   if Mk.TabNow() is not "Script" then exit Mk.ScriptOnTop
+   set the layer of group "Script_Properties_Group" of sC to top
+end Mk.ScriptOnTop
+
 -------------------------------------------------------------------- the tabs
 
 -- Game, Menu or Overlay: its group shows, the others hide
 command Mk.Tab pTab
    local tWas, tAt, tItem
-   put itemOffset(pTab, "Game,Menu,Overlay") into tAt
+   put itemOffset(pTab, "Game,Menu,Overlay,Script") into tAt
    if tAt is 0 or sC is empty then exit Mk.Tab
    lock screen
    put the lockMessages into tWas
    set the lockMessages to true       -- choosing a tab by script also sends menuPick
    if there is a button "Layers Tab Menu" of sC then set the menuHistory of button "Layers Tab Menu" of sC to tAt
-   repeat for each item tItem in "Game,Menu,Overlay"
+   repeat for each item tItem in "Game,Menu,Overlay,Script"
       if there is a group (tItem & "_Properties_Group") of sC then set the visible of group (tItem & "_Properties_Group") of sC to tItem is pTab
    end repeat
    if there is a button "Font Renderer Tab Menu" of sC then set the visible of button "Font Renderer Tab Menu" of sC to pTab is "Menu"
    if there is a field "FontList" of sC then set the visible of field "FontList" of sC to false
+   if pTab is "Script" then
+      Mk.ScriptOnTop
+      Mk.ScriptFill
+      Mk.ScriptList
+      Mk.ScriptSays
+   end if
    set the lockMessages to tWas
    unlock screen
 end Mk.Tab
 
 function Mk.TabNow
    if sC is empty or there is not a button "Layers Tab Menu" of sC then return "Menu"
-   return item (the menuHistory of button "Layers Tab Menu" of sC) of "Game,Menu,Overlay"
+   return item (the menuHistory of button "Layers Tab Menu" of sC) of "Game,Menu,Overlay,Script"
 end Mk.TabNow
 
 -- a tab the owner chose
@@ -945,12 +1327,14 @@ command Mk.Use pMenu, pFile
    if there is a card "Maker" of me and the short name of this card of me is "Maker" then focus on nothing
    put pMenu into sMenu
    put pFile into sFile
-   put Screens.MenuText(sMenu) into sSaved
+   put Mk.SavedText() into sSaved
    put empty into sBefore
    put 1 into sLine
    Screens.ClearMenu sC       -- the new one starts with its first item lit
    Mk.FillList
+   Mk.ScriptFill
    Mk.Show
+   Mk.ScriptSays
 end Mk.Use
 
 command Mk.New
@@ -959,8 +1343,13 @@ command Mk.New
 end Mk.New
 
 function Mk.Changed
-   return Screens.MenuText(sMenu) is not sSaved
+   return Mk.SavedText() is not sSaved
 end Mk.Changed
+
+-- what Save keeps: the menu's text and its script (s1-14)
+function Mk.SavedText
+   return Screens.MenuText(sMenu) & return & "-- script --" & return & sMenu["script"]
+end Mk.SavedText
 
 -- empty, or why not
 function Mk.LoadFile pFile
@@ -982,8 +1371,12 @@ function Mk.SaveFile pFile
    put the result into tWhy
    if tWhy is not empty then return tWhy
    put pFile into sFile
-   put Screens.MenuText(sMenu) into sSaved
+   put Mk.SavedText() into sSaved
    put "Saved" into sSay
+   if sMenu["script"] is not empty then
+      put "Saved, with its script beside it:" && Mk.FileName(Screens.ScriptFile(pFile)) into sSay
+      if Mk.ScriptWhy() is not empty then put " (it has a mistake on line" && item 1 of Mk.ScriptWhy() & ": a game won't use it until it is right)" after sSay
+   end if
    Mk.Show
    return empty
 end Mk.SaveFile
@@ -1145,6 +1538,8 @@ command Mk.Show
    Screens.MenuPictures Mk.PictureFolder()
    put Mk.MenuName() into sMenu["name"]
    Screens.BuildMenu sMenu, sC, the rect of graphic "Picture" of sC, Mk.Back()
+   Mk.ScriptOnTop
+   Mk.ScriptList
    Mk.ShowLetters
    Mk.PutField "Font", sMenu["font"]
    Mk.PutField "Size", sMenu["size"]
@@ -1485,6 +1880,7 @@ function Mk.DoesText pLine
       put Screens.MenuIds(sMenu) into tIds
       return "The game is told" && quote & tIds["items"][pLine]["id"] & quote & Mk.AskNote(pLine, tDo)
    end if
+   if tDo is "script" then return Mk.ScriptDoes(pLine) & Mk.AskNote(pLine, tDo)
    put Mk.Choice("action", tDo) into tChoice
    if tChoice is empty then return quote & tDo & quote && "is not an action I know: no game answers it"
    if Mk.Choice("page", tDo) is not empty then return item 5 of tChoice & "." && Mk.PageSays(pLine)
@@ -1693,6 +2089,11 @@ command Mk.PartPicked pPart, pItem
       end if
       if tValue is empty then put Screens.SetItemPart(sMenu["items"][sLine], "empty", empty) into sMenu["items"][sLine]
       Mk.SetPart "each", tValue
+      exit Mk.PartPicked
+   end if
+   if pPart is "do" and pItem ends with "|My script" then
+      Mk.SetPart "do", "script"
+      Mk.ScriptGo sLine
       exit Mk.PartPicked
    end if
    if pPart is "do" then
@@ -2034,6 +2435,15 @@ on mouseUp pButton
       case "Each"
          Mk.PartMenu tName
          break
+      case "ScriptItems"
+         if the hilitedLine of field "ScriptItems" of sC is an integer then Mk.ScriptGo the hilitedLine of field "ScriptItems" of sC
+         break
+      case "ScriptCheck"
+         get Mk.ScriptCheck()
+         break
+      case "ScriptAdd"
+         Mk.Popup "scriptadd", Mk.ScriptAddMenu(), "ScriptAdd"
+         break
       case "Pictures"
          Mk.Popup "picture", Mk.PictureMenu(), "Pictures"
          break
@@ -2190,6 +2600,9 @@ end selectionChanged
 on textChanged
    local tLine
    switch the short name of the target
+      case "ScriptText"
+         Mk.ScriptTyped the text of the target
+         break
       case "List"
          put word 2 of the selectedLine into tLine
          Mk.ListTyped the text of field "List" of sC
@@ -2272,6 +2685,7 @@ end arrowKey
 -- the keys move the picture's lit item when no box has them
 function Mk.KeysToPicture
    if sC is empty or the short name of this card of me is not "Maker" then return false
+   if Mk.TabNow() is "Script" then return false     -- the picture is under the script (s1-14)
    return word 1 of the focusedObject is not "field"
 end Mk.KeysToPicture
 
@@ -2286,6 +2700,14 @@ on enterKey
 end enterKey
 
 on tabKey
+   -- in the script Tab indents (three spaces, as the house writes), never leaves the box
+   if the short name of the target is "ScriptText" then
+      if the shiftKey is not down then
+         put "   " into the selection
+         Mk.ScriptTyped the text of the target
+      end if
+      exit tabKey
+   end if
    if the short name of the target is not "List" then pass tabKey
    if the shiftKey is down then
       Mk.Indent -1
@@ -2300,7 +2722,7 @@ on escapeKey
       go card "Maker"
    else if the visible of field "FontList" of sC then
       Mk.ShowFonts false
-   else if the short name of this card of me is "Maker" and (Screens.MenuPageOf() > 0 or Screens.MenuAsking() > 0) then
+   else if the short name of this card of me is "Maker" and Mk.TabNow() is not "Script" and (Screens.MenuPageOf() > 0 or Screens.MenuAsking() > 0) then
       -- s1-13: the picture is on a page, or asks "Are you sure?": one step back (also while the item list has the keyboard)
       get Screens.MenuBack()
    else
@@ -2314,7 +2736,7 @@ on rawKeyDown pKey
    if pKey is among the items of "65360,65367,65365,65366" and Mk.KeysToPicture() then
       if Screens.MenuKey(pKey) then exit rawKeyDown
    end if
-   if pKey is among the items of "65308,65309" and sC is not empty and the short name of this card of me is "Maker" then
+   if pKey is among the items of "65308,65309" and sC is not empty and the short name of this card of me is "Maker" and Mk.TabNow() is not "Script" then
       if the mouseLoc is within the rect of graphic "Picture" of sC and Screens.MenuKey(pKey) then exit rawKeyDown
    end if
    if sGame is not empty and pKey is 65509 then exit rawKeyDown
@@ -2672,6 +3094,10 @@ command Mk.Picked pFor, pItem
       replace "!c" with empty in pItem
       replace "!n" with empty in pItem
       Mk.PicturePick pItem
+   else if pFor is "scriptadd" then
+      replace "!c" with empty in pItem
+      replace "!n" with empty in pItem
+      Mk.ScriptAddPicked pItem
    else
       Mk.FilePick pItem
    end if

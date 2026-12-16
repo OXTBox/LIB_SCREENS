@@ -117,6 +117,17 @@ small changes. These are made another way, straight from the originals; s1-09 is
 
 ## Done
 
+- **s1-14, My script** (15 Dec, built on `menu-script`, waits for the owner's look): Does > **My script** ("do: script") gives an
+  item its own handler. Handlers are named message.item, as a giant popup's items would hear them (the owner, 15 Dec: "Item" is a
+  LiveCode word and confusing): `menuPick.sound pName, pHost` (picked), `mouseEnter.sound` / `mouseLeave.sound` (lit by the mouse
+  or the arrows / no longer), `arrowKey.sound pKey, pName, pHost` (Left / Right while lit); Add a handler (Script tab) makes any
+  of the four from a template, or all of them. One script for the whole menu, saved beside the menu
+  file (`Pause.txt` -> `Pause_script.livecodescript`). The Maker's fourth tab, **Script**: the items on the left (a click goes to the
+  handler; an item that tells the game gets one), the script over the picture, checked as it is typed ("Line 4, character 7: ...",
+  Check selects it). In a game, lib_screens tries the script on a spare hidden button first and uses only one with no mistake; the
+  one before stays. No handler: the game is told the pick, as before. Nothing runs in the Maker (a pick says which handler would).
+  OXT-Beyond has no list of the engine's error words: `default/script_errors.txt` (LiveCode's 584). Example:
+  `Data/Default/MyGame/Screens/Script_Example.txt`. Tests t104 (34 x 2), t105 (31 x 2). Not yet: games loading these files (s1-16).
 - **s1-13, pages, Back and "Are you sure?"** (15 Dec, built on `menu-pages`, waits for the owner's look): in lib_screens, an item
   with indented lines under it (and no `do:`) opens them as its page, same place and look, with **Back** added at the end; pages in
   pages; Escape goes back (on the first page Escape stays the host's). Restart, Exit, and Save game over a saved game ask first: one

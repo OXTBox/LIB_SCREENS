@@ -1,0 +1,8 @@
+screen 1
+letters vector
+size 30
+item  continue  Continue
+item  hello  Say hello  do: script
+item  options  Options
+item  options/sound  Sound  do: script
+item  exit  Exit  do: exit

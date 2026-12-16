@@ -88,7 +88,7 @@ DOES = {'L_Does': '255,320,397,342', 'Does': '255,344,397,368', 'L_Needs': '255,
 ck('what an item does and needs: under the list, in the Menu tab', all(now.get(n) == (r, 'Menu_Properties_Group') for n, r in DOES.items()), [now.get(n) for n in DOES])
 def apart(a, b):
     (l, t, r, u), (m, v, s, w) = ([int(x) for x in q.split(',')] for q in (a, b)); return r <= m or s <= l or u <= v or w <= t
-ck('and on nothing else there', all(apart(r, now[o][0]) for r in DOES.values() for o in now if o not in DOES and now[o][1].endswith(('_Group',)) and now[o][1] not in ('Game_Properties_Group', 'Overlay_Properties_Group') and not o.endswith('_Group')), '')
+ck('and on nothing else there', all(apart(r, now[o][0]) for r in DOES.values() for o in now if o not in DOES and now[o][1].endswith(('_Group',)) and now[o][1] not in ('Game_Properties_Group', 'Overlay_Properties_Group', 'Script_Properties_Group') and not o.endswith('_Group')), '')
 out = put(); ck('a second time adds nothing', out.endswith('untouched'), out)
 x('beyond', f'''go invisible stack "{S}"
 delete button "Color_Glow" of card 1 of this stack
