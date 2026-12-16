@@ -22,7 +22,7 @@ try
    put ck("the example file reads", tT["error"] & "/" & Screens.ItemPart(tT["items"][2], "ask") & "/" & Screens.ItemPart(tT["items"][3], "do"), "/name/save game") & return after tLog
    put ck("the file again: the same", Screens.MenuText(Screens.ReadMenu(Screens.MenuText(tA))), Screens.MenuText(tA)) & return after tLog
    ---------------------------------------------------------------- safe names
-   put ck("safe: bad letters out, spaces one", Screens.SafeName("  Bi/ll:  the*  " & quote & "Great?" & quote & "  "), "Bill the Great") & return after tLog
+   put ck("safe: bad letters out, spaces one", Screens.SafeName("  Ki/m:  the*  " & quote & "Great?" & quote & "  "), "Kim the Great") & return after tLog
    put ck("safe: at most 20, no dot or space at the end", Screens.SafeName("abcdefghij klmnopqrstuvwxyz") & "|" & Screens.SafeName("dots...") & "|" & Screens.SafeName("..x"), "abcdefghij klmnopqrs|dots|x") & return after tLog
    put ck("safe: Windows' own names", Screens.SafeName("con") & "|" & Screens.SafeName("LPT1.txt") & "|" & Screens.SafeName("Connie"), "con_|LPT1_.txt|Connie") & return after tLog
    put ck("safe: nothing left", Screens.SafeName("<>|*") & "|" & Screens.SafeName("   "), "|") & return after tLog
@@ -39,20 +39,20 @@ try
       get Screens.MenuKey("return")
       wait 50 milliseconds with messages
       put ck(tI & ": Return starts the box: not told, lit stays", gT106Said & "/" & Screens.MenuTyping() & "/" & Screens.MenuLitWords() & "/" & gT106Naming, "/2/Name: _/start:Name: *:") & return after tLog
-      repeat for each item k in "66,105,108,108,space,32,45"
+      repeat for each item k in "75,105,109,space,32,45"
          put ck(tI & ": a key is the name's", Screens.MenuKey(k), true) & return after tLog
       end repeat
-      put ck(tI & ": typed in place, two spaces never", Screens.MenuTyped() & "/" & Screens.MenuLitWords() & "/" & gT106Naming, "Bill -/Name: Bill -_/typed:Name: *:Bill -") & return after tLog
+      put ck(tI & ": typed in place, two spaces never", Screens.MenuTyped() & "/" & Screens.MenuLitWords() & "/" & gT106Naming, "Kim -/Name: Kim -_/typed:Name: *:Kim -") & return after tLog
       put ck(tI & ": the arrows and the wheel's neighbours stay the name's", Screens.MenuKey("down") & Screens.MenuKey("up") & Screens.MenuKey(65361) & "/" & Screens.MenuTyping() & "/" & Screens.MenuLit(), "truetruetrue/2/2") & return after tLog
       get Screens.MenuKey(65288)
       get Screens.MenuKey("backspace")
       get Screens.MenuKey("/")
       get Screens.MenuKey(65457)
-      put ck(tI & ": Backspace, a bad letter out, the keypad's 1", Screens.MenuTyped(), "Bill1") & return after tLog
+      put ck(tI & ": Backspace, a bad letter out, the keypad's 1", Screens.MenuTyped(), "Kim1") & return after tLog
       get Screens.MenuKey(65293)
       wait 50 milliseconds with messages
-      put ck(tI & ": Return: the host hears the pick with the name", gT106Said & "/" & gT106Naming & "/" & Screens.MenuTyping(), "2,player,,Bill1/done:Name: *:Bill1/0") & return after tLog
-      put ck(tI & ": the line shows the name; the arrows move again", T106.Words() & "/" & Screens.MenuKey("down") & "/" & Screens.MenuLitWords(), "Continue,Name: Bill1,Save as ...,Exit/true/Save as ...") & return after tLog
+      put ck(tI & ": Return: the host hears the pick with the name", gT106Said & "/" & gT106Naming & "/" & Screens.MenuTyping(), "2,player,,Kim1/done:Name: *:Kim1/0") & return after tLog
+      put ck(tI & ": the line shows the name; the arrows move again", T106.Words() & "/" & Screens.MenuKey("down") & "/" & Screens.MenuLitWords(), "Continue,Name: Kim1,Save as ...,Exit/true/Save as ...") & return after tLog
       ---------------------------------------------------------------- 20 letters at most
       put empty into gT106Said
       get Screens.MenuKey("return")
@@ -63,19 +63,19 @@ try
       put ck(tI & ": at most 20", the number of chars of Screens.MenuTyped(), 20) & return after tLog
       ---------------------------------------------------------------- Escape: nothing kept, the game never told
       put ck(tI & ": Escape leaves it", Screens.MenuKey("escape") & "/" & Screens.MenuTyping() & "/" & gT106Said & "/" & gT106Naming, "true/0//left:Save as:") & return after tLog
-      put ck(tI & ": nothing kept", T106.Words(), "Continue,Name: Bill1,Save as ...,Exit") & return after tLog
+      put ck(tI & ": nothing kept", T106.Words(), "Continue,Name: Kim1,Save as ...,Exit") & return after tLog
       put ck(tI & ": Escape again is the host's", Screens.MenuKey("escape"), false) & return after tLog
       ---------------------------------------------------------------- the name given before comes back to be changed; empty: not told
       Screens.PickMenu 2
       wait 50 milliseconds with messages
-      put ck(tI & ": the name before, to change", Screens.MenuTyped() & "/" & Screens.MenuLitWords(), "Bill1/Name: Bill1_") & return after tLog
+      put ck(tI & ": the name before, to change", Screens.MenuTyped() & "/" & Screens.MenuLitWords(), "Kim1/Name: Kim1_") & return after tLog
       repeat 5 times
          get Screens.MenuKey(65288)
       end repeat
       put empty into gT106Said
       get Screens.MenuKey("enter")
       wait 50 milliseconds with messages
-      put ck(tI & ": an empty name: not told, the one before stays", gT106Said & "/" & gT106Naming & "/" & Screens.MenuNameOf(2), "/left:Name: *:/Bill1") & return after tLog
+      put ck(tI & ": an empty name: not told, the one before stays", gT106Said & "/" & gT106Naming & "/" & Screens.MenuNameOf(2), "/left:Name: *:/Kim1") & return after tLog
       ---------------------------------------------------------------- the mouse
       Screens.PickMenu 3
       wait 50 milliseconds with messages
@@ -92,16 +92,16 @@ try
       put empty into gT106Said
       Screens.PickMenu 1
       wait 50 milliseconds with messages
-      put ck(tI & ": a click on another line leaves it and picks that line", gT106Said & "/" & Screens.MenuTyping() & "/" & Screens.MenuNameOf(2), "1,continue,,/0/Bill1") & return after tLog
+      put ck(tI & ": a click on another line leaves it and picks that line", gT106Said & "/" & Screens.MenuTyping() & "/" & Screens.MenuNameOf(2), "1,continue,,/0/Kim1") & return after tLog
       ---------------------------------------------------------------- the host gives a name; drawn again; another menu
       Screens.SetMenuName 3, "Slot: 4"
-      put ck(tI & ": the host gives a name (made safe)", T106.Words(), "Continue,Name: Bill1,Save as Slot 4,Exit") & return after tLog
+      put ck(tI & ": the host gives a name (made safe)", T106.Words(), "Continue,Name: Kim1,Save as Slot 4,Exit") & return after tLog
       Screens.BuildMenu tA, tC, empty, "0,0,0"
-      put ck(tI & ": drawn again: the names stay", T106.Words(), "Continue,Name: Bill1,Save as Slot 4,Exit") & return after tLog
+      put ck(tI & ": drawn again: the names stay", T106.Words(), "Continue,Name: Kim1,Save as Slot 4,Exit") & return after tLog
       Screens.PickMenu 2
       wait 50 milliseconds with messages
       Screens.BuildMenu tA, tC, empty, "0,0,0"
-      put ck(tI & ": drawn again while typed in: still typing", Screens.MenuTyping() & "/" & Screens.MenuLitWords(), "2/Name: Bill1_") & return after tLog
+      put ck(tI & ": drawn again while typed in: still typing", Screens.MenuTyping() & "/" & Screens.MenuLitWords(), "2/Name: Kim1_") & return after tLog
       get Screens.MenuKey("escape")
       put Screens.ReadMenu("screen 1" & cr & "item  a  A" & cr & "item  n  Who *  ask: name") into tT
       Screens.BuildMenu tT, tC, empty, "0,0,0"
