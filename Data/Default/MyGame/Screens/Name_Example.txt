@@ -1,0 +1,28 @@
+# s1-15 (15 Dec 2026): a name to type. Pick "Name: ..." (Return or a click), type up to 20 letters (spaces too), Return keeps
+# it, Escape leaves it. Save game asks a name too and goes to the game with it.
+screen       1
+letters      vector
+anchor       Center
+font         Arial
+vector style  Plain
+size         30
+style        bold
+align        center
+line height  auto
+line width   2
+letter spacing  0
+color        128,255,128
+shadow       0,80,0  size 6  off
+glow         0,200,0  size 10  off
+lit color    255,240,120
+lit shadow   110,50,0  size 6  off
+lit glow     255,120,0  size 10
+fade         40
+lines        auto
+scrollbar    on
+picture      off
+picture mouseover  off
+item         continue            Continue            do: continue
+item         player              Name: *             ask: name
+item         save                Save as *           ask: name  do: save game
+item         exit                Exit                do: exit

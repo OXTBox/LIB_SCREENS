@@ -1644,7 +1644,9 @@ end Mk.ChooseColor
 -- the library tells us what was picked in the picture: the item's line in the list, and the name of a line of a list.
 -- Nothing happens here but saying so
 command Mk.PicturePicked pLine, pId, pDo, pName
-   if pName is empty then
+   if Mk.PartOf(pLine, "ask") is "name" then
+      put "Picked:" && sMenu["items"][pLine]["label"] && "with the name" && quote & pName & quote & " (nothing is saved here)." && Mk.DoesText(pLine) into sSay
+   else if pName is empty then
       put "Picked:" && sMenu["items"][pLine]["label"] & "." && Mk.DoesText(pLine) into sSay
    else
       put "Picked:" && pName && "(a line for each" && Mk.PartOf(pLine, "each") & ")." && Mk.DoesText(pLine) into sSay
@@ -1897,11 +1899,31 @@ end Mk.DoesText
 function Mk.AskNote pLine, pDo
    local tAsk
    put Mk.PartOf(pLine, "ask") into tAsk
+   if tAsk is "name" then
+      if sMenu["items"][pLine]["label"] contains "*" then return ". A name is typed first, where the * is (Return keeps it, Escape leaves it), and goes with it"
+      return ". A name is typed first, after its words (Return keeps it, Escape leaves it), and goes with it"
+   end if
    if tAsk is "no" then return empty
    if tAsk is "yes" or pDo is "restart" or pDo is "exit" then return ". It asks" && quote & "Are you sure?" & quote && "first"
    if pDo is "save game" then return ". Over a saved game it asks" && quote & "Are you sure?" & quote && "first"
    return empty
 end Mk.AskNote
+
+-- s1-15: a name is typed in the picture
+on Screens.MenuNaming pKind, pWords, pName
+   switch pKind
+      case "start"
+      case "typed"
+         put pWords & ": type a name (up to 20 letters, spaces too):" && quote & pName & quote & ". Return keeps it, Escape leaves it" into sSay
+         break
+      case "left"
+         put pWords & ": left, nothing kept" into sSay
+         break
+      default
+         exit Screens.MenuNaming
+   end switch
+   Mk.ShowStatus
+end Screens.MenuNaming
 
 -- s1-13: the picture opened a page, asks "Are you sure?", or is back on its first page
 on Screens.MenuPaged pKind, pWords
@@ -2045,6 +2067,8 @@ function Mk.DoesMenu
       put item 2 of tLine into tGroup
       put return & tab & Mk.Tick(item 1 of tLine is tNow) & item 3 of tLine after tOut
    end repeat
+   -- s1-15: with any of them, a name typed first ("ask: name")
+   put return & "-" & return & Mk.Tick(Mk.PartOf(sLine, "ask") is "name") & "Asks a name first" after tOut
    return tOut
 end Mk.DoesMenu
 
@@ -2089,6 +2113,14 @@ command Mk.PartPicked pPart, pItem
       end if
       if tValue is empty then put Screens.SetItemPart(sMenu["items"][sLine], "empty", empty) into sMenu["items"][sLine]
       Mk.SetPart "each", tValue
+      exit Mk.PartPicked
+   end if
+   if pPart is "do" and pItem is "Asks a name first" then
+      if Mk.PartOf(sLine, "ask") is "name" then
+         Mk.SetPart "ask", empty
+      else
+         Mk.SetPart "ask", "name"
+      end if
       exit Mk.PartPicked
    end if
    if pPart is "do" and pItem ends with "|My script" then
@@ -2732,6 +2764,11 @@ end escapeKey
 
 -- with a game loaded the engine is in the message path: its Escape would end the game, its Caps Lock turn its view with the mouse
 on rawKeyDown pKey
+   -- s1-15: a name is typed in the picture: every key is the name's (also while a box of the Maker has the keyboard)
+   if Screens.MenuTyping() > 0 and sC is not empty and the short name of this card of me is "Maker" and Mk.TabNow() is not "Script" then
+      get Screens.MenuKey(pKey)
+      exit rawKeyDown
+   end if
    -- Home, End, Page Up / Down go to the picture as the arrows do; the wheel when the mouse is over it (s1-07)
    if pKey is among the items of "65360,65367,65365,65366" and Mk.KeysToPicture() then
       if Screens.MenuKey(pKey) then exit rawKeyDown
