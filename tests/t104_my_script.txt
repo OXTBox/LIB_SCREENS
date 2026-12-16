@@ -1,0 +1,94 @@
+-- LIB_SCREENS s1-14 (15 Dec 2026): an item's own script. "do: script" runs Item.<id> of the script beside the menu file; a script
+-- with a mistake is never used (the one before stays); the Maker never runs one.
+-- Run: python3 -I ~/projects/OXT-BEYOND/tests/oxt_headless.py --engine both ~/projects/LIB_SCREENS/tests/t104_my_script.txt
+local tP, tC, tA, tT, tW, tErr, tTmp
+global gT104Ran, gT104Told
+put $HOME & "/projects/LIB_SCREENS/" into tP
+try
+   start using stack (tP & "default/lib_screens.livecodescript")
+   create invisible stack "T104"
+   set the rect of stack "T104" to 0, 0, 900, 600
+   set the script of stack "T104" to "on T104.Pick pLine, pId, pDo, pName" & cr & "global gT104Told" & cr & "put pId & " & quote & ":" & quote & " & pDo & " & quote & "/" & quote & " after gT104Told" & cr & "end T104.Pick" & cr & \
+         "function T104.List pKind" & cr & "return " & quote & "Moon" & quote & cr & "end T104.List"
+   put ck("the test stack's script", the result, empty) & return after tLog
+   put the long id of card 1 of stack "T104" into tC
+   set the defaultStack to "T104"
+   -- names
+   put ck("handler names", Screens.ScriptHandler("options/sound/music") & " " & Screens.ScriptHandler("exit") & " " & Screens.ScriptHandler("a-b c"), "Item.options.sound.music Item.exit Item.a_b_c") & return after tLog
+   put ck("script file", Screens.ScriptFile("/x/Pause.txt"), "/x/Pause_script.livecodescript") & return after tLog
+   -- the check
+   put ck("good script: no mistake", Screens.ScriptMistake("on Item.a" & cr & "put 1 into x" & cr & "end Item.a"), empty) & return after tLog
+   put Screens.ScriptMistake("on Item.a" & cr & "  put 1 intoo x" & cr & "end Item.a") into tW
+   put ck("a mistake: line, character, words", item 1 to 2 of tW & "|" & (item 3 to -1 of tW contains "preposition") & "|" & (tW contains "intoo"), "2,7|true|true") & return after tLog
+   put Screens.ScriptMistake("on Item.a" & cr & "end Item.a" & cr & cr & "on Item.a" & cr & "end Item.a") into tW
+   put ck("written twice", item 1 to 2 of tW & "|" & (tW contains "twice"), "4,1|true") & return after tLog
+   put ck("handlers", Screens.ScriptHandlers("-- c" & cr & "on Item.a p" & cr & "end Item.a" & cr & "private command X" & cr & "end X"), "Item.a,2,3" & cr & "X,4,5") & return after tLog
+   put ck("a new handler checks", Screens.ScriptMistake(Screens.ScriptNew("options/sound", "Sound")), empty) & return after tLog
+   put ck("a new handler's name", word 2 of line 1 of Screens.ScriptNew("options/sound", "Sound"), "Item.options.sound") & return after tLog
+   -- load: the script beside
+   put Screens.LoadMenu(tP & "tests/fixtures/Script_example.txt") into tA
+   put ck("load: the script beside", the number of lines of Screens.ScriptHandlers(tA["script"]) & "/" & tA["error"], "2/") & return after tLog
+   -- a build uses it; picks run it
+   Screens.MenuHost the long id of stack "T104", "T104.Pick", empty, "T104.List"
+   Screens.BuildMenu tA, tC, empty, "0,0,0"
+   put ck("the first page", Screens.MenuPageLines(), "Continue" & cr & "Options" & cr & "Level Moon" & cr & "Nothing written" & cr & "Exit") & return after tLog
+   put ck("in use after the build", Screens.MenuScriptNow() is tA["script"], true) & return after tLog
+   put empty into gT104Ran
+   put empty into gT104Told
+   T104.Sound
+   global gT104Info
+   put ck("Options shows its page", gT104Info, "2:Sound") & return after tLog
+   put ck("Sound runs its handler, the host hears nothing", gT104Ran & "|" & gT104Told, "sound:pick:T104|") & return after tLog
+   put empty into gT104Ran
+   put ck("on the first page again", Screens.MenuPageOf(), 0) & return after tLog
+   Screens.PickMenu 4
+   wait 50 milliseconds with messages
+   put ck("a filled line: the name", gT104Ran, "level:Moon") & return after tLog
+   put empty into gT104Ran
+   put empty into gT104Told
+   Screens.PickMenu 5
+   wait 50 milliseconds with messages
+   put ck("no handler: the host is told", gT104Ran & "|" & gT104Told, "|quiet:script/") & return after tLog
+   -- a wrong script never takes the good one's place
+   put Screens.MenuScript("on Item.sound" & cr & "if x then" & cr & "end Item.sound") into tW
+   put ck("a wrong one is refused", item 1 of tW & "|" & (Screens.MenuScriptNow() is tA["script"]), "3|true") & return after tLog
+   put empty into gT104Ran
+   T104.Sound
+   put ck("the good one still runs", gT104Ran, "sound:pick:T104") & return after tLog
+   -- the Maker: picks never run a script
+   Screens.MenuScriptsRun false
+   put empty into gT104Ran
+   put empty into gT104Told
+   T104.Sound
+   put ck("scripts off: the host is told, nothing runs", gT104Ran & "|" & gT104Told, "|sound:script/") & return after tLog
+   Screens.MenuScriptsRun true
+   -- save: the script beside the new file; and the default stack stayed
+   put tP & "tests/_out_t104" into tTmp
+   if there is not a folder tTmp then create folder tTmp
+   put "on Item.x" & cr & "end Item.x" into tA["script"]
+   Screens.SaveMenu tTmp & "/Saved.txt", tA
+   put ck("saved beside", url ("file:" & tTmp & "/Saved_script.livecodescript"), tA["script"]) & return after tLog
+   put empty into tA["script"]
+   Screens.SaveMenu tTmp & "/Saved.txt", tA
+   put ck("emptied: its file empty", url ("file:" & tTmp & "/Saved_script.livecodescript") & "|" & (there is a file (tTmp & "/Saved_script.livecodescript")), "|true") & return after tLog
+   put ck("the default stack stays", the short name of the defaultStack, "T104") & return after tLog
+   get Screens.MenuScript(empty)
+   put ck("no script: the hidden stack gone", there is a stack "ScreensScripts", false) & return after tLog
+   Screens.ClearMenu tC
+catch tErr
+   put "FAIL threw: " & line 1 to 6 of tErr & return after tLog
+end try
+if there is a stack "T104" then delete stack "T104"
+return tLog
+--HANDLERS--
+-- Options (its page), Sound (row 3: rows count the whole menu), then back to the first page
+command T104.Sound
+   global gT104Info
+   if Screens.MenuPageOf() > 0 then get Screens.MenuBack()
+   Screens.PickMenu 2
+   wait 50 milliseconds with messages
+   put Screens.MenuPageOf() & ":" & Screens.MenuLitWords() into gT104Info
+   Screens.PickMenu 3
+   wait 50 milliseconds with messages
+   get Screens.MenuBack()
+end T104.Sound

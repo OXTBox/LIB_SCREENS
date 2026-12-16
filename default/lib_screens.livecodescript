@@ -146,6 +146,16 @@ script "LIB_SCREENS"
 ##   Screens.MenuPageLines() / Screens.MenuLitWords()   the words of the page's lines, a line each / of the lit one
 ##   Screens.MenuOpenPage pSrc               shows that item's page (as a pick would)
 ## The host hears dispatch "Screens.MenuPaged" with what shows now ("first", "page" or "ask") and the item line's words.
+## AN ITEM'S OWN SCRIPT (s1-14, 15 Dec 2026): "do: script" runs the item's handler in the menu's script, a file beside the menu
+## file (Pause.txt: Pause_script.livecodescript; LoadMenu reads it into ["script"], SaveMenu writes it). Item "options/sound" is
+## handler Item.options.sound, which hears pWhat ("pick"), pName (a filled list's line) and pHost (who shows the menu); with no
+## handler (or no script in use) the host is told the pick as always. A script is checked on a spare hidden button first; only
+## one with no mistake is used (BuildMenu does that with ["script"]), else the one before stays.
+##   Screens.MenuScript(pText)               use this script: empty, or its first mistake "line, character, words" (kept out)
+##   Screens.ScriptMistake(pText)            that check alone (also a handler written twice, which the engine allows)
+##   Screens.MenuScriptsRun pOn              false: picks never run a script (the Maker); Screens.MenuScriptNow() what is in use
+##   Screens.ScriptHandler(pId) / Screens.ScriptHandlers(pText) / Screens.ScriptNew(pId, pLabel) / Screens.ScriptFile(pMenuFile)
+##                                           an item's handler name; "name, first line, last line" lines; a new empty handler; the file
 ##
 ## The host keeps its own meaning for each item (the Game Player: RESUME goes on, EXIT closes).
 ## Every control's name begins with "Screens"; none takes the keyboard (traversalOn false), so
@@ -954,6 +964,8 @@ local sMenuPainted                                -- s1-12: true when the host p
 local sMenuPage, sMenuTrail, sMenuConfirm, sMenuConfirmList, sMenuRect, sMenuBackArg   -- s1-13: the item line whose page shows (0: the first),
                                                   -- the pages before it ("page,top" a line), the row waiting for Yes, where
                                                   -- and on what the menu was drawn (to draw it again on another page)
+local sScriptOn, sScriptNow, sScriptWhy, sScriptErrs   -- s1-14: false: picks never run the menu's script (the Maker); the
+                                                  -- script in use; the last mistake found; the engine's error words
 constant kAskFirst = "restart,exit"               -- what asks "Are you sure?" first (and "save game" over a saved game)
 constant kPicWait = 150     -- ms a line stays lit before its GIF is loaded (holding an arrow key loads none)
 constant kPicGap = 12       -- between a picture and its words
@@ -1055,6 +1067,7 @@ command Screens.BuildMenu pMenu, pCard, pRect, pBack
    end if
    put pMenu into sMenuOrig
    put empty into sMenuPicFiles
+   if sScriptOn is not false and pMenu["script"] is not sScriptNow then get Screens.MenuScript(pMenu["script"])
    put Screens.MenuFillLists(pMenu) into pMenu
    if tLitSrc is not empty then
       repeat with i = the number of elements of pMenu["items"] down to 1
@@ -2436,9 +2449,10 @@ end Screens.TellPick
 -- name of a line of a list (s1-08)
 command Screens.TellHost pSrc, pName
    local tNow
-   if sMenuTarget is empty or sMenuMsg is empty or not exists(sMenuTarget) then exit Screens.TellHost
    if pSrc is not an integer or pSrc < 1 then exit Screens.TellHost
    put Screens.MenuIds(sMenuOrig) into tNow
+   if Screens.ItemPart(tNow["items"][pSrc], "do") is "script" and Screens.RunItem(tNow["items"][pSrc]["id"], pName) then exit Screens.TellHost
+   if sMenuTarget is empty or sMenuMsg is empty or not exists(sMenuTarget) then exit Screens.TellHost
    dispatch sMenuMsg to sMenuTarget with pSrc, tNow["items"][pSrc]["id"], Screens.ItemPart(tNow["items"][pSrc], "do"), pName
 end Screens.TellHost
 
@@ -3337,6 +3351,167 @@ function Screens.MenuCheck pKey, pValue
    return empty
 end Screens.MenuCheck
 
+-------------------------------------------------------------------- an item's own script (s1-14)
+-- A menu file can have a script beside it: Pause.txt -> Pause_script.livecodescript, plain handlers, one for each item whose
+-- line says "do: script". Item "options/sound" is handler Item.options.sound (a "/" is a "."; any other sign that a handler
+-- name can't hold is a "_"). It hears what happened and the name of a filled list's line:
+--    on Item.sound pWhat, pName, pHost        pWhat "pick" (a click, Return or Enter); pHost: who shows the menu
+-- The script is tried on a spare hidden button first, and only a script with no mistake takes the place of the one in use
+-- (setting a wrong script replaces the good one without a word: 12 Dec measure). It lives in a hidden button, so "me" is
+-- that button; the game is pHost.
+
+-- the handler of an item id
+function Screens.ScriptHandler pId
+   local tOut, tChar
+   repeat for each char tChar in pId
+      if tChar is "/" or tChar is "." then
+         put "." after tOut
+      else if tChar is in "abcdefghijklmnopqrstuvwxyz0123456789_" then
+         put tChar after tOut
+      else
+         put "_" after tOut
+      end if
+   end repeat
+   return "Item." & tOut
+end Screens.ScriptHandler
+
+-- the script file of a menu file
+function Screens.ScriptFile pMenuFile
+   if pMenuFile ends with ".txt" then delete char -4 to -1 of pMenuFile
+   return pMenuFile & "_script.livecodescript"
+end Screens.ScriptFile
+
+-- a new, empty handler for an item: what the Maker puts in when an item gets a script
+function Screens.ScriptNew pId, pLabel
+   local tName
+   put Screens.ScriptHandler(pId) into tName
+   return "on" && tName && "pWhat, pName, pHost" & return & \
+         "   -- " & pLabel & ": picked (a click, Return or Enter). pName: the line's name in a list that fills itself; pHost: the game" & return & \
+         "   " & return & \
+         "end" && tName
+end Screens.ScriptNew
+
+-- the handlers of a script, a line each: name, first line, last line (as the text is: also a handler written twice)
+function Screens.ScriptHandlers pText
+   local tOut, tLine, tName, tFirst, tW, n
+   repeat for each line tLine in pText
+      add 1 to n
+      put word 1 to -1 of tLine into tW
+      if tW begins with "--" or tW begins with "#" then next repeat
+      if tName is empty then
+         if word 1 of tW is "private" then delete word 1 of tW
+         if word 1 of tW is among the items of "on,command,function,before,after,getProp,setProp" and word 2 of tW is not empty then
+            put word 2 of tW into tName
+            put n into tFirst
+         end if
+      else if word 1 of tW is "end" and word 2 of tW is tName then
+         put tName & comma & tFirst & comma & n & return after tOut
+         put empty into tName
+      end if
+   end repeat
+   return char 1 to -2 of tOut
+end Screens.ScriptHandlers
+
+-- the engine's words for a mistake number: its own list (LiveCode), else ours (default/script_errors.txt, made from it 15 Dec;
+-- OXT-Beyond has no list)
+function Screens.ScriptWords pCode
+   local tFile
+   if sScriptErrs is empty then
+      try
+         put the scriptParsingErrors into sScriptErrs
+      end try
+      if sScriptErrs is empty then
+         put the effective filename of me into tFile
+         set the itemDelimiter to "/"
+         put item 1 to -2 of tFile & "/script_errors.txt" into tFile
+         if there is a file tFile then put textDecode(url ("binfile:" & tFile), "UTF-8") into sScriptErrs
+         replace numToChar(13) with empty in sScriptErrs
+      end if
+      if sScriptErrs is empty then put "-" into sScriptErrs
+   end if
+   if pCode is an integer and pCode > 0 and line pCode of sScriptErrs is not empty then return line pCode of sScriptErrs
+   return "a mistake (the engine's number" && pCode & ")"
+end Screens.ScriptWords
+
+-- the first mistake in a script, as "line, character, words"; empty: none. Tried on a spare hidden button
+function Screens.ScriptMistake pText
+   local tB, tErr, tSeen, tLine
+   put Screens.ScriptButton("ScreensScriptTry") into tB
+   set the script of tB to pText
+   put line 1 of the result into tErr
+   set the script of tB to empty
+   if tErr is not empty then
+      set the itemDelimiter to comma
+      return item 2 of tErr & comma & item 3 of tErr & comma & Screens.ScriptWords(item 1 of tErr) & Screens.ScriptToken(item 4 to -1 of tErr)
+   end if
+   -- the engine says nothing of a handler written twice, and only the first one runs
+   repeat for each line tLine in Screens.ScriptHandlers(pText)
+      if tSeen[item 1 of tLine] is not empty then return item 2 of tLine & ",1," & item 1 of tLine && "is written twice (line" && tSeen[item 1 of tLine] & "): only the first one would run"
+      put item 2 of tLine into tSeen[item 1 of tLine]
+   end repeat
+   return empty
+end Screens.ScriptMistake
+
+function Screens.ScriptToken pToken
+   if pToken is empty then return empty
+   return " (near" && quote & pToken & quote & ")"
+end Screens.ScriptToken
+
+-- the menu's script, in use from now on: empty when it had no mistake, else the mistake ("line, character, words") and the
+-- script in use stays as it was. Empty text: no script
+function Screens.MenuScript pText
+   local tWhy
+   if pText is empty then
+      put empty into sScriptNow
+      put empty into sScriptWhy
+      if there is a stack "ScreensScripts" then delete stack "ScreensScripts"
+      return empty
+   end if
+   put Screens.ScriptMistake(pText) into tWhy
+   put tWhy into sScriptWhy
+   if tWhy is not empty then return tWhy
+   set the script of Screens.ScriptButton("ScreensScriptUse") to pText
+   put pText into sScriptNow
+   return empty
+end Screens.MenuScript
+
+-- false: picks never run a script (the Maker: nothing an item does happens while a menu is made); true, as it starts: they do
+command Screens.MenuScriptsRun pOn
+   put pOn into sScriptOn
+end Screens.MenuScriptsRun
+
+-- the script in use; the last mistake that kept a script out
+function Screens.MenuScriptNow
+   return sScriptNow
+end Screens.MenuScriptNow
+
+function Screens.MenuScriptWhy
+   return sScriptWhy
+end Screens.MenuScriptWhy
+
+-- an item picked with "do: script": true when its handler was there and ran
+function Screens.RunItem pId, pName
+   if sScriptOn is false or sScriptNow is empty or there is not a stack "ScreensScripts" then return false
+   dispatch Screens.ScriptHandler(pId) to Screens.ScriptButton("ScreensScriptUse") with "pick", pName, sMenuTarget
+   return it is "handled"
+end Screens.RunItem
+
+-- the hidden stack of the two buttons, made when first wanted; the default stack stays what it was
+function Screens.ScriptButton pName
+   local tWas
+   put the defaultStack into tWas
+   if there is not a stack "ScreensScripts" then
+      create invisible stack "ScreensScripts"
+      set the destroyStack of stack "ScreensScripts" to true
+   end if
+   if there is not a button pName of card 1 of stack "ScreensScripts" then
+      set the defaultStack to "ScreensScripts"
+      create invisible button pName
+   end if
+   set the defaultStack to tWas
+   return the long id of button pName of card 1 of stack "ScreensScripts"
+end Screens.ScriptButton
+
 function Screens.LoadMenu pFile
    local tA, tText
    if there is not a file pFile then
@@ -3353,11 +3528,24 @@ function Screens.LoadMenu pFile
    set the itemDelimiter to "/"
    put item -1 of pFile into tA["name"]
    if tA["name"] ends with ".txt" then delete char -4 to -1 of tA["name"]
+   -- s1-14: its script, when there is one beside it
+   if there is a file Screens.ScriptFile(pFile) then
+      put textDecode(url ("binfile:" & Screens.ScriptFile(pFile)), "UTF-8") into tA["script"]
+      replace numToChar(13) & numToChar(10) with return in tA["script"]
+   end if
    return tA
 end Screens.LoadMenu
 
 command Screens.SaveMenu pFile, pMenu
+   local tFile
    put textEncode(Screens.MenuText(pMenu), "UTF-8") into url ("binfile:" & pFile)
    if the result is not empty then return "could not save" && pFile && "(" & the result & ")"
+   -- s1-14: its script beside it (as typed, also with a mistake: nothing is lost; a game checks it before using it). An emptied
+   -- script empties its file; no script and no file: no file
+   put Screens.ScriptFile(pFile) into tFile
+   if pMenu["script"] is not empty or there is a file tFile then
+      put textEncode(pMenu["script"], "UTF-8") into url ("binfile:" & tFile)
+      if the result is not empty then return "could not save" && tFile && "(" & the result & ")"
+   end if
    return empty
 end Screens.SaveMenu
