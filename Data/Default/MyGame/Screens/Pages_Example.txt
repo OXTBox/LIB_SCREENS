@@ -1,0 +1,34 @@
+# s1-13 (15 Dec 2026): pages, Back and "Are you sure?". Options opens its page (Sound has one too), Back
+# at the end of each, Escape goes back; Restart and Exit ask first, Save game too over a saved game.
+screen       1
+letters      vector
+anchor       Center
+font         Arial
+vector style  Plain
+size         30
+style        bold
+align        center
+line height  auto
+line width   2
+letter spacing  0
+color        128,255,128
+shadow       0,80,0  size 6  off
+glow         0,200,0  size 10  off
+lit color    255,240,120
+lit shadow   110,50,0  size 6  off
+lit glow     255,120,0  size 10
+fade         40
+lines        auto
+scrollbar    on
+picture      off
+picture mouseover  off
+item         continue            Continue            do: continue
+item         options             Options
+item         options/screen      Screen              do: screen options
+item         options/sound       Sound
+item         options/sound/music  Music
+item         options/sound/effects  Effects
+item         options/controls    Controls            do: controls
+item         restart             Restart             do: restart
+item         save                Save game           do: save game
+item         exit                Exit                do: exit

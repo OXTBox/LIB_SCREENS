@@ -69,7 +69,11 @@ try
    end repeat
    Screens.PickMenu 4
    wait 50 milliseconds with messages
-   put ck("EXIT", gT96Said, "4,exit,exit") & return after tLog
+   put ck("s1-13: asked first", Screens.MenuPageLines(), "Are you sure?" & return & "No" & return & "Yes") & return after tLog
+   get Screens.MenuKey("down")
+   get Screens.MenuKey("return")
+   wait 50 milliseconds with messages
+   put ck("EXIT, after Yes", gT96Said, "4,exit,exit") & return after tLog
    put Screens.NewMenu() into tB
    Screens.BuildMenu tB, tC
    Screens.PickMenu 2
@@ -93,7 +97,7 @@ try
    put tV into url ("binfile:" & tOut & "/old_screens.livecodescript")
    start using stack (tOut & "/old_screens.livecodescript")
    go invisible stack (tP & "menu_maker/Menu_Screen_Maker.livecode")
-   put ck("an older library in memory is replaced", (the effective filename of stack "LIB_SCREENS" ends with "/default/lib_screens.livecodescript") & Screens.MenuGrey(0) & (Screens.PageNames("a", "b", "c") is not empty), "truefalsetrue") & return after tLog
+   put ck("an older library in memory is replaced", (the effective filename of stack "LIB_SCREENS" ends with "/default/lib_screens.livecodescript") & Screens.MenuGrey(0) & (Screens.PageNames("a", "b", "c") is not empty) & (Screens.MenuPageOf() is an integer), "truefalsetruetrue") & return after tLog
    put "Menu_Screen_Maker" into tS
    set the defaultStack to tS
    put the long id of card "Maker" of stack tS into tC
@@ -209,7 +213,19 @@ try
    dispatch "Mk.Picked" to stack tS with "do", "The game|Exit"
    Screens.PickMenu 5
    wait 50 milliseconds with messages
+   put ck("s1-13: EXIT asks first, and the Maker says so", field "Status" of tC contains "EXIT: Are you sure?", true) & return after tLog
+   get Screens.MenuKey("down")
+   get Screens.MenuKey("return")
+   wait 50 milliseconds with messages
    put ck("EXIT: the ready-made one", field "Status" of tC contains "Picked: EXIT. The game ends", true) & return after tLog
+   ---------------------------------------------------------------- s1-13: Escape goes back, also while the item list has the keyboard
+   put Screens.MenuPageOf() & Screens.MenuAsking() into tV
+   Screens.PickMenu 5
+   wait 50 milliseconds with messages
+   put Screens.MenuAsking() into tI
+   focus on field "List" of tC
+   dispatch "escapeKey" to card "Maker" of stack tS
+   put ck("s1-13: Escape out of Are you sure? with the item list focused", tV & "/" & tI & "/" & Screens.MenuAsking() & "/" & (field "Status" of tC contains "The first page"), "00/5/0/true") & return after tLog
    put ck("saved as a copy", T96.F("Mk.SaveFile", tOut & "/Antack.txt"), empty) & return after tLog
    put ck("its last line", the last line of url ("file:" & tOut & "/Antack.txt"), "item         exit                EXIT                do: exit") & return after tLog
    put ck("the owner's file is as it was", url ("binfile:" & tP & "Data/Default/MyGame/Screens/Antack_Main_Menu.txt") is tT, true) & return after tLog

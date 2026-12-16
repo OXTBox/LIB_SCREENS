@@ -41,7 +41,7 @@ action  saved games     Choose        A saved game    later   A list of the save
 action  edit level      Level editor  Edit level      game    The level opens in the level editor
 action  load level      Level editor  Load level      game    A level of your own is loaded
 
-action  back            Pages         Back            later   The page before this one comes back
+action  back            Pages         Back            player  The page before this one comes back
 
 action  play level      Choose        Play level      player  The level picked in a list of levels plays
 action  play game       Choose        Play game       game    The game picked in a list of games plays (the GAMES list, s1-11)

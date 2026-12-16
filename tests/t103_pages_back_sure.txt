@@ -1,0 +1,146 @@
+-- LIB_SCREENS s1-13 (15 Dec 2026): pages, Back and "Are you sure?". The indented lines under an item are its page, with Back at
+-- the end; Escape goes back; Restart, Exit and Save game over a saved game ask first (No lit first).
+-- Run: python3 -I ~/projects/OXT-BEYOND/tests/oxt_headless.py --engine both ~/projects/LIB_SCREENS/tests/t103_pages_back_sure.txt
+local tP, tC, tA, tT, tI, tErr
+global gT103Has, gT103Said, gT103Paged
+put $HOME & "/projects/LIB_SCREENS/" into tP
+try
+   start using stack (tP & "default/lib_screens.livecodescript")
+   create invisible stack "T103"
+   set the rect of stack "T103" to 0, 0, 900, 600
+   set the script of stack "T103" to "on T103.Pick pLine, pId, pDo, pName" & cr & "global gT103Said" & cr & "put pLine & comma & pId & comma & pDo after gT103Said" & cr & "end T103.Pick" & cr & \
+         "function T103.Has pNeed" & cr & "global gT103Has" & cr & "return pNeed is among the items of gT103Has" & cr & "end T103.Has" & cr & \
+         "on Screens.MenuPaged pKind, pWords" & cr & "global gT103Paged" & cr & "put pKind & " & quote & ":" & quote & " & pWords into gT103Paged" & cr & "end Screens.MenuPaged"
+   put the long id of card 1 of stack "T103" into tC
+   set the defaultStack to "T103"
+   put "screen 1" & cr & "size 30" & cr & \
+         "item  continue  Continue" & cr & \
+         "item  options  Options" & cr & \
+         "item  options/screen  Screen" & cr & \
+         "item  options/sound  Sound" & cr & \
+         "item  options/sound/music  Music" & cr & \
+         "item  options/controls  Controls" & cr & \
+         "item  restart  Restart  do: restart" & cr & \
+         "item  save  Save  do: save game" & cr & \
+         "item  quiet  Quit quietly  do: exit  ask: no" & cr & \
+         "item  sure  Credits  ask: yes" & cr & \
+         "item  exit  Exit  do: exit" into tT
+   put Screens.ReadMenu(tT) into tA
+   put Screens.LoadMenu(tP & "Data/Default/MyGame/Screens/Pages_Example.txt") into tT
+   put ck("the example file reads: vector letters, pages", tT["error"] & "/" & tT["letters"] & "/" & tT["items"][5]["level"] & tT["items"][6]["level"] & "/" & Screens.ItemPart(tT["items"][10], "do"), "/vector/22/exit") & return after tLog
+   put ck("read: levels", tA["items"][3]["level"] & tA["items"][5]["level"] & tA["items"][7]["level"], "120") & return after tLog
+   put ck("the file again: the same", Screens.MenuText(Screens.ReadMenu(Screens.MenuText(tA))), Screens.MenuText(tA)) & return after tLog
+   repeat for each item tI in "vector,font"
+      put tI into tA["letters"]
+      put "DejaVu Sans" into tA["font"]
+      Screens.ClearMenu tC
+      Screens.MenuHost the long id of stack "T103", "T103.Pick", "T103.Has"
+      Screens.BuildMenu tA, tC, empty, "0,0,0"
+      put ck(tI & ": the first page: the lines at the top level", T103.Words(tC), "Continue,Options,Restart,Save,Quit quietly,Credits,Exit") & return after tLog
+      put ck(tI & ": has pages", Screens.MenuHasPage(2) & Screens.MenuHasPage(4) & Screens.MenuHasPage(1) & Screens.MenuHasPage(3), "truetruefalsefalse") & return after tLog
+      ---------------------------------------------------------------- a page and back
+      put empty into gT103Said
+      Screens.PickMenu 2
+      wait 50 milliseconds with messages
+      put ck(tI & ": Options opens its page, Back at the end; the host is not told a pick", T103.Words(tC) & "/" & gT103Said, "Screen,Sound,Controls,Back/") & return after tLog
+      put ck(tI & ": its first line lit; the host hears the page", Screens.MenuPageOf() & "/" & T103.LitWords(tC) & "/" & gT103Paged, "2/Screen/page:Options") & return after tLog
+      get Screens.MenuKey("down")
+      get Screens.MenuKey("return")
+      wait 50 milliseconds with messages
+      put ck(tI & ": a page in a page", T103.Words(tC) & "/" & Screens.MenuPageOf(), "Music,Back/4") & return after tLog
+      put ck(tI & ": Escape goes back, Sound lit", Screens.MenuKey(65307) & "/" & T103.Words(tC) & "/" & T103.LitWords(tC), "true/Screen,Sound,Controls,Back/Sound") & return after tLog
+      get Screens.MenuKey("end")
+      put ck(tI & ": End lights Back", T103.LitWords(tC), "Back") & return after tLog
+      get Screens.MenuKey("return")
+      wait 50 milliseconds with messages
+      put ck(tI & ": Back: the first page, Options lit", T103.Words(tC) & "/" & T103.LitWords(tC) & "/" & gT103Paged & "/" & Screens.MenuPageOf(), "Continue,Options,Restart,Save,Quit quietly,Credits,Exit/Options/first:/0") & return after tLog
+      put ck(tI & ": Escape on the first page is the host's", Screens.MenuKey("escape") & Screens.MenuBack(), "falsefalse") & return after tLog
+      Screens.PickMenu 2
+      wait 50 milliseconds with messages
+      Screens.PickMenu 3
+      wait 50 milliseconds with messages
+      put ck(tI & ": a line of a page tells the host its own line", gT103Said, "3,screen,") & return after tLog
+      get Screens.MenuBack()
+      ---------------------------------------------------------------- are you sure?
+      put empty into gT103Said
+      Screens.PickMenu 11
+      wait 50 milliseconds with messages
+      put ck(tI & ": Exit asks first, No lit, the question grey", T103.Words(tC) & "/" & T103.LitWords(tC) & "/" & gT103Said & "/" & gT103Paged & "/" & Screens.MenuAsking(), "Are you sure?,No,Yes/No/" & "/ask:Exit/11") & return after tLog
+      get Screens.MenuKey("up")
+      put ck(tI & ": the question can't be lit", T103.LitWords(tC), "No") & return after tLog
+      get Screens.MenuKey("return")
+      wait 50 milliseconds with messages
+      put ck(tI & ": No: back, Exit lit, nothing told", T103.Words(tC) & "/" & T103.LitWords(tC) & "/" & gT103Said, "Continue,Options,Restart,Save,Quit quietly,Credits,Exit/Exit/") & return after tLog
+      Screens.PickMenu 7
+      wait 50 milliseconds with messages
+      put ck(tI & ": Restart asks; Escape is No", T103.Words(tC) & "/" & Screens.MenuKey(65307) & "/" & T103.LitWords(tC) & "/" & gT103Said, "Are you sure?,No,Yes/true/Restart/") & return after tLog
+      Screens.PickMenu 7
+      wait 50 milliseconds with messages
+      get Screens.MenuKey("down")
+      get Screens.MenuKey("return")
+      wait 50 milliseconds with messages
+      put ck(tI & ": Yes: the host hears Restart, the menu is back on it", gT103Said & "/" & T103.Words(tC) & "/" & T103.LitWords(tC), "7,restart,restart/Continue,Options,Restart,Save,Quit quietly,Credits,Exit/Restart") & return after tLog
+      put empty into gT103Said
+      put empty into gT103Has
+      Screens.PickMenu 8
+      wait 50 milliseconds with messages
+      put ck(tI & ": Save with no saved game: no question", gT103Said & "/" & Screens.MenuAsking(), "8,save,save game/0") & return after tLog
+      put empty into gT103Said
+      put "saved game" into gT103Has
+      Screens.PickMenu 8
+      wait 50 milliseconds with messages
+      put ck(tI & ": Save over a saved game asks", gT103Said & "/" & Screens.MenuAsking(), "/8") & return after tLog
+      get Screens.MenuBack()
+      Screens.PickMenu 9
+      wait 50 milliseconds with messages
+      put ck(tI & ": ask: no", gT103Said & "/" & Screens.MenuAsking(), "9,quiet,exit/0") & return after tLog
+      put empty into gT103Said
+      Screens.PickMenu 10
+      wait 50 milliseconds with messages
+      put ck(tI & ": ask: yes", gT103Said & "/" & Screens.MenuAsking(), "/10") & return after tLog
+      ---------------------------------------------------------------- on a page; the menu changed under it; cleared
+      get Screens.MenuBack()
+      Screens.PickMenu 2
+      wait 50 milliseconds with messages
+      Screens.BuildMenu tA, tC, empty, "0,0,0"
+      put ck(tI & ": drawn again (the Maker does it at every change): the same page", T103.Words(tC), "Screen,Sound,Controls,Back") & return after tLog
+      put Screens.ReadMenu("screen 1" & cr & "item  a  A" & cr & "item  b  B") into tT
+      Screens.BuildMenu tT, tC, empty, "0,0,0"
+      put ck(tI & ": its page went: the first page", T103.Words(tC) & "/" & Screens.MenuPageOf(), "A,B/0") & return after tLog
+      Screens.BuildMenu tA, tC, empty, "0,0,0"
+      Screens.PickMenu 2
+      wait 50 milliseconds with messages
+      Screens.ClearMenu tC
+      Screens.BuildMenu tA, tC, empty, "0,0,0"
+      put ck(tI & ": cleared: the first page", Screens.MenuPageOf() & "/" & word 1 of T103.Words(tC), "0/Continue,Options,Restart,Save,Quit") & return after tLog
+      ---------------------------------------------------------------- painted (xRay): the scene shows the page
+      Screens.MenuPainted true
+      Screens.PickMenu 2
+      wait 50 milliseconds with messages
+      put ck(tI & ": painted: the scene has the page's lines", the number of lines of T103.SceneLines() & "/" & Screens.MenuPageOf(), "4/2") & return after tLog
+      Screens.MenuPainted false
+   end repeat
+   Screens.ClearMenu tC
+catch tErr
+   put "FAIL threw: " & line 1 to 6 of tErr & return after tLog
+end try
+if there is a stack "T103" then delete stack "T103"
+return tLog
+--HANDLERS--
+-- the words of the page's lines, top to bottom
+function T103.Words pC
+   local tOut
+   put Screens.MenuPageLines() into tOut
+   replace return with comma in tOut
+   return tOut
+end T103.Words
+function T103.LitWords pC
+   return Screens.MenuLitWords()
+end T103.LitWords
+function T103.SceneLines
+   local tOut, tLine
+   repeat for each line tLine in Screens.MenuScene()
+      if word 1 of tLine is "lines" or word 1 of tLine is "text" then put tLine & return after tOut
+   end repeat
+   return tOut
+end T103.SceneLines
