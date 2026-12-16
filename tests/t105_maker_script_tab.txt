@@ -22,7 +22,7 @@ try
    dispatch "Mk.Tab" to stack tS with "Script"
    put ck("the Script tab shows, the Menu tab hides", the visible of group "Script_Properties_Group" of tC & "/" & the visible of group "Menu_Properties_Group" of tC, "true/false") & return after tLog
    put ck("the script in its box", field "ScriptText" of tC is T105.Menu("script"), true) & return after tLog
-   put ck("the items and their scripts", T105.Col(the text of field "ScriptItems" of tC), "Continue||Options||    Sound|menuPick|Level *|menuPick, mouseEnter, mouseLeave, arrowKey|Nothing written|menuPick to write|Exit|") & return after tLog
+   put ck("the items and their scripts", T105.Col(the text of field "ScriptItems" of tC), "Continue||Options||    Sound|menuPick|Level *|all four|Nothing written|menuPick to write|Exit|") & return after tLog
    put ck("no mistake said", field "ScriptSays" of tC contains "No mistakes", true) & return after tLog
    -- Does says what would run; a pick in the picture runs nothing
    dispatch "Mk.GoLine" to stack tS with 3
