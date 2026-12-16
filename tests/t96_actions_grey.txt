@@ -125,9 +125,9 @@ try
    put empty into tV
    repeat for each line tI in T96.F("Mk.Choices", "action")
       set the itemDelimiter to tab
-      if the number of items of tI is not 5 or item 4 of tI is not among the items of ("player" & tab & "game" & tab & "later") then put tI & cr after tV
+      if the number of items of tI is not 5 or item 4 of tI is not among the items of ("player" & tab & "game" & tab & "later" & tab & "menu") then put tI & cr after tV
       dispatch "Mk.Picked" to stack tS with "do", item 2 of tI & "|!n" & item 3 of tI
-      if the label of button "Does" of tC is not item 3 of tI & "  v" or not (field "Status" of tC contains ("Continue." && item 5 of tI)) then put tI & cr after tV
+      if the label of button "Does" of tC is not item 3 of tI & "  v" or not (field "Status" of tC contains ("Continue." && item 5 of tI) or (item 1 of tI is "script" and field "Status" of tC contains "Item.continue")) then put tI & cr after tV
       if the formattedWidth of button "Does" of tC > 142 then put "wide:" && tI & cr after tV
    end repeat
    repeat for each line tI in T96.F("Mk.Choices", "need")
