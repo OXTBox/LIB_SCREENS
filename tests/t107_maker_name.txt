@@ -1,0 +1,65 @@
+-- LIB_SCREENS s1-15 (15 Dec 2026): the Maker and a name to type. Does > "Asks a name first" sets "ask: name"; in the picture a
+-- pick starts the box, the keys go to it (also while a box of the Maker has the keyboard), the status says what is typed, Return
+-- says the name it would give the game; nothing is saved.
+-- Run: python3 -I ~/projects/OXT-BEYOND/tests/oxt_headless.py --engine both ~/projects/LIB_SCREENS/tests/t107_maker_name.txt
+local tP, tS, tC, tOut, tT, tErr, k
+put $HOME & "/projects/LIB_SCREENS/" into tP
+put tP & "tests/_out_t107" into tOut
+if there is not a folder tOut then create folder tOut
+try
+   put url ("file:" & tP & "Data/Default/MyGame/Screens/Name_Example.txt") into url ("file:" & tOut & "/Mine.txt")
+   go invisible stack (tP & "menu_maker/Menu_Screen_Maker.livecode")
+   put "Menu_Screen_Maker" into tS
+   set the defaultStack to tS
+   put the long id of card "Maker" of stack tS into tC
+   put T107.F("Mk.LoadFile", tOut & "/Mine.txt") into tT
+   put ck("loaded", tT & "/" & T107.Part(2, "ask") & "/" & T107.Part(3, "ask"), "/name/name") & return after tLog
+   dispatch "Mk.Tab" to stack tS with "Menu"
+   dispatch "Mk.GoLine" to stack tS with 2
+   put ck("Does: Asks a name first, ticked", the last line of T107.F("Mk.DoesMenu"), "!cAsks a name first") & return after tLog
+   put ck("Does says so", T107.F("Mk.DoesText", 2) contains "A name is typed first, where the * is", true) & return after tLog
+   dispatch "Mk.PartPicked" to stack tS with "do", "Asks a name first"
+   put ck("picked again: off", T107.Part(2, "ask") & "/" & the last line of T107.F("Mk.DoesMenu"), "/!nAsks a name first") & return after tLog
+   dispatch "Mk.PartPicked" to stack tS with "do", "Asks a name first"
+   put ck("and on again, Does kept", T107.Part(2, "ask") & "/" & T107.Part(3, "do"), "name/save game") & return after tLog
+   dispatch "Mk.GoLine" to stack tS with 1
+   dispatch "Mk.PartPicked" to stack tS with "do", "Asks a name first"
+   put ck("Continue too: its do stays", T107.Part(1, "ask") & "/" & T107.Part(1, "do"), "name/continue") & return after tLog
+   dispatch "Mk.PartPicked" to stack tS with "do", "Asks a name first"
+   ---------------------------------------------------------------- the picture: type a name
+   put ck("the picture shows ...", Screens.MenuPageLines(), "Continue" & cr & "Name: ..." & cr & "Save as ..." & cr & "Exit") & return after tLog
+   Screens.PickMenu 2
+   wait 50 milliseconds with messages
+   put ck("a pick starts the box; the status says so", Screens.MenuTyping() & "/" & (field "Status" of tC contains "type a name"), "2/true") & return after tLog
+   focus on field "List" of tC
+   repeat for each item k in "75,105,109,32,79"
+      send "rawKeyDown" && k to field "List" of tC
+   end repeat
+   put ck("keys to the name, not the item list", Screens.MenuTyped() & "/" & (field "Status" of tC contains quote & "Kim O" & quote) & "/" & T107.Part(2, "ask"), "Kim O/true/name") & return after tLog
+   send "rawKeyDown 65293" to field "List" of tC
+   wait 50 milliseconds with messages
+   put ck("Return: says the name it would give", Screens.MenuTyping() & "/" & (field "Status" of tC contains "with the name" && quote & "Kim O" & quote), "0/true") & return after tLog
+   put ck("nothing to save from typing", T107.F("Mk.Changed"), false) & return after tLog
+   Screens.PickMenu 3
+   wait 50 milliseconds with messages
+   send "rawKeyDown 65307" to card "Maker" of stack tS
+   put ck("Escape leaves it", Screens.MenuTyping() & "/" & (field "Status" of tC contains "left, nothing kept"), "0/true") & return after tLog
+catch tErr
+   put "FAIL threw: " & line 1 to 6 of tErr & return after tLog
+end try
+if there is a stack "Menu_Screen_Maker" then
+   set the destroyStack of stack "Menu_Screen_Maker" to true
+   close stack "Menu_Screen_Maker"
+end if
+return tLog
+--HANDLERS--
+function T107.F pName, pParam
+   dispatch function pName to stack "Menu_Screen_Maker" with pParam
+   return the result
+end T107.F
+function T107.Part pLine, pPart
+   local tM
+   dispatch function "Mk.Menu" to stack "Menu_Screen_Maker"
+   put the result into tM
+   return Screens.ItemPart(tM["items"][pLine], pPart)
+end T107.Part

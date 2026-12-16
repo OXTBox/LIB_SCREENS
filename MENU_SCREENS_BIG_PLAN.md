@@ -117,6 +117,17 @@ small changes. These are made another way, straight from the originals; s1-09 is
 
 ## Done
 
+- **s1-15, a name to type** (15 Dec, built on `menu-name`, waits for the owner's look; his answers: 20 letters, spaces yes, typed
+  in place): an item's column `ask: name` (`item  save  Save as *  ask: name  do: save game`) is a box typed in the line itself. A
+  pick starts it: the line stays lit and shows the name and "_" where its `*` is (no `*`: after the words; none given yet: "...").
+  Every key is the name's meanwhile, never the game's; Backspace takes one back; at most 20. Return (or a click on it) keeps it:
+  made safe for a file's name (no `\ / : * ? " < > |`, one space between words, no dot at the end, CON / LPT1 and the like get a
+  "_") and the host hears the pick with the name (a filled line's place; My script: `menuPick.<id>` gets it as pName). Escape, or a
+  pick of another line, leaves it: nothing kept, and the name before stays. The host may give a name first
+  (`Screens.SetMenuName`, the one used last time). Maker: Does > **Asks a name first** (with any action), the picture takes the
+  keys while a name is typed and the status says what would go to the game; nothing is saved. Example:
+  `Data/Default/MyGame/Screens/Name_Example.txt`. Tests t106 (63 x 2), t107 (Maker). Painted (xRay) shows it too (t106); in a real
+  game only once games use these files (s1-16). Ready-made save / high score screens: s1-18.
 - **s1-14, My script** (15 Dec, built on `menu-script`, waits for the owner's look): Does > **My script** ("do: script") gives an
   item its own handler. Handlers are named message.item, as a giant popup's items would hear them (the owner, 15 Dec: "Item" is a
   LiveCode word and confusing): `menuPick.sound pName, pHost` (picked), `mouseEnter.sound` / `mouseLeave.sound` (lit by the mouse

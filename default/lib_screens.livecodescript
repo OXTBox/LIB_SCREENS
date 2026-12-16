@@ -158,6 +158,16 @@ script "LIB_SCREENS"
 ##   Screens.ScriptHandler(pId, pMsg) / Screens.ScriptHandlers(pText) / Screens.ScriptNew(pId, pLabel, pMsg) / Screens.ScriptFile(pMenuFile)
 ##                                           an item's handler name; "name, first line, last line" lines; a new empty handler; the file
 ##   Screens.ScriptMessages()                menuPick,mouseEnter,mouseLeave,arrowKey
+## A NAME TO TYPE (s1-15, 15 Dec 2026): an item's column "ask: name" (item  savename  Name: *  ask: name  do: save game) is a box
+## typed in place, up to 20 letters, spaces too. A pick (Return, a click) starts it: the line stays lit, its "*" shows the name and
+## "_" (no "*": after the words; nothing given yet: "..."). Every key is the name's meanwhile, never the game's: Screens.MenuKey
+## takes any key (a key's name of one letter, or its raw number), Backspace takes one back. Return (or a click on it) ends it:
+## the name is made safe for a file's name and the host hears the pick with it as pName (as a filled line's name; "do: script":
+## menuPick.<id> gets it). Escape, or a pick of another line, leaves it and keeps nothing; an empty name is not told.
+## The host hears dispatch "Screens.MenuNaming" with "start", "typed", "left" or "done", the item line's words, the name so far.
+##   Screens.MenuTyping() / Screens.MenuTyped()   the item line being typed in, 0: none / the name so far
+##   Screens.MenuNameOf(pSrc) / Screens.SetMenuName pSrc, pName   the name given in that item line / give one first (the last one)
+##   Screens.SafeName(pText)                 no \ / : * ? " < > |, one space between words, at most 20, CON and the like get "_"
 ##
 ## The host keeps its own meaning for each item (the Game Player: RESUME goes on, EXIT closes).
 ## Every control's name begins with "Screens"; none takes the keyboard (traversalOn false), so
@@ -970,6 +980,11 @@ local sScriptOn, sScriptNow, sScriptWhy, sScriptErrs, sScriptFor   -- sScriptFor
 local sScriptLit                                  -- "id|name" of the item last told mouseEnter (empty: none)
 constant kScriptMsgs = "menuPick,mouseEnter,mouseLeave,arrowKey"   -- the messages an item's script can have (the owner, 15 Dec)   -- s1-14: false: picks never run the menu's script (the Maker); the
                                                   -- script in use; the last mistake found; the engine's error words
+local sMenuTyping, sMenuTyped, sMenuNames, sMenuNamesFor   -- s1-15: the item line a name is typed in (0: none), the name so far,
+                                                  -- [item line] the name given, the menu (its lines) they belong to
+constant kNameMax = 20      -- the longest name (the owner, 15 Dec: 20, spaces yes)
+constant kNameBad = "\/:*?<>|"  -- never in a name (and quote): a name may become a file's name
+constant kNameMeasure = "MMMMMMMMMMMM_"   -- the room a name line is drawn with (an average 20 letters)
 constant kAskFirst = "restart,exit"               -- what asks "Are you sure?" first (and "save game" over a saved game)
 constant kPicWait = 150     -- ms a line stays lit before its GIF is loaded (holding an arrow key loads none)
 constant kPicGap = 12       -- between a picture and its words
@@ -1041,6 +1056,10 @@ command Screens.ClearMenu pCard
    put 0 into sMenuPage
    put empty into sMenuTrail
    put empty into sMenuConfirm
+   put 0 into sMenuTyping
+   put empty into sMenuTyped
+   put empty into sMenuNames
+   put empty into sMenuNamesFor
    Screens.LitSoon
 end Screens.ClearMenu
 
@@ -1064,6 +1083,14 @@ command Screens.BuildMenu pMenu, pCard, pRect, pBack
    local tPicSide, tPicW0, tPicH0, tPicW, tPicH, tTextW, tTextL, tTextDy, tTextPitch, tFile
    put empty into sMenuNotes
    if pCard is empty or not exists(pCard) then exit Screens.BuildMenu
+   -- s1-15: the names typed belong to the menu they were typed in; another one (or a changed one) starts with none
+   if Screens.MenuList(pMenu) is not sMenuNamesFor then
+      put Screens.MenuList(pMenu) into sMenuNamesFor
+      put empty into sMenuNames
+      put 0 into sMenuTyping
+      put empty into sMenuTyped
+   end if
+   if sMenuTyping is an integer and sMenuTyping > 0 and Screens.ItemPart(pMenu["items"][sMenuTyping], "ask") is not "name" then put 0 into sMenuTyping
    -- the lists that fill themselves (s1-08): from here on a row is a line of the filled menu. The lit one stays the same item
    -- and name when the list around it grew or shrank
    if sMenuLit > 0 then
@@ -1213,12 +1240,12 @@ command Screens.BuildMenu pMenu, pCard, pRect, pBack
       repeat with i = 1 to tN
          if pMenu["items"][tRows[i]]["label"] is empty then next repeat
          if tVector then
-            put Screens.VectorBox(pMenu["items"][tRows[i]]["label"], tSize, tVec, tLine, tSpace) into tBox
+            put Screens.VectorBox(Screens.MeasureWords(pMenu["items"][tRows[i]]), tSize, tVec, tLine, tSpace) into tBox
             put max(tWide, item 1 of tBox) into tWide
             put max(tTall, item 2 of tBox) into tTall
             next repeat
          end if
-         set the label of tMeasure to pMenu["items"][tRows[i]]["label"]
+         set the label of tMeasure to Screens.MeasureWords(pMenu["items"][tRows[i]])
          put max(tWide, the formattedWidth of tMeasure) into tWide
          put max(tTall, the formattedHeight of tMeasure) into tTall
       end repeat
@@ -1921,6 +1948,11 @@ function Screens.MenuFillLists pMenu
          put tItem into tOut["items"][tN]
          put i into sMenuSrc[tN]
          if tItem["label"] is not empty then put Screens.ItemPart(tItem, "picture") into sMenuPic[tN]
+         -- s1-15: a name to type shows the name (being typed) where its "*" is
+         if tItem["label"] is not empty and Screens.ItemPart(tItem, "ask") is "name" then
+            put Screens.NameLabel(tItem["label"], Screens.NameShown(i)) into tOut["items"][tN]["label"]
+            put Screens.NameLabel(tItem["label"], kNameMeasure) into tOut["items"][tN]["measure"]
+         end if
          next repeat
       end if
       if tAsked[tEach] is not true then
@@ -2330,6 +2362,8 @@ command Screens.LightMenu pLine
    local tOld
    if not Screens.MenuShown() then exit Screens.LightMenu
    if not Screens.MenuCanLight(pLine) then exit Screens.LightMenu
+   -- s1-15: while a name is typed its line stays lit (the mouse passing over another line changes nothing)
+   if sMenuTyping is an integer and sMenuTyping > 0 and sMenuSrc[pLine] is not sMenuTyping then exit Screens.LightMenu
    -- the lit line always shows (s1-07)
    Screens.MenuIntoView pLine
    if pLine is sMenuLit then exit Screens.LightMenu
@@ -2370,6 +2404,8 @@ function Screens.MenuKey pKey
          Screens.MenuScroll - max(1, min(3, sMenuShow - 1))
          return true
    end switch
+   -- s1-15: while a name is typed every other key is the name's, never the game's
+   if sMenuTyping is an integer and sMenuTyping > 0 then return Screens.NameKey(pKey)
    -- Escape: back one page, or out of "Are you sure?" (s1-13); on the first page it is the host's
    if pKey is 65307 or pKey is "escape" then return Screens.MenuBack()
    if sMenuLit is 0 then return false
@@ -2416,6 +2452,14 @@ end Screens.MenuKey
 
 command Screens.PickMenu pLine
    if not Screens.MenuShown() or not Screens.MenuCanLight(pLine) then exit Screens.PickMenu
+   -- s1-15: a click on the name being typed keeps it; on another line leaves it (nothing kept), then picks that line
+   if sMenuTyping is an integer and sMenuTyping > 0 then
+      if sMenuSrc[pLine] is sMenuTyping and sMenuNow["items"][pLine]["extra"] is empty then
+         Screens.NameDone true
+         exit Screens.PickMenu
+      end if
+      Screens.NameDone false
+   end if
    Screens.LightMenu pLine
    send "Screens.TellPick pLine" to me in 0 milliseconds
 end Screens.PickMenu
@@ -2440,6 +2484,10 @@ command Screens.TellPick pLine
    end switch
    put Screens.MenuSource(pLine) into tSrc
    if tSrc is 0 then exit Screens.TellPick
+   if Screens.ItemPart(sMenuOrig["items"][tSrc], "ask") is "name" then
+      Screens.NameStart tSrc
+      exit Screens.TellPick
+   end if
    put Screens.ItemPart(sMenuOrig["items"][tSrc], "do") into tDo
    if tDo is "back" then
       get Screens.MenuBack()
@@ -2473,6 +2521,186 @@ command Screens.TellHost pSrc, pName
    if sMenuTarget is empty or sMenuMsg is empty or not exists(sMenuTarget) then exit Screens.TellHost
    dispatch sMenuMsg to sMenuTarget with pSrc, tNow["items"][pSrc]["id"], Screens.ItemPart(tNow["items"][pSrc], "do"), pName
 end Screens.TellHost
+
+-------------------------------------------------------------------- a name to type (s1-15)
+-- An item with "ask: name" is a box typed in place: a pick starts it (the line keeps the lit look, its "*" becomes the name and a
+-- "_"), Return or a click on it ends it and the host hears the pick with the name (as a filled line's name); Escape, or a pick of
+-- another line, leaves it and keeps nothing. Every key goes to the name meanwhile, none to the game (Screens.MenuKey says true).
+
+-- the words of an item line with a name in them: where "*" is, else after the words
+function Screens.NameLabel pLabel, pName
+   if pLabel contains "*" then
+      replace "*" with pName in pLabel
+      return pLabel
+   end if
+   return pLabel && pName
+end Screens.NameLabel
+
+-- what shows in the item line pSrc: the name being typed and "_", else the name given, else "..."
+function Screens.NameShown pSrc
+   if sMenuTyping is pSrc and pSrc > 0 then return sMenuTyped & "_"
+   if sMenuNames[pSrc] is not empty then return sMenuNames[pSrc]
+   return "..."
+end Screens.NameShown
+
+-- the words a line is measured with: a name line has room for a name
+function Screens.MeasureWords pItem
+   if pItem["measure"] is not empty then return pItem["measure"]
+   return pItem["label"]
+end Screens.MeasureWords
+
+-- the item line (of the menu as written) a name is typed in; 0: none. What is typed so far
+function Screens.MenuTyping
+   if not Screens.MenuShown() then return 0
+   return sMenuTyping
+end Screens.MenuTyping
+
+function Screens.MenuTyped
+   return sMenuTyped
+end Screens.MenuTyped
+
+-- the name given in the item line pSrc (empty: none yet); the host may give one first (the name used last time)
+function Screens.MenuNameOf pSrc
+   return sMenuNames[pSrc]
+end Screens.MenuNameOf
+
+command Screens.SetMenuName pSrc, pName
+   if pSrc is not an integer or pSrc < 1 then exit Screens.SetMenuName
+   put Screens.SafeName(pName) into sMenuNames[pSrc]
+   Screens.NameShow pSrc
+end Screens.SetMenuName
+
+-- a name that is safe as a file's name: no \ / : * ? " < > | or control characters, one space between words, none at either end,
+-- no dot at the end, at most 20 letters; CON, PRN, AUX, NUL, COM1..9, LPT1..9 get a "_" (Windows keeps those names)
+function Screens.SafeName pText
+   local tOut, tBase, c
+   repeat for each char c in pText
+      if Screens.NameChar(c) then put c after tOut
+   end repeat
+   put Screens.OneSpace(tOut) into tOut
+   put char 1 to kNameMax of tOut into tOut
+   repeat while tOut is not empty and (char -1 of tOut is "." or char -1 of tOut is space)
+      delete char -1 of tOut
+   end repeat
+   repeat while char 1 of tOut is "." or char 1 of tOut is space
+      delete char 1 of tOut
+   end repeat
+   -- the name before its first dot is what Windows looks at: CON.txt is CON too
+   set the itemDelimiter to "."
+   put item 1 of tOut into tBase
+   set the itemDelimiter to comma
+   if tBase is among the items of "CON,PRN,AUX,NUL,COM1,COM2,COM3,COM4,COM5,COM6,COM7,COM8,COM9,LPT1,LPT2,LPT3,LPT4,LPT5,LPT6,LPT7,LPT8,LPT9" then
+      put "_" after char (the number of chars of tBase) of tOut
+      put char 1 to kNameMax of tOut into tOut
+   end if
+   return tOut
+end Screens.SafeName
+
+function Screens.NameChar pChar
+   local n
+   if the number of chars of pChar is not 1 then return false
+   put charToNum(pChar) into n
+   if n < 32 or n is 127 then return false
+   if pChar is quote then return false
+   return not (kNameBad contains pChar)
+end Screens.NameChar
+
+-- the letter a key types: a key's name of one letter, or its raw number (32..126, the keypad's digits); empty: none
+function Screens.KeyChar pKey
+   if the number of chars of pKey is 1 then return pKey
+   if pKey is not an integer then
+      if pKey is "space" then return space
+      return empty
+   end if
+   if pKey >= 32 and pKey <= 126 then return numToChar(pKey)
+   if pKey >= 65456 and pKey <= 65465 then return numToChar(pKey - 65456 + 48)
+   return empty
+end Screens.KeyChar
+
+command Screens.NameStart pSrc
+   put pSrc into sMenuTyping
+   put sMenuNames[pSrc] into sMenuTyped
+   Screens.NameShow pSrc
+   Screens.TellNaming "start"
+end Screens.NameStart
+
+-- a key while a name is typed: always the name's (true)
+function Screens.NameKey pKey
+   local c
+   switch pKey
+      case 65307
+      case "escape"
+         Screens.NameDone false
+         return true
+      case 65293
+      case 65421
+      case "return"
+      case "enter"
+         Screens.NameDone true
+         return true
+      case 65288
+      case 65535
+      case "backspace"
+      case "delete"
+         if sMenuTyped is empty then return true
+         delete char -1 of sMenuTyped
+         break
+      default
+         put Screens.KeyChar(pKey) into c
+         if not Screens.NameChar(c) then return true
+         if the number of chars of sMenuTyped >= kNameMax then return true
+         -- no space first, never two together
+         if c is space and (sMenuTyped is empty or char -1 of sMenuTyped is space) then return true
+         put c after sMenuTyped
+   end switch
+   Screens.NameShow sMenuTyping
+   Screens.TellNaming "typed"
+   return true
+end Screens.NameKey
+
+-- the name ends: pKeep true (Return, a click on it): made safe, kept, and the host hears the pick with it; an empty name, or
+-- pKeep false (Escape, another line picked): nothing kept, the name before stays
+command Screens.NameDone pKeep
+   local tSrc, tName
+   put sMenuTyping into tSrc
+   if tSrc is not an integer or tSrc < 1 then exit Screens.NameDone
+   if pKeep then put Screens.SafeName(sMenuTyped) into tName
+   put 0 into sMenuTyping
+   put empty into sMenuTyped
+   if tName is not empty then put tName into sMenuNames[tSrc]
+   Screens.NameShow tSrc
+   if tName is empty then
+      Screens.TellNaming "left", tSrc
+      exit Screens.NameDone
+   end if
+   Screens.TellNaming "done", tSrc, tName
+   Screens.TellHost tSrc, tName
+end Screens.NameDone
+
+-- the item line pSrc's words again, in place (only that line is touched: quick over a game, and painted hosts see it next frame)
+command Screens.NameShow pSrc
+   local r, s
+   if not Screens.MenuShown() then exit Screens.NameShow
+   repeat with r = 1 to the number of elements of sMenuNow["items"]
+      if sMenuSrc[r] is pSrc and sMenuNow["items"][r]["extra"] is empty then exit repeat
+   end repeat
+   if r > the number of elements of sMenuNow["items"] then exit Screens.NameShow
+   put Screens.NameLabel(sMenuOrig["items"][pSrc]["label"], Screens.NameShown(pSrc)) into sMenuNow["items"][r]["label"]
+   put Screens.MenuSlotOf(r) into s
+   if s is 0 then exit Screens.NameShow
+   lock screen
+   Screens.MenuFillSlot s
+   Screens.MenuDress r, r is sMenuLit
+   unlock screen
+end Screens.NameShow
+
+-- the host hears dispatch "Screens.MenuNaming" with "start", "typed", "left" or "done", the item line's words, and the name
+command Screens.TellNaming pKind, pSrc, pName
+   if pSrc is empty then put sMenuTyping into pSrc
+   if pName is empty and pKind is not "left" then put sMenuTyped into pName
+   if sMenuTarget is empty or not exists(sMenuTarget) then exit Screens.TellNaming
+   dispatch "Screens.MenuNaming" to sMenuTarget with pKind, sMenuOrig["items"][pSrc]["label"], pName
+end Screens.TellNaming
 
 -------------------------------------------------------------------- pages, Back and "Are you sure?" (s1-13)
 

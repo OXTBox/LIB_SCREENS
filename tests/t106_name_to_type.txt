@@ -1,0 +1,141 @@
+-- LIB_SCREENS s1-15 (15 Dec 2026): a name to type. "ask: name": a pick starts a box typed in place, every key is the name's,
+-- Return keeps it (made safe for a file's name) and the host hears the pick with it; Escape leaves it, nothing kept.
+-- Run: python3 -I ~/projects/OXT-BEYOND/tests/oxt_headless.py --engine both ~/projects/LIB_SCREENS/tests/t106_name_to_type.txt
+local tP, tC, tA, tT, tI, tErr, k
+global gT106Said, gT106Naming
+put $HOME & "/projects/LIB_SCREENS/" into tP
+try
+   start using stack (tP & "default/lib_screens.livecodescript")
+   create invisible stack "T106"
+   set the rect of stack "T106" to 0, 0, 900, 600
+   set the script of stack "T106" to "on T106.Pick pLine, pId, pDo, pName" & cr & "global gT106Said" & cr & "put pLine & comma & pId & comma & pDo & comma & pName after gT106Said" & cr & "end T106.Pick" & cr & \
+         "on Screens.MenuNaming pKind, pWords, pName" & cr & "global gT106Naming" & cr & "put pKind & " & quote & ":" & quote & " & pWords & " & quote & ":" & quote & " & pName into gT106Naming" & cr & "end Screens.MenuNaming"
+   put the long id of card 1 of stack "T106" into tC
+   set the defaultStack to "T106"
+   put "screen 1" & cr & "size 30" & cr & \
+         "item  continue  Continue" & cr & \
+         "item  player  Name: *  ask: name" & cr & \
+         "item  save  Save as  ask: name  do: save game" & cr & \
+         "item  exit  Exit  do: exit" into tT
+   put Screens.ReadMenu(tT) into tA
+   put Screens.LoadMenu(tP & "Data/Default/MyGame/Screens/Name_Example.txt") into tT
+   put ck("the example file reads", tT["error"] & "/" & Screens.ItemPart(tT["items"][2], "ask") & "/" & Screens.ItemPart(tT["items"][3], "do"), "/name/save game") & return after tLog
+   put ck("the file again: the same", Screens.MenuText(Screens.ReadMenu(Screens.MenuText(tA))), Screens.MenuText(tA)) & return after tLog
+   ---------------------------------------------------------------- safe names
+   put ck("safe: bad letters out, spaces one", Screens.SafeName("  Bi/ll:  the*  " & quote & "Great?" & quote & "  "), "Bill the Great") & return after tLog
+   put ck("safe: at most 20, no dot or space at the end", Screens.SafeName("abcdefghij klmnopqrstuvwxyz") & "|" & Screens.SafeName("dots...") & "|" & Screens.SafeName("..x"), "abcdefghij klmnopqrs|dots|x") & return after tLog
+   put ck("safe: Windows' own names", Screens.SafeName("con") & "|" & Screens.SafeName("LPT1.txt") & "|" & Screens.SafeName("Connie"), "con_|LPT1_.txt|Connie") & return after tLog
+   put ck("safe: nothing left", Screens.SafeName("<>|*") & "|" & Screens.SafeName("   "), "|") & return after tLog
+   repeat for each item tI in "vector,font"
+      put tI into tA["letters"]
+      put "DejaVu Sans" into tA["font"]
+      Screens.ClearMenu tC
+      Screens.MenuHost the long id of stack "T106", "T106.Pick"
+      Screens.BuildMenu tA, tC, empty, "0,0,0"
+      put ck(tI & ": the lines: a name not given yet shows ...", T106.Words(), "Continue,Name: ...,Save as ...,Exit") & return after tLog
+      ---------------------------------------------------------------- type, Return
+      put empty into gT106Said
+      get Screens.MenuKey("down")
+      get Screens.MenuKey("return")
+      wait 50 milliseconds with messages
+      put ck(tI & ": Return starts the box: not told, lit stays", gT106Said & "/" & Screens.MenuTyping() & "/" & Screens.MenuLitWords() & "/" & gT106Naming, "/2/Name: _/start:Name: *:") & return after tLog
+      repeat for each item k in "66,105,108,108,space,32,45"
+         put ck(tI & ": a key is the name's", Screens.MenuKey(k), true) & return after tLog
+      end repeat
+      put ck(tI & ": typed in place, two spaces never", Screens.MenuTyped() & "/" & Screens.MenuLitWords() & "/" & gT106Naming, "Bill -/Name: Bill -_/typed:Name: *:Bill -") & return after tLog
+      put ck(tI & ": the arrows and the wheel's neighbours stay the name's", Screens.MenuKey("down") & Screens.MenuKey("up") & Screens.MenuKey(65361) & "/" & Screens.MenuTyping() & "/" & Screens.MenuLit(), "truetruetrue/2/2") & return after tLog
+      get Screens.MenuKey(65288)
+      get Screens.MenuKey("backspace")
+      get Screens.MenuKey("/")
+      get Screens.MenuKey(65457)
+      put ck(tI & ": Backspace, a bad letter out, the keypad's 1", Screens.MenuTyped(), "Bill1") & return after tLog
+      get Screens.MenuKey(65293)
+      wait 50 milliseconds with messages
+      put ck(tI & ": Return: the host hears the pick with the name", gT106Said & "/" & gT106Naming & "/" & Screens.MenuTyping(), "2,player,,Bill1/done:Name: *:Bill1/0") & return after tLog
+      put ck(tI & ": the line shows the name; the arrows move again", T106.Words() & "/" & Screens.MenuKey("down") & "/" & Screens.MenuLitWords(), "Continue,Name: Bill1,Save as ...,Exit/true/Save as ...") & return after tLog
+      ---------------------------------------------------------------- 20 letters at most
+      put empty into gT106Said
+      get Screens.MenuKey("return")
+      wait 50 milliseconds with messages
+      repeat 25 times
+         get Screens.MenuKey("x")
+      end repeat
+      put ck(tI & ": at most 20", the number of chars of Screens.MenuTyped(), 20) & return after tLog
+      ---------------------------------------------------------------- Escape: nothing kept, the game never told
+      put ck(tI & ": Escape leaves it", Screens.MenuKey("escape") & "/" & Screens.MenuTyping() & "/" & gT106Said & "/" & gT106Naming, "true/0//left:Save as:") & return after tLog
+      put ck(tI & ": nothing kept", T106.Words(), "Continue,Name: Bill1,Save as ...,Exit") & return after tLog
+      put ck(tI & ": Escape again is the host's", Screens.MenuKey("escape"), false) & return after tLog
+      ---------------------------------------------------------------- the name given before comes back to be changed; empty: not told
+      Screens.PickMenu 2
+      wait 50 milliseconds with messages
+      put ck(tI & ": the name before, to change", Screens.MenuTyped() & "/" & Screens.MenuLitWords(), "Bill1/Name: Bill1_") & return after tLog
+      repeat 5 times
+         get Screens.MenuKey(65288)
+      end repeat
+      put empty into gT106Said
+      get Screens.MenuKey("enter")
+      wait 50 milliseconds with messages
+      put ck(tI & ": an empty name: not told, the one before stays", gT106Said & "/" & gT106Naming & "/" & Screens.MenuNameOf(2), "/left:Name: *:/Bill1") & return after tLog
+      ---------------------------------------------------------------- the mouse
+      Screens.PickMenu 3
+      wait 50 milliseconds with messages
+      Screens.LightMenu 1
+      put ck(tI & ": the mouse over another line: the box stays lit", Screens.MenuLit() & "/" & Screens.MenuTyping(), "3/3") & return after tLog
+      get Screens.MenuKey("Z")
+      put empty into gT106Said
+      Screens.PickMenu 3
+      wait 50 milliseconds with messages
+      put ck(tI & ": a click on the box keeps it, with its do", gT106Said & "/" & Screens.MenuTyping(), "3,save,save game,Z/0") & return after tLog
+      Screens.PickMenu 2
+      wait 50 milliseconds with messages
+      get Screens.MenuKey("Q")
+      put empty into gT106Said
+      Screens.PickMenu 1
+      wait 50 milliseconds with messages
+      put ck(tI & ": a click on another line leaves it and picks that line", gT106Said & "/" & Screens.MenuTyping() & "/" & Screens.MenuNameOf(2), "1,continue,,/0/Bill1") & return after tLog
+      ---------------------------------------------------------------- the host gives a name; drawn again; another menu
+      Screens.SetMenuName 3, "Slot: 4"
+      put ck(tI & ": the host gives a name (made safe)", T106.Words(), "Continue,Name: Bill1,Save as Slot 4,Exit") & return after tLog
+      Screens.BuildMenu tA, tC, empty, "0,0,0"
+      put ck(tI & ": drawn again: the names stay", T106.Words(), "Continue,Name: Bill1,Save as Slot 4,Exit") & return after tLog
+      Screens.PickMenu 2
+      wait 50 milliseconds with messages
+      Screens.BuildMenu tA, tC, empty, "0,0,0"
+      put ck(tI & ": drawn again while typed in: still typing", Screens.MenuTyping() & "/" & Screens.MenuLitWords(), "2/Name: Bill1_") & return after tLog
+      get Screens.MenuKey("escape")
+      put Screens.ReadMenu("screen 1" & cr & "item  a  A" & cr & "item  n  Who *  ask: name") into tT
+      Screens.BuildMenu tT, tC, empty, "0,0,0"
+      put ck(tI & ": another menu: no names", T106.Words(), "A,Who ...") & return after tLog
+      Screens.BuildMenu tA, tC, empty, "0,0,0"
+      ---------------------------------------------------------------- painted (xRay): the scene shows the name being typed
+      Screens.MenuPainted true
+      Screens.BuildMenu tA, tC, empty, "0,0,0"
+      Screens.PickMenu 2
+      wait 50 milliseconds with messages
+      get Screens.MenuKey("A")
+      get Screens.MenuKey("b")
+      put ck(tI & ": painted: still typing, keys the name's", Screens.MenuTyping() & "/" & Screens.MenuLitWords(), "2/Name: Ab_") & return after tLog
+      if tI is "font" then put ck(tI & ": painted: the scene's text has the name", T106.SceneHas("Name: Ab_"), true) & return after tLog
+      get Screens.MenuKey("escape")
+      Screens.MenuPainted false
+   end repeat
+   Screens.ClearMenu tC
+catch tErr
+   put "FAIL threw: " & line 1 to 6 of tErr & return after tLog
+end try
+if there is a stack "T106" then delete stack "T106"
+return tLog
+--HANDLERS--
+function T106.Words
+   local tOut
+   put Screens.MenuPageLines() into tOut
+   replace return with comma in tOut
+   return tOut
+end T106.Words
+function T106.SceneHas pWords
+   local tLine
+   repeat for each line tLine in Screens.MenuScene()
+      if word 1 of tLine is "text" and tLine contains pWords then return true
+   end repeat
+   return false
+end T106.SceneHas
