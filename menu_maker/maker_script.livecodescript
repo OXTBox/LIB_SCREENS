@@ -995,7 +995,13 @@ command Mk.ScriptGo pLine
          Mk.ShowStatus
          exit Mk.ScriptGo
       end if
-      if sMenu["script"] is not empty then put return & return after sMenu["script"]
+      -- one empty line between handlers
+      if sMenu["script"] is not empty then
+         repeat while char -1 of sMenu["script"] is return
+            delete char -1 of sMenu["script"]
+         end repeat
+         put return & return after sMenu["script"]
+      end if
       put Screens.ScriptNew(sMenu["items"][pLine]["id"], sMenu["items"][pLine]["label"]) after sMenu["script"]
       Mk.ScriptFill
       put Mk.ScriptAt(tName) into tAt

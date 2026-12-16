@@ -3386,7 +3386,7 @@ function Screens.ScriptNew pId, pLabel
    local tName
    put Screens.ScriptHandler(pId) into tName
    return "on" && tName && "pWhat, pName, pHost" & return & \
-         "   -- " & pLabel & ": picked (a click, Return or Enter). pName: the line's name in a list that fills itself; pHost: the game" & return & \
+         "   -- " & pLabel & ": picked. pName: a filled list's line; pHost: the game" & return & \
          "   " & return & \
          "end" && tName
 end Screens.ScriptNew
