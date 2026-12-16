@@ -1,0 +1,140 @@
+-- LIB_SCREENS s1-16 (15 Dec 2026): the Game Player's pause screen from a menu file (Data/GUI/Menus/default_pause.txt), looking as
+-- the one built before (compared here, place by place), EXIT asks first, the player's own file wins, the mouse stays the menu's.
+-- Run: python3 -I ~/projects/OXT-BEYOND/tests/oxt_headless.py --engine both ~/projects/LIB_SCREENS/tests/t108_pause_from_file.txt
+local tP, tS, tC, tG, tGame, tNew, tOld, tOut, tR, i
+global gNoMouse, bPaused, gT108
+put true into gNoMouse
+put $HOME & "/projects/" into tP
+put tP & "LIB_SCREENS/tests/_out_t108" into tOut
+start using stack (tP & "xt3D_Raylib_Livecode_Bridge/testbench/vibe_engine_xt3d.livecodescript")
+put "on Game.OnStart" & cr & "end Game.OnStart" & cr & "on Game.OnUpdate" & cr & "end Game.OnUpdate" & cr & \
+      "on mouseUp" & cr & "global gT108" & cr & "put " & quote & "game heard a click;" & quote & " after gT108" & cr & "end mouseUp" into tGame
+create invisible stack "Play T108"
+set the script of stack "Play T108" to textDecode(url ("binfile:" & tP & "LIB_DEV/livecode/game_player.livecodescript"), "UTF-8")
+put ck("player: compiles", the result, empty) & return after tLog
+set the name of card 1 of stack "Play T108" to "Play.T108"
+set the script of card 1 of stack "Play T108" to tGame
+set the uScriptFile of stack "Play T108" to tP & "LIB_GAMES/Vibecode3D_Games/Vibecode3D_Play_T108.livecodescript"
+set the uGame of stack "Play T108" to "T108"
+set the uLevels of stack "Play T108" to 0
+set the rect of stack "Play T108" to "0,0,900,600"
+set the backgroundColor of card 1 of stack "Play T108" to "0,0,0"
+set the destroyStack of stack "Play T108" to true
+put the long id of stack "Play T108" into tS
+put the long id of card 1 of stack "Play T108" into tC
+set the defaultStack to "Play T108"
+try
+   if there is not a folder tOut then create folder tOut
+   start using stack (tP & "LIB_LOADING_SCREEN/livecode/lib_loading.livecodescript")
+   start using stack (tP & "LIB_CONFIG/livecode/lib_config.livecodescript")
+   Config.UseFolder tOut & "/config"
+   Loading.SetFolder tOut
+   dispatch "Player.Start" to tS
+   dispatch "Player.StopTimer" to tS
+   Screens.MenuDataRoots tP & "LIB_SCREENS/Data"
+   put ck("ours is found", Screens.MenuFile("pause", "T108") ends with "LIB_SCREENS/Data/GUI/Menus/default_pause.txt", true) & return after tLog
+   put Screens.LoadMenu(Screens.MenuFile("pause", "T108")) into tNew
+   put ck("the file reads, nothing it does not know", tNew["error"] & "/" & tNew["notes"] & "/" & tNew["title"] & "/" & Screens.ItemPart(tNew["items"][2], "do"), "//PAUSED  size 26/exit") & return after tLog
+   put ck("written again: the same lines", Screens.MenuText(Screens.ReadMenu(Screens.MenuText(tNew))), Screens.MenuText(tNew)) & return after tLog
+   ---------------------------------------------------------------- Escape: the pause screen from the file
+   dispatch "rawKeyDown" to tC with 65307
+   dispatch "Player.StopTimer" to tS
+   put ck("Escape: paused, the file's menu, not the old group", bPaused & "/" & Screens.MenuShown() & "/" & (there is a group "ScreensPause" of tC), "true/true/false") & return after tLog
+   put the long id of group "ScreensMenu" of tC into tG
+   put ck("its lines, RESUME lit", T108.Lines() & "/" & Screens.MenuLitWords(), "RESUME,EXIT/RESUME") & return after tLog
+   put ck("title, hint, box, a box a line", the label of button "ScreensTitle" of tG & "/" & (the label of button "ScreensHint" of tG contains "Escape goes on") & "/" & (there is a graphic "ScreensBox" of tG) & (there is a graphic "ScreensMenuBox_1" of tG) & (there is a graphic "ScreensMenuBox_2" of tG), "PAUSED/true/truetruetrue") & return after tLog
+   put ck("lit: dark words on green; not lit: green on dark", the backgroundColor of graphic "ScreensMenuBox_1" of tG & "/" & the foregroundColor of button "ScreensMenu_1" of tG & "/" & the backgroundColor of graphic "ScreensMenuBox_2" of tG & "/" & the foregroundColor of button "ScreensMenu_2" of tG, "128,255,128/0,40,0/0,40,0/128,255,128") & return after tLog
+   put the rect of graphic "ScreensBox" of tG into tR["newbox"]
+   put the rect of graphic "ScreensMenuBox_1" of tG into tR["new1"]
+   put the rect of graphic "ScreensMenuBox_2" of tG into tR["new2"]
+   put the rect of button "ScreensTitle" of tG into tR["newtitle"]
+   put ck("the ... stays above it", the layer of graphic "PlayerMenuDots" of tS > the layer of tG, true) & return after tLog
+   put ck("the scene for a host that paints: the box and the title", (Screens.MenuScene() contains ("rect" & tab & tR["newbox"])) & "/" & (Screens.MenuScene() contains (tab & "PAUSED")), "true/true") & return after tLog
+   ---------------------------------------------------------------- keys: Down, Return on EXIT asks, Escape back, Escape on the first page goes on
+   dispatch "rawKeyDown" to tC with 65364
+   put ck("Down: EXIT lit, its box green", Screens.MenuLitWords() & "/" & the backgroundColor of graphic "ScreensMenuBox_2" of tG, "EXIT/128,255,128") & return after tLog
+   dispatch "rawKeyDown" to tC with 65293
+   wait 50 milliseconds with messages
+   put ck("EXIT asks first, No lit; the window is there", T108.Lines() & "/" & Screens.MenuLitWords() & "/" & (there is a stack "Play T108"), "Are you sure?,No,Yes/No/true") & return after tLog
+   put ck("no box behind the grey question", the visible of graphic ("ScreensMenuBox_" & Screens.MenuNear(0) - 1) of group "ScreensMenu" of tC, false) & return after tLog
+   dispatch "rawKeyDown" to tC with 65307
+   put ck("Escape: back, still paused, EXIT lit", bPaused & "/" & T108.Lines() & "/" & Screens.MenuLitWords(), "true/RESUME,EXIT/EXIT") & return after tLog
+   dispatch "rawKeyDown" to tC with 65307
+   dispatch "Player.StopTimer" to tS
+   put ck("Escape on the first page: goes on, the menu gone", bPaused & "/" & Screens.MenuShown(), "false/false") & return after tLog
+   ---------------------------------------------------------------- the mouse: the menu's, never the game's
+   dispatch "rawKeyDown" to tC with 65307
+   dispatch "Player.StopTimer" to tS
+   put empty into gT108
+   send "mouseMove" to graphic "ScreensMenuBox_2" of group "ScreensMenu" of tC
+   put ck("the mouse over EXIT lights it", Screens.MenuLitWords(), "EXIT") & return after tLog
+   send "mouseUp 1" to graphic "ScreensMenuBox_1" of group "ScreensMenu" of tC
+   wait 50 milliseconds with messages
+   dispatch "Player.StopTimer" to tS
+   put ck("a click on RESUME's box: goes on; the game heard nothing", bPaused & "/" & Screens.MenuShown() & "/" & gT108, "false/false/") & return after tLog
+   ---------------------------------------------------------------- the old one, to compare
+   Screens.MenuDataRoots tOut & "/no_data"
+   dispatch "rawKeyDown" to tC with 65307
+   dispatch "Player.StopTimer" to tS
+   put ck("no file: the old pause screen", there is a group "ScreensPause" of tC, true) & return after tLog
+   put the rect of graphic "ScreensPausePanel" of group "ScreensPause" of tC into tR["oldbox"]
+   put the rect of button "ScreensPause_RESUME" of group "ScreensPause" of tC into tR["old1"]
+   put the rect of button "ScreensPause_EXIT" of group "ScreensPause" of tC into tR["old2"]
+   put the rect of field "ScreensPauseTitle" of group "ScreensPause" of tC into tR["oldtitle"]
+   put ck("RESUME, EXIT in the same places (within 4)", T108.Near(tR["new1"], tR["old1"], 4) & T108.Near(tR["new2"], tR["old2"], 4), "truetrue") & return after tLog
+   put ck("the box the same size (within 12) and place (within 12)", T108.Near(tR["newbox"], tR["oldbox"], 12), true) & return after tLog
+   put ck("the title in the same place (within 12)", T108.Near(tR["newtitle"], tR["oldtitle"], 12), true) & return after tLog
+   put "PASS (compared) box new" && tR["newbox"] && "old" && tR["oldbox"] & "; RESUME new" && tR["new1"] && "old" && tR["old1"] & "; title new" && tR["newtitle"] && "old" && tR["oldtitle"] & return after tLog
+   dispatch "rawKeyDown" to tC with 65307
+   dispatch "Player.StopTimer" to tS
+   ---------------------------------------------------------------- the player's own file wins (a game's own before every game's)
+   if there is not a folder (tOut & "/mine") then create folder (tOut & "/mine")
+   if there is not a folder (tOut & "/mine/GUI") then create folder (tOut & "/mine/GUI")
+   if there is not a folder (tOut & "/mine/GUI/Menus") then create folder (tOut & "/mine/GUI/Menus")
+   put "screen 1" & cr & "item  resume  GO ON  do: continue" & cr & "item  exit  QUIT  do: exit  ask: no" into url ("file:" & tOut & "/mine/GUI/Menus/T108_pause.txt")
+   Screens.MenuDataRoots tOut & "/mine" & cr & tP & "LIB_SCREENS/Data"
+   dispatch "rawKeyDown" to tC with 65307
+   dispatch "Player.StopTimer" to tS
+   put ck("the player's own file for this game wins", T108.Lines(), "GO ON,QUIT") & return after tLog
+   dispatch "rawKeyDown" to tC with 65307
+   dispatch "Player.StopTimer" to tS
+   delete file (tOut & "/mine/GUI/Menus/T108_pause.txt")
+   dispatch "rawKeyDown" to tC with 65307
+   dispatch "Player.StopTimer" to tS
+   put ck("none for this game: ours", T108.Lines(), "RESUME,EXIT") & return after tLog
+   dispatch "rawKeyDown" to tC with 65307
+   dispatch "Player.StopTimer" to tS
+   ---------------------------------------------------------------- a menu already on the card (the GAMES list): the old pause screen, the list kept
+   Screens.MenuHost tS, "Player.MenuDo", "Player.MenuHas"
+   Screens.BuildMenu Screens.ReadMenu("screen 1" & cr & "item  a  ALPHA" & cr & "item  b  BETA"), tC
+   dispatch "rawKeyDown" to tC with 65307
+   dispatch "Player.StopTimer" to tS
+   put ck("over a menu: the old pause screen", (there is a group "ScreensPause" of tC) & "/" & T108.Lines(), "true/ALPHA,BETA") & return after tLog
+   dispatch "rawKeyDown" to tC with 65307
+   dispatch "Player.StopTimer" to tS
+   put ck("going on: the list is still there", bPaused & "/" & T108.Lines(), "false/ALPHA,BETA") & return after tLog
+   Screens.ClearMenu tC
+catch tErr
+   put "FAIL threw: " & line 1 to 6 of tErr & return after tLog
+end try
+if there is a stack "Play T108" then
+   dispatch "Player.StopTimer" to stack "Play T108"
+   delete stack "Play T108"
+end if
+return tLog
+--HANDLERS--
+function T108.Lines
+   local tOut
+   put Screens.MenuPageLines() into tOut
+   replace return with comma in tOut
+   return tOut
+end T108.Lines
+-- two rects within pBy of each other, side by side
+function T108.Near pA, pB, pBy
+   local i
+   if the number of items of pA is not 4 or the number of items of pB is not 4 then return false
+   repeat with i = 1 to 4
+      if abs(item i of pA - item i of pB) > pBy then return false
+   end repeat
+   return true
+end T108.Near

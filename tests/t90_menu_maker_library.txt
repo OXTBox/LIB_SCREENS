@@ -134,7 +134,7 @@ try
    put ck("by hand: one space is enough", tB["font"] & tB["color"], "Impact, Arial255,0,0") & return after tLog
    put ck("by hand: three items", tB["items"][1]["label"] & "/" & tB["items"][2]["label"] & "/" & tB["items"][3]["label"], "Continue/Exit/Quit now") & return after tLog
    put Screens.MenuText(tB) into tT
-   repeat for each item tItem in "# my pause,title      PAUSED,lit glow     255~120~0  size 10,# the first,# the end"
+   repeat for each item tItem in "# my pause,title        PAUSED,lit glow     255~120~0  size 10,# the first,# the end"
       replace "~" with comma in tItem
       put ck("kept: " & tItem, tItem is among the lines of tT, true) & return after tLog
    end repeat
