@@ -1,0 +1,49 @@
+-- LIB_SCREENS s1-16 (15 Dec 2026): the Maker's Frame menu: title, hint, the boxes, "As the pause screen"; saved and loaded again.
+-- Run: python3 -I ~/projects/OXT-BEYOND/tests/oxt_headless.py --engine both ~/projects/LIB_SCREENS/tests/t109_maker_frame.txt
+local tP, tS, tC, tOut, tT, tErr, tG
+put $HOME & "/projects/LIB_SCREENS/" into tP
+put tP & "tests/_out_t109" into tOut
+if there is not a folder tOut then create folder tOut
+try
+   go invisible stack (tP & "menu_maker/Menu_Screen_Maker.livecode")
+   put "Menu_Screen_Maker" into tS
+   set the defaultStack to tS
+   put the long id of card "Maker" of stack tS into tC
+   dispatch "Mk.Tab" to stack tS with "Menu"
+   put ck("a Frame button, None", there is a button "Frame" of tC and the label of button "Frame" of tC is "None  v", true) & return after tLog
+   put ck("its menu", T109.F("Mk.FrameMenu"), "!nTitle..." & cr & "!nHint..." & cr & "-" & cr & "!nBox round it all" & cr & "!nA box behind each line" & cr & "!nThe lit line's box" & cr & "-" & cr & "As the pause screen" & cr & "None") & return after tLog
+   dispatch "Mk.FrameText" to stack tS with "title", "HELLO  size 30"
+   put ck("a title: in the picture, the button says so", T109.Menu("title") & "/" & (there is a control "ScreensTitle" of group "ScreensMenu" of tC) & "/" & the label of button "Frame" of tC, "HELLO  size 30/true/Title  v") & return after tLog
+   dispatch "Mk.FrameText" to stack tS with "title", "HELLO  size 900"
+   put ck("a wrong size: kept as it was, said", T109.Menu("title") & "/" & (field "Status" of tC contains "Not a title"), "HELLO  size 30/true") & return after tLog
+   dispatch "Mk.FramePick" to stack tS with "Box round it all"
+   put ck("Box on: in the picture", word -1 of T109.Menu("box") is not "off" and there is a graphic "ScreensBox" of group "ScreensMenu" of tC, true) & return after tLog
+   dispatch "Mk.FramePick" to stack tS with "Box round it all"
+   put ck("and off again", word -1 of T109.Menu("box") & "/" & (there is a graphic "ScreensBox" of group "ScreensMenu" of tC), "off/false") & return after tLog
+   dispatch "Mk.FramePick" to stack tS with "As the pause screen"
+   put ck("As the pause screen: all five", T109.Menu("title") & "/" & (T109.Menu("hint") contains "Escape") & "/" & (word -1 of T109.Menu("line back") is not "off") & "/" & the label of button "Frame" of tC, "PAUSED  size 26/true/true/Title, Hint, Boxes  v") & return after tLog
+   put ck("a box behind each line in the picture", there is a graphic "ScreensMenuBox_1" of group "ScreensMenu" of tC, true) & return after tLog
+   put T109.F("Mk.SaveFile", tOut & "/Framed.txt") into tT
+   put url ("file:" & tOut & "/Framed.txt") into tT
+   put ck("saved: the frame's lines", (tT contains "title        PAUSED  size 26") & (tT contains "line back") & (tT contains "lit back"), "truetruetrue") & return after tLog
+   dispatch "Mk.FramePick" to stack tS with "None"
+   put ck("None: no frame", T109.Menu("title") & "/" & word -1 of T109.Menu("box") & "/" & the label of button "Frame" of tC, "/off/None  v") & return after tLog
+catch tErr
+   put "FAIL threw: " & line 1 to 6 of tErr & return after tLog
+end try
+if there is a stack "Menu_Screen_Maker" then
+   set the destroyStack of stack "Menu_Screen_Maker" to true
+   close stack "Menu_Screen_Maker"
+end if
+return tLog
+--HANDLERS--
+function T109.F pName, pParam
+   dispatch function pName to stack "Menu_Screen_Maker" with pParam
+   return the result
+end T109.F
+function T109.Menu pKey
+   local tM
+   dispatch function "Mk.Menu" to stack "Menu_Screen_Maker"
+   put the result into tM
+   return tM[pKey]
+end T109.Menu

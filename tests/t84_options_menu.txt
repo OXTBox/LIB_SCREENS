@@ -30,6 +30,7 @@ try
    Config.UseFolder tP & "LIB_SCREENS/tests/_out_t84/config"
    Loading.SetFolder tP & "LIB_SCREENS/tests/_out_t84"
    dispatch "Player.Start" to tS
+   Screens.MenuDataRoots tP & "LIB_SCREENS/tests/_out_t84/no_data"     -- s1-16: the old pause screen here (t108 has the file one)
    dispatch "Player.StopTimer" to tS
    ---------------------------------------------------------------- the trigger and the real menu
    put ck("trigger graphic shows ...", (there is a graphic "PlayerMenuDots" of tC) & "/" & the label of graphic "PlayerMenuDots" of tC & "/" & the visible of graphic "PlayerMenuDots" of tC, "true/.../true") & return after tLog

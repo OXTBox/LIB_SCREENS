@@ -33,6 +33,8 @@ try
    dispatch "Player.Start" to tS
    dispatch "Player.StopTimer" to tS
    put ck("library found beside the game", "LIB_SCREENS" is among the lines of the stacksInUse, true) & return after tLog
+   -- s1-16: no pause menu file anywhere: the pause screen as it was built before (t108 tests the one from the file)
+   Screens.MenuDataRoots tP & "LIB_SCREENS/tests/_out_t83/no_data"
    ---------------------------------------------------------------- Escape
    dispatch "rawKeyDown" to tC with 65307
    dispatch "Player.StopTimer" to tS

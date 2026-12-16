@@ -168,6 +168,21 @@ script "LIB_SCREENS"
 ##   Screens.MenuTyping() / Screens.MenuTyped()   the item line being typed in, 0: none / the name so far
 ##   Screens.MenuNameOf(pSrc) / Screens.SetMenuName pSrc, pName   the name given in that item line / give one first (the last one)
 ##   Screens.SafeName(pText)                 no \ / : * ? " < > |, one space between words, at most 20, CON and the like get "_"
+## THE FRAME, AND GAMES USE THESE FILES (s1-16, 15 Dec 2026). Five more lines a menu file may have (none: as before):
+##   ["title"] "PAUSED  size 26"            words above the lines, in the menu's letters and colour (no size: the menu's)
+##   ["hint"]  "Escape goes on  size 12"     words under the lines
+##   ["box"]   "0,16,0  edge 128,255,128 2  blend 10  pad 30,14"   a box round it all: its colour, edge colour and width,
+##                                           how see-through (0..100), room beside and above / under; "off" at the end: none
+##   ["line back"] "0,40,0  edge 128,255,128 1  wide 220  tall 52"  a box behind each line, at least that wide and tall
+##   ["lit back"]  "128,255,128  edge 128,255,128 1"   the lit line's box (with "lit color" for its words)
+##   Screens.BoxParts(pValue, pKey) / Screens.BoxText(pKey, pA)   a box line as an array and back
+##   Screens.MenuFile(pName, pGame [, pRoots])   a menu file by name: GUI/Menus/<pGame>_<pName>.txt, else default_<pName>.txt,
+##                                           in a Data folder, the player's own first; empty: none
+##   Screens.MenuOwnMouse pOn                true: the menu's group takes the mouse itself (a game's card script under it hears no
+##                                           click); Screens.MenuClick pControl picks that control's line a moment later
+## The Game Player's pause screen is the menu file "pause" (ours: Data/GUI/Menus/default_pause.txt, as it looked before; EXIT asks
+## first). A player's own Documents/Data/GUI/Menus/<Game>_pause.txt or default_pause.txt wins. No file, or a menu already on the
+## card (the GAMES list): the pause screen built as before (Screens.ShowPause).
 ##
 ## The host keeps its own meaning for each item (the Game Player: RESUME goes on, EXIT closes).
 ## Every control's name begins with "Screens"; none takes the keyboard (traversalOn false), so
@@ -948,7 +963,7 @@ end Screens.GlowStep
 
 -------------------------------------------------------------------- menu screens from a file (s1-03 step 1)
 
-constant kMenuKeys = "screen,letters,anchor,font,vector style,size,style,align,line height,line width,letter spacing,color,shadow,glow,lit color,lit shadow,lit glow,fade,lines,scrollbar,picture,picture mouseover,item,gap"
+constant kMenuKeys = "screen,letters,anchor,font,vector style,size,style,align,line height,line width,letter spacing,color,shadow,glow,lit color,lit shadow,lit glow,fade,lines,scrollbar,picture,picture mouseover,title,hint,box,line back,lit back,item,gap"
 constant kMenuEffectMax = 40
 constant kMenuAnchors = "Top Left,Top Center,Top Right,Center Left,Center,Center Right,Bottom Left,Bottom Center,Bottom Right"
 constant kMenuStyles = "bold,italic,underline,3d"
@@ -980,6 +995,7 @@ local sScriptOn, sScriptNow, sScriptWhy, sScriptErrs, sScriptFor   -- sScriptFor
 local sScriptLit                                  -- "id|name" of the item last told mouseEnter (empty: none)
 constant kScriptMsgs = "menuPick,mouseEnter,mouseLeave,arrowKey"   -- the messages an item's script can have (the owner, 15 Dec)   -- s1-14: false: picks never run the menu's script (the Maker); the
                                                   -- script in use; the last mistake found; the engine's error words
+local sMenuOwnMouse                               -- s1-16: true: the menu's group takes the mouse itself (the Game Player)
 local sMenuTyping, sMenuTyped, sMenuNames, sMenuNamesFor   -- s1-15: the item line a name is typed in (0: none), the name so far,
                                                   -- [item line] the name given, the menu (its lines) they belong to
 constant kNameMax = 20      -- the longest name (the owner, 15 Dec: 20, spaces yes)
@@ -1012,6 +1028,12 @@ function Screens.NewMenu
    put "on" into tA["scrollbar"]
    put "off" into tA["picture"]
    put "off" into tA["picture mouseover"]
+   -- s1-16: a title above the lines, a hint under them, a box round it all, a box behind each line (and the lit one's)
+   put empty into tA["title"]
+   put empty into tA["hint"]
+   put "0,16,0  edge 128,255,128 2  blend 10  pad 30,14  off" into tA["box"]
+   put "0,40,0  edge 128,255,128 1  wide 220  tall 52  off" into tA["line back"]
+   put "128,255,128  edge 128,255,128 1  off" into tA["lit back"]
    repeat for each item tLabel in "Continue,Screen,Sound,Controls,Restart,Exit"
       add 1 to i
       put tLabel into tA["items"][i]["label"]
@@ -1081,6 +1103,7 @@ end Screens.DropMenu
 command Screens.BuildMenu pMenu, pCard, pRect, pBack
    local tG, tFont, tStyle, t3D, tSize, tPitch, tRows, tN, tWide, tTall, tDepth, tFree, tW, tH, tTop, tLeft, tFit, tMargin, tY, tWas, tVector, tVec, tLine, tSpace, tBox, tShow, tMeasure, tB, tX, tLitSrc, tLitName, s, d, i
    local tPicSide, tPicW0, tPicH0, tPicW, tPicH, tTextW, tTextL, tTextDy, tTextPitch, tFile
+   local tTitle, tTitleSize0, tHint, tHintSize0, tBoxA, tBackA, tRoom
    put empty into sMenuNotes
    if pCard is empty or not exists(pCard) then exit Screens.BuildMenu
    -- s1-15: the names typed belong to the menu they were typed in; another one (or a changed one) starts with none
@@ -1226,6 +1249,13 @@ command Screens.BuildMenu pMenu, pCard, pRect, pBack
          end if
       end if
    end if
+   -- s1-16: the title, the hint, the box round it all, the box behind each line
+   put Screens.FrameWords(pMenu["title"]) into tTitle
+   put Screens.FrameSize(pMenu["title"], pMenu["size"]) into tTitleSize0
+   put Screens.FrameWords(pMenu["hint"]) into tHint
+   put Screens.FrameSize(pMenu["hint"], pMenu["size"]) into tHintSize0
+   put Screens.BoxParts(pMenu["box"], "box") into tBoxA
+   put Screens.BoxParts(pMenu["line back"], "line back") into tBackA
    -- as asked, or smaller until it fits the place. "lines auto" shows as many lines as fit and scrolls the rest; "lines 8"
    -- shows 8, smaller if 8 do not fit
    put 1 into tFit
@@ -1236,6 +1266,10 @@ command Screens.BuildMenu pMenu, pCard, pRect, pBack
       put tPitch into tTall
       put max(1, round(pMenu["line width"] * tFit)) into tLine
       put round(pMenu["letter spacing"] * tFit) into tSpace
+      -- s1-16: room above and under the lines (title, hint, the box's edge) and beside them (the box)
+      Screens.FrameRoom tFit, tTitle, tTitleSize0, tHint, tHintSize0, tBoxA, tBackA, tMeasure, tVector, tVec, tLine, tSpace
+      put the result into tRoom
+      if tBackA["on"] then put max(tPitch, tRoom["backh"] + max(2, round(6 * tFit))) into tPitch
       if tMeasure is not empty then set the textSize of tMeasure to tSize
       repeat with i = 1 to tN
          if pMenu["items"][tRows[i]]["label"] is empty then next repeat
@@ -1262,11 +1296,13 @@ command Screens.BuildMenu pMenu, pCard, pRect, pBack
             put tWide + tPicW + kPicGap into tWide
          end if
       end if
+      put max(tWide, tRoom["wide"]) into tWide
+      if tPicSide is "off" then put tWide into tTextW
       put 0 into tDepth
       if t3D and tVector then put Screens.VectorDepth(tSize) into tDepth
       if t3D and not tVector then put Screens.MenuDepth(tSize) into tDepth
-      put Screens.MenuShowing(pMenu["lines"], tN, tH - tDepth, tPitch) into tShow
-      put min(1, tW / max(1, tWide + tDepth), tH / max(1, tShow * tPitch + tDepth)) into tFree
+      put Screens.MenuShowing(pMenu["lines"], tN, tH - tDepth - tRoom["top"] - tRoom["bottom"], tPitch) into tShow
+      put min(1, (tW - 2 * tRoom["side"]) / max(1, tWide + tDepth), (tH - tRoom["top"] - tRoom["bottom"]) / max(1, tShow * tPitch + tDepth)) into tFree
       if tFree >= 1 or tSize <= 1 then exit repeat
       put tFit * tFree * 0.99 into tFit
    end repeat
@@ -1275,20 +1311,20 @@ command Screens.BuildMenu pMenu, pCard, pRect, pBack
    -- where the block of lines goes
    switch
       case pMenu["anchor"] begins with "Top"
-         put item 2 of pRect + tMargin into tTop
+         put item 2 of pRect + tMargin + tRoom["top"] into tTop
          break
       case pMenu["anchor"] begins with "Bottom"
-         put item 4 of pRect - tMargin - tShow * tPitch - tDepth into tTop
+         put item 4 of pRect - tMargin - tRoom["bottom"] - tShow * tPitch - tDepth into tTop
          break
       default
-         put item 2 of pRect + tMargin + (tH - tShow * tPitch - tDepth) div 2 into tTop
+         put item 2 of pRect + tMargin + (tH - tRoom["top"] - tShow * tPitch - tDepth - tRoom["bottom"]) div 2 + tRoom["top"] into tTop
    end switch
    switch
       case pMenu["anchor"] ends with "Left"
-         put item 1 of pRect + tMargin into tLeft
+         put item 1 of pRect + tMargin + tRoom["side"] into tLeft
          break
       case pMenu["anchor"] ends with "Right"
-         put item 3 of pRect - tMargin - tWide - tDepth into tLeft
+         put item 3 of pRect - tMargin - tRoom["side"] - tWide - tDepth into tLeft
          break
       default
          put item 1 of pRect + tMargin + (tW - tWide - tDepth) div 2 into tLeft
@@ -1338,6 +1374,8 @@ command Screens.BuildMenu pMenu, pCard, pRect, pBack
    put Screens.MenuIndexOf(sMenuLit) into i
    if i > 0 and i < sMenuTop then put i into sMenuTop
    if i > 0 and i > sMenuTop + tShow - 1 then put i - tShow + 1 into sMenuTop
+   -- s1-16: the box round it all, then a box behind each line that shows, then the title and the hint
+   Screens.FrameMake tG, tLeft, tTop, tWide, tDepth, tShow, tPitch, tRoom, tBoxA, tBackA, tTitle, tHint, tFont, tStyle, pMenu, tVector, tVec, tLine, tSpace
    -- one set of controls for each line that shows (named after the item it shows, renamed when the list scrolls).
    -- 3D: the same words again behind, darker, a step down and right each (deepest first: all under the items)
    if t3D and not tVector then
@@ -1425,6 +1463,10 @@ command Screens.BuildMenu pMenu, pCard, pRect, pBack
    Screens.MenuVeil
    -- a host that paints the menu itself (s1-12, xRay) keeps the controls as its plan: where things are, what is lit
    if sMenuPainted is true then set the visible of tG to false
+   -- s1-16: a host whose card has a game's script under the menu: the group keeps the mouse to itself
+   if sMenuOwnMouse is true then set the script of tG to "on mouseDown" & cr & "end mouseDown" & cr & \
+         "on mouseUp pButton" & cr & "   if pButton is 1 then Screens.MenuClick the long id of the target" & cr & "end mouseUp" & cr & \
+         "on mouseMove" & cr & "   Screens.MenuHover the long id of the target" & cr & "end mouseMove"
    set the lockMessages to tWas
    unlock screen
    Screens.LitSoon
@@ -1489,6 +1531,13 @@ command Screens.MenuFillSlot pSlot
    put sMenuRows[sMenuTop + pSlot - 1] into tRow
    put sMenuNow["items"][tRow]["label"] into tLabel
    put tLabel is not empty into tOn
+   -- s1-16: the box behind the line (none behind a grey line that is never lit, as "Are you sure?")
+   put sMenuSlots[pSlot]["box"] into tB
+   if tB is not empty then
+      set the name of tB to "ScreensMenuBox_" & tRow
+      set the uScreensLine of tB to tRow
+      set the visible of tB to tOn and sMenuNow["items"][tRow]["none"] is not true
+   end if
    put sMenuSlots[pSlot]["front"] into tB
    set the name of tB to "ScreensMenu_" & tRow
    set the uScreensLine of tB to tRow
@@ -2233,6 +2282,25 @@ function Screens.MenuScene
       put the short name of tC into tName
       put the rect of tC into tR
       switch
+         case tName is "ScreensBox" or tName begins with "ScreensMenuBox_"
+            -- s1-16: a box: its inside (see-through as its blend), then its edge as four thin rects
+            put Screens.SceneBox(tC) after tOut
+            break
+         case tName is "ScreensTitle" or tName is "ScreensHint"
+            if word 1 of tC is "button" then
+               put "text" & tab & tR & tab & Screens.RGB(the foregroundColor of tC) & ",255" & tab & tab & tab & the textSize of tC & tab & the textAlign of tC & tab & the label of tC & return after tOut
+            else
+               put empty into tPts
+               repeat for each line tPt in the points of tC
+                  if tPt is empty then
+                     put "- " after tPts
+                  else
+                     put tPt & space after tPts
+                  end if
+               end repeat
+               put "lines" & tab & the lineSize of tC & tab & Screens.RGB(the foregroundColor of tC) & ",255" & tab & tab & tab & word 1 to -1 of tPts & return after tOut
+            end if
+            break
          case tName is "ScreensVeil"
             put round((100 - the blendLevel of tC) * 255 / 100) into tA
             put "rect" & tab & tR & tab & Screens.RGB(the backgroundColor of tC) & comma & tA & return after tOut
@@ -2327,6 +2395,7 @@ function Screens.MenuControlAt pX, pY
       put the short name of tC into tName
       if tName begins with "ScreensBar" then return tC
       if word 1 of tC is "button" and tName begins with "ScreensMenu_" then return tC
+      if tName begins with "ScreensMenuBox_" then return tC
       if word 1 of tC is "image" and tName begins with "ScreensMenuPic_" and sMenuNow["picture mouseover"] is "on" then return tC
    end repeat
    return empty
@@ -2521,6 +2590,268 @@ command Screens.TellHost pSrc, pName
    if sMenuTarget is empty or sMenuMsg is empty or not exists(sMenuTarget) then exit Screens.TellHost
    dispatch sMenuMsg to sMenuTarget with pSrc, tNow["items"][pSrc]["id"], Screens.ItemPart(tNow["items"][pSrc], "do"), pName
 end Screens.TellHost
+
+-------------------------------------------------------------------- the frame: title, hint, boxes (s1-16)
+-- The pause screen of today, as a file: "title  PAUSED  size 26", "hint  ...  size 12", "box  0,16,0  edge 128,255,128 2  blend 10
+-- pad 30,14" (round it all; pad: beside, above / under), "line back  0,40,0  edge 128,255,128 1  wide 220  tall 52" (behind each
+-- line, as wide and tall as that at the least), "lit back  128,255,128  edge 128,255,128 1" (behind the lit line). "off" at the end:
+-- none. The title and the hint are in the menu's letters and colour, never lit.
+
+-- a box's parts from its line, what is not there as a new menu has it: ["fill"] ["edge"] ["width"] ["blend"] ["padh"] ["padv"]
+-- ["wide"] ["tall"] ["on"]; ["error"] true: a word it does not know
+function Screens.BoxParts pValue, pKey
+   local tA, tStart, tWord, tWant, tN
+   if pKey is not empty then
+      put Screens.NewMenu() into tStart
+      if pValue is not tStart[pKey] then put Screens.BoxParts(tStart[pKey], empty) into tA
+   end if
+   if tA is not an array then
+      put "0,0,0" into tA["fill"]
+      put empty into tA["edge"]
+      put 1 into tA["width"]
+      put 0 into tA["blend"]
+      put 0 into tA["padh"]
+      put 0 into tA["padv"]
+      put 0 into tA["wide"]
+      put 0 into tA["tall"]
+   end if
+   put true into tA["on"]
+   put Screens.OneSpace(pValue) into pValue
+   repeat while pValue contains (comma & space) or pValue contains (space & comma)
+      replace (comma & space) with comma in pValue
+      replace (space & comma) with comma in pValue
+   end repeat
+   repeat for each word tWord in pValue
+      switch
+         case tWant is "edge" and tWord is a color and the number of items of tWord is 3
+            put tWord into tA["edge"]
+            put "width" into tWant
+            break
+         case tWant is "width" and tWord is an integer
+            if tWord < 1 or tWord > kMenuLineMax then put true into tA["error"]
+            put tWord + 0 into tA["width"]
+            put empty into tWant
+            break
+         case tWant is "blend" or tWant is "wide" or tWant is "tall"
+            if tWord is not an integer or tWord < 0 or (tWant is "blend" and tWord > 100) or tWord > 2000 then put true into tA["error"]
+            put tWord + 0 into tA[tWant]
+            put empty into tWant
+            break
+         case tWant is "pad"
+            if the number of items of tWord is 1 then put tWord & comma & tWord into tWord
+            if the number of items of tWord is not 2 or item 1 of tWord is not an integer or item 2 of tWord is not an integer then
+               put true into tA["error"]
+            else
+               put item 1 of tWord + 0 into tA["padh"]
+               put item 2 of tWord + 0 into tA["padv"]
+            end if
+            put empty into tWant
+            break
+         case tWord is among the items of "edge,blend,pad,wide,tall"
+            put tWord into tWant
+            break
+         case tWord is "on" or tWord is "off"
+            put tWord is "on" into tA["on"]
+            put empty into tWant
+            break
+         case tWord is a color and the number of items of tWord is 3
+            put tWord into tA["fill"]
+            put empty into tWant
+            break
+         default
+            put true into tA["error"]
+      end switch
+   end repeat
+   if tWant is not empty and tWant is not "width" then put true into tA["error"]
+   return tA
+end Screens.BoxParts
+
+-- a box's line as kept (empty: a mistake)
+function Screens.BoxText pKey, pA
+   local tOut
+   if pA["error"] is true then return empty
+   put pA["fill"] into tOut
+   if pA["edge"] is not empty then put "  edge" && pA["edge"] && pA["width"] after tOut
+   if pKey is "box" then put "  blend" && pA["blend"] & "  pad" && pA["padh"] & comma & pA["padv"] after tOut
+   if pKey is "line back" then put "  wide" && pA["wide"] & "  tall" && pA["tall"] after tOut
+   if pKey is not "box" and pKey is not "line back" and pA["blend"] > 0 then put "  blend" && pA["blend"] after tOut
+   if not pA["on"] then put "  off" after tOut
+   return tOut
+end Screens.BoxText
+
+-- a title's or a hint's words, and its size (none given: pSize, the menu's)
+function Screens.FrameWords pValue
+   if word -2 of pValue is "size" and the number of words of pValue > 2 then return word 1 to -3 of pValue
+   return word 1 to -1 of pValue
+end Screens.FrameWords
+
+function Screens.FrameSize pValue, pSize
+   if word -2 of pValue is "size" and word -1 of pValue is an integer then return word -1 of pValue
+   return pSize
+end Screens.FrameSize
+
+-- the room the frame takes at this fit: ["top"] above the lines, ["bottom"] under them, ["side"] beside them, ["wide"] the
+-- least width of the block (a line's box, the title, the hint), ["titleh"] ["hinth"] ["titlesize"] ["hintsize"] ["gap"]
+-- ["backw"] ["backh"] ["padv"]
+command Screens.FrameRoom pFit, pTitle, pTitleSize, pHint, pHintSize, pBoxA, pBackA, pMeasure, pVector, pVec, pLine, pSpace
+   local tA, tPadV, tWas
+   put 0 into tA["side"]
+   put 0 into tPadV
+   if pBoxA["on"] then
+      put round(pBoxA["padh"] * pFit) into tA["side"]
+      put round(pBoxA["padv"] * pFit) into tPadV
+   end if
+   put tPadV into tA["padv"]
+   put max(2, round(10 * pFit)) into tA["gap"]
+   put 0 into tA["wide"]
+   put 0 into tA["titleh"]
+   put 0 into tA["hinth"]
+   if pBackA["on"] then
+      put round(pBackA["wide"] * pFit) into tA["backw"]
+      put round(pBackA["tall"] * pFit) into tA["backh"]
+      put tA["backw"] into tA["wide"]
+   end if
+   if pTitle is not empty then
+      put max(1, round(pTitleSize * pFit)) into tA["titlesize"]
+      put round(tA["titlesize"] * 1.5) into tA["titleh"]
+      -- the title and the hint may use the box's sides (the pause screen's hint is wider than its buttons)
+      put max(tA["wide"], Screens.FrameWidth(pTitle, tA["titlesize"], pMeasure, pVector, pVec, pLine, pSpace) - 2 * tA["side"]) into tA["wide"]
+   end if
+   if pHint is not empty then
+      put max(1, round(pHintSize * pFit)) into tA["hintsize"]
+      put round(tA["hintsize"] * 1.8) into tA["hinth"]
+      put max(tA["wide"], Screens.FrameWidth(pHint, tA["hintsize"], pMeasure, pVector, pVec, pLine, pSpace) - 2 * tA["side"]) into tA["wide"]
+   end if
+   put tPadV into tA["top"]
+   if pTitle is not empty then add tA["titleh"] + tA["gap"] to tA["top"]
+   put tPadV into tA["bottom"]
+   if pHint is not empty then put tA["gap"] + tA["hinth"] + tPadV div 2 into tA["bottom"]
+   return tA
+end Screens.FrameRoom
+
+function Screens.FrameWidth pText, pSize, pMeasure, pVector, pVec, pLine, pSpace
+   if pVector then return item 1 of Screens.VectorBox(pText, pSize, pVec, pLine, pSpace)
+   if pMeasure is empty then return 0
+   set the textSize of pMeasure to pSize
+   set the label of pMeasure to pText
+   return the formattedWidth of pMeasure
+end Screens.FrameWidth
+
+command Screens.FrameMake pG, pLeft, pTop, pWide, pDepth, pShow, pPitch, pRoom, pBoxA, pBackA, pTitle, pHint, pFont, pStyle, pMenu, pVector, pVec, pLine, pSpace
+   local tTop, tX, tY, s
+   put pTop - pRoom["top"] into tTop
+   if pBoxA["on"] then
+      Screens.BoxGraphic pG, "ScreensBox", pBoxA
+      set the rect of graphic "ScreensBox" of pG to pLeft - pRoom["side"], tTop, pLeft + pWide + pDepth + pRoom["side"], pTop + pShow * pPitch + pDepth + pRoom["bottom"]
+   end if
+   if pBackA["on"] then
+      put pLeft + (pWide - pRoom["backw"]) div 2 into tX
+      repeat with s = 1 to pShow
+         Screens.BoxGraphic pG, "ScreensMenuBox_s" & s, pBackA
+         put pTop + (s - 1) * pPitch + (pPitch - pRoom["backh"]) div 2 into tY
+         set the rect of graphic ("ScreensMenuBox_s" & s) of pG to tX, tY, tX + pRoom["backw"], tY + pRoom["backh"]
+         put the long id of graphic ("ScreensMenuBox_s" & s) of pG into sMenuSlots[s]["box"]
+      end repeat
+   end if
+   if pTitle is not empty then Screens.FrameText pG, "ScreensTitle", pTitle, pRoom["titlesize"], pLeft - pRoom["side"], tTop + pRoom["padv"], pWide + pDepth + 2 * pRoom["side"], pRoom["titleh"], pFont, pStyle, pMenu, pVector, pVec, pLine, pSpace
+   if pHint is not empty then Screens.FrameText pG, "ScreensHint", pHint, pRoom["hintsize"], pLeft - pRoom["side"], pTop + pShow * pPitch + pDepth + pRoom["gap"], pWide + pDepth + 2 * pRoom["side"], pRoom["hinth"], pFont, pStyle, pMenu, pVector, pVec, pLine, pSpace
+   Screens.ResetTemplates
+end Screens.FrameMake
+
+-- a box: its fill, its edge (none: no edge), see-through as its blend
+command Screens.BoxGraphic pG, pName, pA
+   reset the templateGraphic
+   set the style of the templateGraphic to "rectangle"
+   set the filled of the templateGraphic to true
+   set the opaque of the templateGraphic to true
+   set the traversalOn of the templateGraphic to false
+   create graphic pName in pG
+   Screens.BoxColours the long id of graphic pName of pG, pA
+   reset the templateGraphic
+end Screens.BoxGraphic
+
+command Screens.BoxColours pC, pA
+   set the backgroundColor of pC to pA["fill"]
+   if pA["edge"] is empty then
+      set the lineSize of pC to 0
+   else
+      set the lineSize of pC to pA["width"]
+      set the foregroundColor of pC to pA["edge"]
+   end if
+   set the blendLevel of pC to pA["blend"]
+end Screens.BoxColours
+
+-- a line's box, lit or not
+command Screens.BoxDress pC, pLit
+   local tA
+   if pLit then put Screens.BoxParts(sMenuNow["lit back"], "lit back") into tA
+   if not pLit or not tA["on"] then put Screens.BoxParts(sMenuNow["line back"], "line back") into tA
+   Screens.BoxColours pC, tA
+end Screens.BoxDress
+
+-- the title or the hint, centred over the block, in the menu's letters and colour
+command Screens.FrameText pG, pName, pText, pSize, pLeft, pTop, pWide, pTall, pFont, pStyle, pMenu, pVector, pVec, pLine, pSpace
+   local tBox, tAt, tY
+   if not pVector then
+      Screens.MenuWord pG, pName, pText, pFont, pStyle, "center", pMenu["color"]
+      put the result into tBox
+      set the textSize of tBox to pSize
+      set the rect of tBox to pLeft, pTop, pLeft + pWide, pTop + pTall
+      exit Screens.FrameText
+   end if
+   put Screens.VectorWord(pText, pSize, pVec, pLine, pSpace) into tBox
+   put pLeft + (pWide - tBox["width"]) div 2 into tAt
+   put pTop + (pTall - tBox["height"]) div 2 into tY
+   reset the templateGraphic
+   set the style of the templateGraphic to "polygon"
+   set the filled of the templateGraphic to false
+   set the lineSize of the templateGraphic to Screens.VectorLine(pVec, pLine)
+   set the capStyle of the templateGraphic to "round"
+   set the joinStyle of the templateGraphic to "round"
+   set the foregroundColor of the templateGraphic to pMenu["color"]
+   set the traversalOn of the templateGraphic to false
+   create graphic pName in pG
+   set the points of graphic pName of pG to Screens.VectorAt(tBox["front"], tAt, tY)
+   reset the templateGraphic
+end Screens.FrameText
+
+-- a box for a host that paints (Screens.MenuScene): its inside, then its edge as four thin rects
+function Screens.SceneBox pC
+   local tR, tOut, tA, tW, tE
+   put the rect of pC into tR
+   put round((100 - the blendLevel of pC) * 255 / 100) into tA
+   put "rect" & tab & tR & tab & Screens.RGB(the backgroundColor of pC) & comma & tA & return into tOut
+   put the lineSize of pC into tW
+   if tW < 1 then return tOut
+   put Screens.RGB(the foregroundColor of pC) & ",255" into tE
+   put "rect" & tab & item 1 of tR, item 2 of tR, item 3 of tR, item 2 of tR + tW & tab & tE & return after tOut
+   put "rect" & tab & item 1 of tR, item 4 of tR - tW, item 3 of tR, item 4 of tR & tab & tE & return after tOut
+   put "rect" & tab & item 1 of tR, item 2 of tR, item 1 of tR + tW, item 4 of tR & tab & tE & return after tOut
+   put "rect" & tab & item 3 of tR - tW, item 2 of tR, item 3 of tR, item 4 of tR & tab & tE & return after tOut
+   return tOut
+end Screens.SceneBox
+
+-- a host whose card has a script under the menu (a game's): the menu's group takes the mouse itself, the card hears nothing
+command Screens.MenuOwnMouse pOn
+   put pOn is true into sMenuOwnMouse
+end Screens.MenuOwnMouse
+
+-- a click in the group (Screens.MenuOwnMouse): its line is picked a moment later (the pick may take the group away)
+command Screens.MenuClick pControl
+   local tLine
+   put Screens.MenuMouseLine(pControl) into tLine
+   if tLine > 0 then send "Screens.PickMenu tLine" to me in 0 milliseconds
+end Screens.MenuClick
+
+-- a menu file by its name: the game's own (<pGame>_<pName>.txt), else ours (default_<pName>.txt), in GUI/Menus of a Data
+-- folder, the player's own first. Empty: none
+function Screens.MenuFile pName, pGame, pRoots
+   local tNames
+   if pGame is not empty then put "GUI/Menus/" & pGame & "_" & pName & ".txt" & return into tNames
+   put "GUI/Menus/default_" & pName & ".txt" after tNames
+   if pRoots is empty then put sMenuRoots into pRoots      -- the tests' own Data folders (Screens.MenuDataRoots)
+   return Screens.PageFile(tNames, empty, empty, empty, pRoots)
+end Screens.MenuFile
 
 -------------------------------------------------------------------- a name to type (s1-15)
 -- An item with "ask: name" is a box typed in place: a pick starts it (the line keeps the lit look, its "*" becomes the name and a
@@ -2868,6 +3199,8 @@ command Screens.MenuDress pLine, pLit
       put Screens.MenuEffect("glow", sMenuNow[tLook & "glow"]) into tGlow
    end if
    set the foregroundColor of button tBase of tG to tColor
+   -- s1-16: the box behind the line: the lit one's look when lit (and "lit back" is on)
+   if there is a graphic ("ScreensMenuBox_" & pLine) of tG then Screens.BoxDress the long id of graphic ("ScreensMenuBox_" & pLine) of tG, pLit and sMenuGrey[pLine] is not true
    -- "picture mouseover on": the lit line's picture wears the lit look's shadow and glow too
    if there is an image ("ScreensMenuPic_" & pLine) of tG then
       if pLit and sMenuNow["picture mouseover"] is "on" and sMenuGrey[pLine] is not true then
@@ -3334,6 +3667,18 @@ function Screens.MenuText pMenu
             put pMenu["style"] into tValue
             if tValue is empty then put "plain" into tValue
             break
+         case "title"
+         case "hint"
+         case "box"
+         case "line back"
+         case "lit back"
+            -- s1-16: written only when there is one (a file from before stays as it was)
+            put pMenu[tKey] into tValue
+            if tValue is empty or word -1 of tValue is "off" then
+               if pMenu["above"][tKey] is not empty then put pMenu["above"][tKey] after tOut
+               next repeat
+            end if
+            break
          default
             put pMenu[tKey] into tValue
       end switch
@@ -3576,6 +3921,20 @@ function Screens.MenuCheck pKey, pValue
          put tColor & "  size" && tSize into tOut
          if tOn is "off" then put "  off" after tOut
          return tOut
+      case "title"
+      case "hint"
+         -- s1-16: words, then a size if wanted: "PAUSED  size 26"
+         if pValue is empty then return empty
+         if word -2 of pValue is "size" and the number of words of pValue > 2 then
+            put word -1 of pValue into tSize
+            if not (tSize is an integer and tSize >= kMenuSizeMin and tSize <= kMenuSizeMax) then return empty
+            return word 1 to -3 of pValue & "  size" && (tSize + 0)
+         end if
+         return pValue
+      case "box"
+      case "line back"
+      case "lit back"
+         return Screens.BoxText(pKey, Screens.BoxParts(pValue, pKey))
       case "color"
       case "lit color"
          replace space with empty in pValue

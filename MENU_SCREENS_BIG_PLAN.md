@@ -117,6 +117,16 @@ small changes. These are made another way, straight from the originals; s1-09 is
 
 ## Done
 
+- **s1-16, games use these files** (15 Dec, built on `menu-files`, waits for the owner's look; his answers: add the missing parts so
+  it looks as today, EXIT asks first): menu files learn five lines, **title**, **hint**, **box** (round it all), **line back** and
+  **lit back** (behind each line, and the lit one's), in the builder, the painted scene (xRay) and the Maker (Menu tab, **Frame v**:
+  Title..., Hint..., the three boxes, As the pause screen, None; colours in the file). The Game Player's pause screen is now the file
+  `Data/GUI/Menus/default_pause.txt`: PAUSED, RESUME, EXIT in the dark box with the green edge, the lit one solid green, the hint;
+  compared with the old one in t108 (the box 285 wide instead of 280, RESUME 3 pixels lower). EXIT asks "Are you sure?"; Escape goes
+  back a page, then goes on; the mouse is the menu's (the game's card hears no click). The player's own file wins
+  (`Documents/Data/GUI/Menus/<Game>_pause.txt`, then `default_pause.txt`). No file, or the GAMES list already on the card: the old
+  pause screen. Installs copy the file (vibeinstall.py, LIB_PUBLIC `menu-files`). Tests t108 (player), t109 (Maker), t83 now asks
+  for no file. Not yet: the xt3d bench's pause screen (still the old one), the Python window.
 - **s1-15, a name to type** (15 Dec, built on `menu-name`, waits for the owner's look; his answers: 20 letters, spaces yes, typed
   in place): an item's column `ask: name` (`item  save  Save as *  ask: name  do: save game`) is a box typed in the line itself. A
   pick starts it: the line stays lit and shows the name and "_" where its `*` is (no `*`: after the words; none given yet: "...").

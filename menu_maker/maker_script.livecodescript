@@ -143,7 +143,7 @@ function Mk.UseScreens
       try
          put Screens.NewMenu() into tMenu
          -- the newest thing in it: an older copy has no such handler
-         if Screens.PageNames("a", "b", empty) is ("a/default_b_card.livecode" & return & "a/default_b_group.livecodescript") and Screens.MenuGrey(0) is false and tMenu["fade"] is not empty and tMenu["scrollbar"] is not empty and Screens.MenuName(0) is empty and tMenu["picture"] is "off" and Screens.MenuIsPainted() is among the words of "true false" and Screens.MenuPageOf() is an integer and Screens.ScriptHandler("a/b", "arrowKey") is "arrowKey.a.b" and Screens.MenuTyping() is an integer then
+         if Screens.PageNames("a", "b", empty) is ("a/default_b_card.livecode" & return & "a/default_b_group.livecodescript") and Screens.MenuGrey(0) is false and tMenu["fade"] is not empty and tMenu["scrollbar"] is not empty and Screens.MenuName(0) is empty and tMenu["picture"] is "off" and Screens.MenuIsPainted() is among the words of "true false" and Screens.MenuPageOf() is an integer and Screens.ScriptHandler("a/b", "arrowKey") is "arrowKey.a.b" and Screens.MenuTyping() is an integer and Screens.MenuFile("x", empty, "/nowhere") is empty and Screens.FrameWords("A  size 9") is "A" then
             Screens.MenuScriptsRun false       -- nothing an item does happens here (s1-14: its script never runs)
             return empty
          end if
@@ -337,6 +337,7 @@ command Mk.AddNew
    if "pictures" is not among the items of the uMakerParts of me then Mk.AddPictures
    if "script" is not among the items of the uMakerParts of me then Mk.AddScript
    if "scriptadd" is not among the items of the uMakerParts of me then Mk.AddScriptAdd
+   if "frame" is not among the items of the uMakerParts of me then Mk.AddFrame
    -- the About words are the script's, not the layout: always this script's own
    if there is a field "AboutText" of card "About" of me then
       if the text of field "AboutText" of card "About" of me is not Mk.AboutWords() then set the text of field "AboutText" of card "About" of me to Mk.AboutWords()
@@ -632,6 +633,39 @@ command Mk.AddScrollBar
    end if
    Mk.PartDone "scrollbar"
 end Mk.AddScrollBar
+
+-- s1-16: the frame (title, hint, boxes), on the free row under Scroll bar
+command Mk.AddFrame
+   local tWas, tG
+   put the long id of card "Maker" of me into tG
+   if there is a group "Menu_Properties_Group" of tG then
+      set the defaultStack to the short name of me
+      lock screen
+      put the lockMessages into tWas
+      set the lockMessages to true
+      put the long id of group "Menu_Properties_Group" of tG into tG
+      Mk.Template "field"
+      set the opaque of the templateField to false
+      set the showBorder of the templateField to false
+      set the lockText of the templateField to true
+      set the traversalOn of the templateField to false
+      set the textColor of the templateField to kDim
+      set the textAlign of the templateField to "right"
+      create field "L_Frame" in tG
+      set the rect of field "L_Frame" of tG to 14, 540, 94, 564
+      set the text of field "L_Frame" of tG to "Frame"
+      Mk.Template "button"
+      create button "Frame" in tG
+      set the rect of button "Frame" of tG to 100, 540, 250, 564
+      set the label of button "Frame" of tG to "None  v"
+      set the toolTip of button "Frame" of tG to "A title above the lines, a hint under them, a box round it all, a box behind each line (the pause screen's look)"
+      reset the templateField
+      reset the templateButton
+      set the lockMessages to tWas
+      unlock screen
+   end if
+   Mk.PartDone "frame"
+end Mk.AddFrame
 
 -- pictures beside the lines (s1-10): right of Scroll bar's On, which was free
 command Mk.AddPictures
@@ -1322,6 +1356,107 @@ function Mk.Menu
    return sMenu
 end Mk.Menu
 
+-------------------------------------------------------------------- the frame: title, hint, boxes (s1-16)
+
+constant kFrameBoxes = "box|Box round it all,line back|A box behind each line,lit back|The lit line's box"
+
+function Mk.FrameMenu
+   local tOut, tPair
+   put Mk.Tick(sMenu["title"] is not empty) & "Title..." & return & Mk.Tick(sMenu["hint"] is not empty) & "Hint..." & return & "-" into tOut
+   set the itemDelimiter to comma
+   repeat for each item tPair in kFrameBoxes
+      set the itemDelimiter to "|"
+      put return & Mk.Tick(Mk.FrameOn(item 1 of tPair)) & item 2 of tPair after tOut
+      set the itemDelimiter to comma
+   end repeat
+   put return & "-" & return & "As the pause screen" & return & "None" after tOut
+   return tOut
+end Mk.FrameMenu
+
+function Mk.FrameOn pKey
+   local tA
+   put Screens.BoxParts(sMenu[pKey], pKey) into tA
+   return tA["on"] is true
+end Mk.FrameOn
+
+command Mk.FramePick pItem
+   local tPair, tKey, tA, tPause, tWords
+   switch pItem
+      case "Title..."
+      case "Hint..."
+         put toLower(word 1 of pItem) into tKey
+         put char 1 to -4 of pItem into tWords
+         ask tWords & " (empty: none). A size if wanted at the end: size 26" with sMenu[tKey]
+         if it is empty and the result is "cancel" then exit Mk.FramePick
+         Mk.FrameText tKey, it
+         exit Mk.FramePick
+      case "As the pause screen"
+         -- the five lines of our pause screen's file (LIB_SCREENS/Data/GUI/Menus/default_pause.txt)
+         set the itemDelimiter to "/"
+         put Screens.LoadMenu(item 1 to -2 of Mk.Folder() & "/Data/GUI/Menus/default_pause.txt") into tPause
+         if tPause["error"] is not empty then put Screens.NewMenu() into tPause
+         set the itemDelimiter to comma
+         repeat for each item tKey in "title,hint,box,line back,lit back"
+            put tPause[tKey] into sMenu[tKey]
+         end repeat
+         put "The pause screen's frame: title, hint, a box round it all, a box behind each line" into sSay
+         Mk.Show
+         exit Mk.FramePick
+      case "None"
+         put empty into sMenu["title"]
+         put empty into sMenu["hint"]
+         repeat for each item tKey in "box,line back,lit back"
+            put Screens.BoxParts(sMenu[tKey], tKey) into tA
+            put false into tA["on"]
+            put Screens.BoxText(tKey, tA) into sMenu[tKey]
+         end repeat
+         put "No frame" into sSay
+         Mk.Show
+         exit Mk.FramePick
+   end switch
+   set the itemDelimiter to comma
+   repeat for each item tPair in kFrameBoxes
+      set the itemDelimiter to "|"
+      if item 2 of tPair is pItem then put item 1 of tPair into tKey
+      set the itemDelimiter to comma
+   end repeat
+   if tKey is empty then exit Mk.FramePick
+   put Screens.BoxParts(sMenu[tKey], tKey) into tA
+   put not tA["on"] into tA["on"]
+   put Screens.BoxText(tKey, tA) into sMenu[tKey]
+   put pItem & ":" && word -1 of sMenu[tKey] into sSay
+   if tA["on"] then put pItem & ": on (its colours are in the menu file:" && sMenu[tKey] & ")" into sSay
+   Mk.Show
+end Mk.FramePick
+
+-- the title or the hint's words (empty: none)
+command Mk.FrameText pKey, pText
+   local tValue
+   if word 1 to -1 of pText is empty then
+      put empty into sMenu[pKey]
+   else
+      put Screens.MenuCheck(pKey, pText) into tValue
+      if tValue is empty then
+         put "Not a" && pKey & ":" && pText into sSay
+         Mk.ShowStatus
+         exit Mk.FrameText
+      end if
+      put tValue into sMenu[pKey]
+   end if
+   put empty into sSay
+   Mk.Show
+end Mk.FrameText
+
+-- the Frame button's words: what there is
+function Mk.FrameLabel
+   local tOut
+   if sMenu["title"] is not empty then put "Title, " after tOut
+   if sMenu["hint"] is not empty then put "Hint, " after tOut
+   if Mk.FrameOn("box") or Mk.FrameOn("line back") then put "Boxes, " after tOut
+   if tOut is empty then return "None  v"
+   return char 1 to -3 of tOut & "  v"
+end Mk.FrameLabel
+
 command Mk.Use pMenu, pFile
    -- a box still being typed in would put its value into the new one
    if there is a card "Maker" of me and the short name of this card of me is "Maker" then focus on nothing
@@ -1543,6 +1678,7 @@ command Mk.Show
    Mk.ShowLetters
    Mk.PutField "Font", sMenu["font"]
    Mk.PutField "Size", sMenu["size"]
+   if there is a button "Frame" of sC then set the label of button "Frame" of sC to Mk.FrameLabel()
    Mk.PutField "Height", Screens.MenuPitch(sMenu)
    Mk.Light "HeightFixed", sMenu["height"] is not "auto"
    if sMenu["height"] is "auto" then
@@ -2479,6 +2615,9 @@ on mouseUp pButton
       case "Pictures"
          Mk.Popup "picture", Mk.PictureMenu(), "Pictures"
          break
+      case "Frame"
+         Mk.Popup "frame", Mk.FrameMenu(), "Frame"
+         break
       case "There_no"
          Mk.There false
          break
@@ -3131,6 +3270,10 @@ command Mk.Picked pFor, pItem
       replace "!c" with empty in pItem
       replace "!n" with empty in pItem
       Mk.PicturePick pItem
+   else if pFor is "frame" then
+      replace "!c" with empty in pItem
+      replace "!n" with empty in pItem
+      Mk.FramePick pItem
    else if pFor is "scriptadd" then
       replace "!c" with empty in pItem
       replace "!n" with empty in pItem
