@@ -95,7 +95,7 @@ small changes. These are made another way, straight from the originals; s1-09 is
   file" in the Needs menu (found by its name, or a file chosen; the owner moved it there, 14 Dec). Still to do here: the pages themselves (the old Options card,
   TemplateOptions in the owner's keepsake, is the first look), shown in the game's window over the game as the glow panel is,
   and in the xRay bench. Controls has a window today (LIB_INPUT's), used until its page exists.
-  **Built 16 Dec (branch `option-pages`, waits for the owner's look).** The owner chose text pages + groups: a page is a menu
+  **Built 16 Dec, MERGED 16 Dec night. Controls page = s1-26, built 16 Dec night on `controls-page` (`default_keybind_editor_page.txt`: a line a key, Return then the key; LIB_INPUT).** The owner chose text pages + groups: a page is a menu
   file (`default_screen_options_page.txt`, `default_sound_options_page.txt` in Data/GUI) drawn over the menu in its look, lines
   `set: <setting>` stepped with Left / Right (full screen, window size, glow on / amount / size / this game only, hiding = the
   host's cull mode; music, effects), kept through LIB_CONFIG; a game's own `_group.livecodescript` page too. Rows: "all of the

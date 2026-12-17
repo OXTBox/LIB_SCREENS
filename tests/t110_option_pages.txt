@@ -101,11 +101,12 @@ try
    wait 50 milliseconds with messages
    Screens.SetVolume the long id of stack "T109", "music", 100
    get Screens.MenuKey("escape")
-   ---------------------------------------------------------------- Controls: no page file, the host hears it
+   ---------------------------------------------------------------- Controls: its page (s1-26); a host with no keys: one grey line
    put empty into gT109Said
    Screens.PickMenu 4
    wait 50 milliseconds with messages
-   put ck("Controls with no page file: the host hears the pick", gT109Said & "/" & Screens.PageDepth(), "4,controls,controls/0") & return after tLog
+   put ck("Controls: its page, the host hears nothing", gT109Said & "/" & Screens.PageDepth() & "/" & T109.Words(), "/1/This game's keys can't be changed,Reset to the game's keys,BACK") & return after tLog
+   get Screens.MenuKey("escape")
    ---------------------------------------------------------------- grey: no hiding in this game
    put empty into gT109Has
    Screens.PickMenu 2

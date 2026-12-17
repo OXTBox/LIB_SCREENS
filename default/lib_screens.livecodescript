@@ -205,6 +205,12 @@ script "LIB_SCREENS"
 ##   Screens.SettingsLive pOn                 false (the Maker): steps change only what shows, nothing real
 ##   Screens.SettingWords(pKey)               the words a setting shows now; Screens.PageDepth() 0: no page over the menu
 ##   Screens.MenuLook(pKey)                   a line of the menu that shows, as drawn (a page: the look it wears)
+## LINES OF KEYS (s1-26, the Controls page GUI/Keybind_Editor/default_keybind_editor_page.txt): "each: control  bind: controls"
+##   a line for each name the host's list gives ("control"), showing the words the host answers to "Screens.Setting"
+##   "controls:<name>", 0 ("Jump   < Space, W >"). Return or a click: the line says "press a key"; the next key goes to the host,
+##   "Screens.Bind" "controls:<name>", pKey (rawKeyDown's number; the result: what went wrong, empty = done); Escape keeps the
+##   old. Every line is drawn again after (a key on two lines). Left / Right do nothing there; the Maker binds nothing.
+##   Screens.BindRow() the row waiting for a key (0: none)
 ##
 ## The host keeps its own meaning for each item (the Game Player: RESUME goes on, EXIT closes).
 ## Every control's name begins with "Screens"; none takes the keyboard (traversalOn false), so
@@ -1020,6 +1026,8 @@ constant kScriptMsgs = "menuPick,mouseEnter,mouseLeave,arrowKey"   -- the messag
 local sMenuOwnMouse                               -- s1-16: true: the menu's group takes the mouse itself (the Game Player)
 local sPages              -- s1-17: [n] the menus under the page shown: ["menu"] ["lit"] ["top"] ["page"] ["trail"] ["src"] ...
 local sPageGame, sSetDead, sSetPretend, sPageGroup, sPageOwn   -- the game whose pages come first; true: settings only shown (the Maker)
+local sBindRow, sBindKey, sBindTime   -- s1-26: the row waiting for a key (0: none), its "kind:name", when it began
+constant kBindWait = "press a key  (Escape: keep)"
 constant kVolumePage = "0,10,20,30,40,50,60,70,80,90,100"
 constant kSettingsHere = "fullscreen,window size,music,effects,glow,glow amount,glow size,glow lines,glow wipe,glow this game"
 local sMenuTyping, sMenuTyped, sMenuNames, sMenuNamesFor   -- s1-15: the item line a name is typed in (0: none), the name so far,
@@ -1090,6 +1098,7 @@ function Screens.MenuNotes
 end Screens.MenuNotes
 
 command Screens.ClearMenu pCard
+   put 0 into sBindRow
    Screens.DropMenu pCard
    put empty into sMenuCard
    put empty into sMenuRows
@@ -1133,6 +1142,7 @@ command Screens.BuildMenu pMenu, pCard, pRect, pBack
    local tPicSide, tPicW0, tPicH0, tPicW, tPicH, tTextW, tTextL, tTextDy, tTextPitch, tFile
    local tTitle, tTitleSize0, tHint, tHintSize0, tBoxA, tBackA, tRoom
    put empty into sMenuNotes
+   put 0 into sBindRow
    if pCard is empty or not exists(pCard) then exit Screens.BuildMenu
    -- s1-17: another menu from outside while a page is over the menu (the Maker redraws at every change): the pages go, the new
    -- menu shows from its first page (a page's own redraw, or the menu under it coming back, is this library's: sPageOwn)
@@ -2076,6 +2086,13 @@ function Screens.MenuFillLists pMenu
          put tName into sMenuName[tN]
          put tPic into sMenuPic[tN]
          if tPic is empty then put Screens.ItemPart(tItem, "picture") into sMenuPic[tN]
+         -- s1-26: a line of keys shows them ("Jump   < Space, W >"), measured with the longer of them and "press a key"
+         if Screens.ItemPart(tItem, "bind") is not empty then
+            put Screens.BindWords(Screens.ItemPart(tItem, "bind"), tName) into tPic
+            if the number of chars of tPic < the number of chars of kBindWait then put kBindWait into tPic
+            put Screens.SetLabel(tOut["items"][tN]["label"], tPic) into tOut["items"][tN]["measure"]
+            put Screens.SetLabel(tOut["items"][tN]["label"], Screens.BindWords(Screens.ItemPart(tItem, "bind"), tName)) into tOut["items"][tN]["label"]
+         end if
          -- only the first line keeps what was written above the item in the file
          if tLabel is not empty then put empty into tItem["above"]
       end repeat
@@ -2524,6 +2541,8 @@ function Screens.MenuKey pKey
    end switch
    -- s1-17: a group page takes every key; Escape closes it
    if Screens.PageGroupShown() then return Screens.PageGroupKey(pKey)
+   -- s1-26: a line waits for its new key: every key is that line's (Escape: keep the old)
+   if sBindRow is an integer and sBindRow > 0 then return Screens.BindKey(pKey)
    -- s1-15: while a name is typed every other key is the name's, never the game's
    if sMenuTyping is an integer and sMenuTyping > 0 then return Screens.NameKey(pKey)
    -- Escape: back one page, or out of "Are you sure?" (s1-13); on the first page it is the host's
@@ -2606,6 +2625,11 @@ command Screens.TellPick pLine
    if tSrc is 0 then exit Screens.TellPick
    if Screens.ItemPart(sMenuOrig["items"][tSrc], "ask") is "name" then
       Screens.NameStart tSrc
+      exit Screens.TellPick
+   end if
+   -- s1-26: a line of keys waits for the new key
+   if Screens.ItemPart(sMenuOrig["items"][tSrc], "bind") is not empty and sMenuName[pLine] is not empty then
+      Screens.BindStart pLine
       exit Screens.TellPick
    end if
    -- s1-17: a setting's line steps on; an option page opens over the menu (no file: the host hears it as before)
@@ -4767,3 +4791,63 @@ command Screens.SettingsShow
    end repeat
    unlock screen
 end Screens.SettingsShow
+
+-------------------------------------------------- lines of keys (s1-26, the Controls page)
+-- "each: control  bind: controls": a line for each of the host's names, showing its keys; Return or a click waits for a key,
+-- the next key is the line's (the host binds it), Escape keeps the old. Left / Right do nothing on such a line.
+-- The host: function <list>("control") the names; "Screens.Setting" "controls:<name>", 0 the words shown;
+-- "Screens.Bind" "controls:<name>", pKey (rawKeyDown's number): bind it, the result is what went wrong (empty: done).
+
+-- the words a line of keys shows: the host's answer ("-": nobody answers)
+function Screens.BindWords pKind, pName
+   return Screens.HostSetting(pKind & ":" & pName, 0)
+end Screens.BindWords
+
+-- the row waiting for a key now (0: none)
+function Screens.BindRow
+   if sBindRow is an integer then return sBindRow
+   return 0
+end Screens.BindRow
+
+command Screens.BindStart pLine
+   local tSrc, s
+   put Screens.MenuSource(pLine) into tSrc
+   if tSrc < 1 then exit Screens.BindStart
+   put pLine into sBindRow
+   put Screens.ItemPart(sMenuOrig["items"][tSrc], "bind") & ":" & sMenuName[pLine] into sBindKey
+   put the milliseconds into sBindTime
+   put Screens.SetLabel(sMenuName[pLine], kBindWait) into sMenuNow["items"][pLine]["label"]
+   put Screens.MenuSlotOf(pLine) into s
+   if s > 0 then
+      lock screen
+      Screens.MenuFillSlot s
+      Screens.MenuDress pLine, pLine is sMenuLit
+      unlock screen
+   end if
+end Screens.BindStart
+
+-- a key while a line waits: Escape keeps the old keys; the Return that started it, held down, is not the new key
+function Screens.BindKey pKey
+   local tKey, tLit, tErr, tWhy
+   if pKey is "wheelup" or pKey is "wheeldown" then return true
+   if (pKey is 65293 or pKey is 65421) and the milliseconds - sBindTime < 400 then return true
+   put sBindKey into tKey
+   put sMenuLit into tLit
+   put 0 into sBindRow
+   if pKey is not 65307 and pKey is not "escape" and sSetDead is not true and sMenuTarget is not empty and exists(sMenuTarget) then
+      try
+         dispatch "Screens.Bind" to sMenuTarget with tKey, pKey
+         if it is "handled" then put the result into tWhy
+      catch tErr
+         put "The key for" && tKey && "went wrong:" && line 1 of tErr into tWhy
+      end try
+   end if
+   -- every line again: one key may now be on two lines, and the box grows to the widest
+   put true into sPageOwn
+   Screens.BuildMenu sMenuOrig, sMenuCard, sMenuRect, sMenuBackArg
+   put false into sPageOwn
+   if tWhy is not empty then put tWhy & return after sMenuNotes
+   if tLit is an integer and tLit > 0 then Screens.LightMenu tLit
+   return true
+end Screens.BindKey
+
