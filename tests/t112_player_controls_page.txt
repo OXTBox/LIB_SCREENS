@@ -50,6 +50,13 @@ try
    ---------------------------------------------------------------- Escape, CONTROLS: the page
    dispatch "rawKeyDown" to tC with 65307
    dispatch "Player.StopTimer" to tS
+   ---------------------------------------------------------------- the AI note box over the pause menu keeps its keys (owner, 16 Dec)
+   create field "GameNote" in card 1 of stack "Play T112"
+   dispatch "rawKeyDown" to tC with 65364
+   dispatch "rawKeyDown" to tC with 65293
+   wait 50 milliseconds with messages
+   put ck("note box open: Down and Return are the box's, the menu keeps RESUME", Screens.MenuLitWords() & "/" & Screens.PageDepth() & "/" & bPaused, "RESUME/0/true") & return after tLog
+   delete field "GameNote" of card 1 of stack "Play T112"
    repeat 3 times
       dispatch "rawKeyDown" to tC with 65364
    end repeat
