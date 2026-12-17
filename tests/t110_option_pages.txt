@@ -30,7 +30,7 @@ try
    Screens.MenuDataRoots tP & "Data"
    Screens.PageGame empty
    Screens.GlowGame empty
-   put "hiding" into gT109Has
+   put "hiding,window" into gT109Has
    Screens.ClearMenu tC
    Screens.MenuHost the long id of stack "T109", "T109.Pick", "T109.Has"
    Screens.BuildMenu tA, tC, empty, "0,0,0"
@@ -42,9 +42,9 @@ try
    wait 50 milliseconds with messages
    put ck("Screen opens its page over the menu; the host hears no pick", Screens.PageDepth() & "/" & gT109Said & "/" & gT109Paged, "1//page:SCREEN") & return after tLog
    put ck("the page's lines show their values", item 1 to 3 of T109.Words(), "Full screen   < OFF >,Window size   < " & Screens.SettingWords("window size") & " >,Glow   < " & Screens.SettingWords("glow") & " >") & return after tLog
-   put ck("the last lines: hiding (the host's), BACK", item -2 to -1 of T109.Words(), "Hiding   < Off >,BACK") & return after tLog
+   put ck("the last lines: hiding (the host's), antialias / effects (no answer here), BACK", item -4 to -1 of T109.Words(), "Hiding   < Off >,Antialias   < - >,Effects   < - >,BACK") & return after tLog
    put ck("its first line is lit; it wears the menu's look (colour)", T109.Lit() & "/" & Screens.MenuLook("color"), "Full screen   < OFF >/10,200,30") & return after tLog
-   put ck("its own look line wins (lines 8): all 8 lines show", Screens.MenuLook("lines") & "/" & Screens.MenuRows(), "8/8") & return after tLog
+   put ck("its own look line wins (lines 10): all 10 lines show", Screens.MenuLook("lines") & "/" & Screens.MenuRows(), "10/10") & return after tLog
    get Screens.MenuKey("down")
    get Screens.MenuKey("down")
    put Screens.SettingRaw("glow") into tWas
@@ -60,6 +60,7 @@ try
    put ck("Left: back", Screens.SettingRaw("glow amount"), tWas) & return after tLog
    get Screens.MenuKey("end")
    get Screens.MenuKey("up")
+   put ck("antialias, effects: grey where the host has none", T109.Lit(), "Hiding   < Off >") & return after tLog
    put ck("the host's setting: Hiding lit, Right asks the host", T109.Lit() & "/" & Screens.MenuKey("right") & "/" & T109.Lit() & "/" & gT109Changed, "Hiding   < Off >/true/Hiding   < Back Faces >/hiding=Back Faces") & return after tLog
    put ck("Return steps it on too", Screens.MenuKey("return") & "/" & T109.WaitLit(), "true/Hiding   < Whole Objects >") & return after tLog
    ---------------------------------------------------------------- back
@@ -109,9 +110,9 @@ try
    put empty into gT109Has
    Screens.PickMenu 2
    wait 50 milliseconds with messages
-   put ck("Hiding is grey where the game has none", Screens.MenuCanLight(7) & "/" & Screens.MenuCanLight(1), "false/true") & return after tLog
+   put ck("Hiding grey where the game has none; Full screen where the window is not the game's (needs: window)", Screens.MenuCanLight(7) & "/" & Screens.MenuCanLight(1) & "/" & Screens.MenuCanLight(3), "false/false/true") & return after tLog
    get Screens.MenuKey("escape")
-   put "hiding" into gT109Has
+   put "hiding,window" into gT109Has
    ---------------------------------------------------------------- the Maker: settings only shown
    Screens.SettingsLive false
    Screens.PickMenu 2

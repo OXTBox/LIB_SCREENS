@@ -1,5 +1,5 @@
 -- LIB_SCREENS s1-17 (16 Dec 2026): the Screen page in the real Game Player (game_player.livecodescript + the xt3d engine library):
--- a pause file with SCREEN (Data/Default/MyGame/Screens/Options_Example.txt as the player's own default_pause.txt), Escape,
+-- our pause file (SCREEN, SOUND, CONTROLS since 16 Dec) as the player's own default_pause.txt, Escape,
 -- SCREEN opens the page, Hiding is the engine's (Cull.*) and is kept, Escape comes back, Escape again goes on.
 -- Run: python3 -I ~/projects/OXT-BEYOND/tests/oxt_headless.py --engine both ~/projects/LIB_SCREENS/tests/t111_player_option_pages.txt
 local tP, tS, tC, tGame, tOut, tWas, tErr
@@ -28,7 +28,7 @@ try
    if there is not a folder (tOut & "/Data") then create folder (tOut & "/Data")
    if there is not a folder (tOut & "/Data/GUI") then create folder (tOut & "/Data/GUI")
    if there is not a folder (tOut & "/Data/GUI/Menus") then create folder (tOut & "/Data/GUI/Menus")
-   put url ("binfile:" & tP & "LIB_SCREENS/Data/Default/MyGame/Screens/Options_Example.txt") into url ("binfile:" & tOut & "/Data/GUI/Menus/default_pause.txt")
+   put url ("binfile:" & tP & "LIB_SCREENS/Data/GUI/Menus/default_pause.txt") into url ("binfile:" & tOut & "/Data/GUI/Menus/default_pause.txt")
    start using stack (tP & "LIB_LOADING_SCREEN/livecode/lib_loading.livecodescript")
    start using stack (tP & "LIB_CONFIG/livecode/lib_config.livecodescript")
    Config.UseFolder tOut & "/config"
@@ -54,6 +54,21 @@ try
    put ck("Right on Hiding: the engine's default and mode, kept", Screens.MenuLitWords() & "/" & Cull.Default() & "/" & Cull.Mode() & "/" & Config.Get("screens", "hiding"), "Hiding   < Back Faces >/1/1/1") & return after tLog
    dispatch "rawKeyDown" to tC with 65361
    put ck("Left: back to Off", Cull.Default() & "/" & Config.Get("screens", "hiding"), "0/0") & return after tLog
+   ---------------------------------------------------------------- Antialias and Effects (the owner, 16 Dec: off for speed)
+   dispatch function "Player.Graphic" to tS with 1      -- a line of the view (drawn by the timer, stopped here)
+   dispatch "rawKeyDown" to tC with 65364
+   put ck("Antialias: on, the view's lines smoothed", Screens.MenuLitWords() & "/" & (the antialiased of graphic "VB_1" of tS), "Antialias   < ON >/true") & return after tLog
+   dispatch "rawKeyDown" to tC with 65363
+   put ck("Right: off, every line of the view, kept", Screens.MenuLitWords() & "/" & (the antialiased of graphic "VB_1" of tS) & "/" & Config.Get("screens", "antialias"), "Antialias   < OFF >/false/false") & return after tLog
+   dispatch "rawKeyDown" to tC with 65364
+   dispatch "rawKeyDown" to tC with 65293
+   wait 50 milliseconds with messages
+   put ck("Effects: a click turns them off, kept", Screens.MenuLitWords() & "/" & Config.Get("screens", "visual"), "Effects   < OFF >/false") & return after tLog
+   dispatch "rawKeyDown" to tC with 65293
+   wait 50 milliseconds with messages
+   dispatch "rawKeyDown" to tC with 65362
+   dispatch "rawKeyDown" to tC with 65363
+   put ck("both on again (Return again, Right on Antialias)", Config.Get("screens", "visual") & "/" & Config.Get("screens", "antialias") & "/" & (the antialiased of graphic "VB_1" of tS), "true/true/true") & return after tLog
    ---------------------------------------------------------------- glow from the page reaches the game's glow
    dispatch "rawKeyDown" to tC with 65360
    dispatch "rawKeyDown" to tC with 65364
