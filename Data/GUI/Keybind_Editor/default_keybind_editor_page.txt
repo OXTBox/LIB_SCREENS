@@ -8,5 +8,5 @@ title        CONTROLS
 hint         Return: press a new key, Escape goes back
 lines        10
 item         control             *                   each: control  bind: controls  empty: This game's keys can't be changed
-item         reset               Reset to the game's keys          do: controls reset
+item         reset               Reset to the game's keys          do: controls reset  needs: controls  ask: yes
 item         back                BACK                do: back

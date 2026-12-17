@@ -31,7 +31,7 @@ try
    put url ("binfile:" & tP & "LIB_SCREENS/Data/GUI/Menus/default_pause.txt") into url ("binfile:" & tOut & "/Data/GUI/Menus/default_pause.txt")
    put "input" & tab & "1" & lf & "jump" & tab & "button" & tab & "Jump" & tab & "key:Space" & lf & \
          "fire" & tab & "button" & tab & "Fire" & tab & "key:F|mouse:1" & lf & \
-         "move_x" & tab & "axis" & tab & "Move left / right" & tab & "key:A|key:Left" & tab & "key:D|key:Right" & tab & "pad:LX" & lf \
+         "move_x" & tab & "axis" & tab & "Move left / Move right" & tab & "key:A|key:Left" & tab & "key:D|key:Right" & tab & "pad:LX" & lf \
          into url ("binfile:" & tOut & "/game/Vibecode3D_Play_T112.input.txt")
    put "on Game.OnStart" & cr & "end Game.OnStart" into url ("binfile:" & tOut & "/game/Vibecode3D_Play_T112.livecodescript")
    delete file (tOut & "/profiles/Default/T112.txt")
@@ -79,6 +79,15 @@ try
    wait 400 milliseconds
    dispatch "rawKeyDown" to tC with 65307
    put ck("Escape while waiting: the old key, still on the page", Screens.BindRow() & "/" & Screens.PageDepth() & "/" & Screens.MenuLitWords() & "/" & Input.Bindings("jump"), "0/1/Jump   < G >/key:G") & return after tLog
+   ---------------------------------------------------------------- a click on another line while one waits: the first shows its keys again
+   dispatch "rawKeyDown" to tC with 65293
+   wait 50 milliseconds with messages
+   Screens.PickMenu 2
+   wait 50 milliseconds with messages
+   put ck("a click on Fire while Jump waits: Fire waits, Jump shows its key", Screens.BindRow() & "|" & T112.Line(1) & "|" & T112.Line(2), "2|Jump   < G >|Fire   < press a key  (Escape: keep) >") & return after tLog
+   dispatch "rawKeyDown" to tC with 65307
+   put ck("Escape: Fire lit, unchanged", Screens.BindRow() & "|" & Screens.MenuLitWords(), "0|Fire   < F, Left Mouse >") & return after tLog
+   dispatch "rawKeyDown" to tC with 65362
    ---------------------------------------------------------------- a key on two lines says so
    dispatch "rawKeyDown" to tC with 65364
    dispatch "rawKeyDown" to tC with 65293
@@ -97,6 +106,10 @@ try
    dispatch "rawKeyDown" to tC with 65364
    dispatch "rawKeyDown" to tC with 65364
    put ck("Reset lit", Screens.MenuLitWords(), "Reset to the game's keys") & return after tLog
+   dispatch "rawKeyDown" to tC with 65293
+   wait 50 milliseconds with messages
+   put ck("Reset asks first, No lit, nothing changed yet", Screens.MenuLitWords() & "/" & Input.Bindings("jump"), "No/key:G") & return after tLog
+   dispatch "rawKeyDown" to tC with 65364
    dispatch "rawKeyDown" to tC with 65293
    wait 50 milliseconds with messages
    put ck("Reset: the game's keys again, still on the page, Reset lit", T112.Line(1) & "|" & T112.Line(2) & "|" & T112.Line(3) & "/" & Screens.PageDepth() & "/" & Screens.MenuLitWords(), \

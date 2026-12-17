@@ -4813,6 +4813,14 @@ command Screens.BindStart pLine
    local tSrc, s
    put Screens.MenuSource(pLine) into tSrc
    if tSrc < 1 then exit Screens.BindStart
+   -- another line was waiting (a click on this one): it shows its keys again
+   if sBindRow is an integer and sBindRow > 0 then
+      put 0 into sBindRow
+      put true into sPageOwn
+      Screens.BuildMenu sMenuOrig, sMenuCard, sMenuRect, sMenuBackArg
+      put false into sPageOwn
+      Screens.LightMenu pLine
+   end if
    put pLine into sBindRow
    put Screens.ItemPart(sMenuOrig["items"][tSrc], "bind") & ":" & sMenuName[pLine] into sBindKey
    put the milliseconds into sBindTime
@@ -4832,7 +4840,7 @@ function Screens.BindKey pKey
    if pKey is "wheelup" or pKey is "wheeldown" then return true
    if (pKey is 65293 or pKey is 65421) and the milliseconds - sBindTime < 400 then return true
    put sBindKey into tKey
-   put sMenuLit into tLit
+   put sBindRow into tLit                 -- the line that was waiting is lit again after
    put 0 into sBindRow
    if pKey is not 65307 and pKey is not "escape" and sSetDead is not true and sMenuTarget is not empty and exists(sMenuTarget) then
       try
