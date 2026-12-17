@@ -184,6 +184,26 @@ script "LIB_SCREENS"
 ## first). A player's own Documents/Data/GUI/Menus/<Game>_pause.txt or default_pause.txt wins. No file, or a menu already on the
 ## card (the GAMES list): the pause screen built as before (Screens.ShowPause).
 ##
+## OPTION PAGES (s1-17, 16 Dec 2026). "do: screen options", "do: sound options" (and "do: controls", when its file is there), or
+## any item with "opens: GUI/..." show a page of their own, a file found by Screens.PageFile (the item's own, else the game's,
+## else ours: GUI/Screen_Options/default_screen_options_page.txt, GUI/Sound_Options/default_sound_options_page.txt):
+##   a text page (<who>_<name>_page.txt) is a menu file drawn here in place of the menu that opened it; Back, or Escape on its
+##   first level, goes back to that menu, lit where it was. It wears the opening menu's look, but for the look lines it has
+##   itself ("size 20" in it: its own size); its title, hint, items and script are its own. No file: the host hears the pick.
+##   A box behind each line ("line back") grows to the widest line.
+##   a game's own group page (<Game>_<name>_group.livecodescript) becomes a group "ScreensPage" over the hidden menu with that
+##   script, told "Page.Open pRect, pHost"; keys go to it ("Page.Key pKey"; Escape closes it); it calls Screens.ClosePage.
+##   Not painted in the xRay bench (a text page is).
+## A line with "set: <setting>" shows the setting's value ("Full screen  < ON >", or where its "*" is). Left / Right step it,
+## Return or a click steps it on; every step counts at once and is kept (LIB_CONFIG, as the ... menu's picks). Settings:
+##   fullscreen, window size, music, effects, glow, glow amount, glow size, glow lines, glow wipe, glow this game
+##   any other (hiding: the Vibecode3D cull mode) is the host's: dispatch "Screens.Setting" with pKey, pStep (-1, 1; 0: only
+##   asked); the result is the words shown. Not handled: "-". The host hears "Screens.SettingChanged" pKey, pWords after a step.
+##   Screens.PageGame pGame                   the game whose own pages are looked for first (else the glow's game)
+##   Screens.SettingsLive pOn                 false (the Maker): steps change only what shows, nothing real
+##   Screens.SettingWords(pKey)               the words a setting shows now; Screens.PageDepth() 0: no page over the menu
+##   Screens.MenuLook(pKey)                   a line of the menu that shows, as drawn (a page: the look it wears)
+##
 ## The host keeps its own meaning for each item (the Game Player: RESUME goes on, EXIT closes).
 ## Every control's name begins with "Screens"; none takes the keyboard (traversalOn false), so
 ## Escape still reaches the host. Sizes come from the card, never a fixed 900 x 600.
@@ -996,6 +1016,10 @@ local sScriptLit                                  -- "id|name" of the item last 
 constant kScriptMsgs = "menuPick,mouseEnter,mouseLeave,arrowKey"   -- the messages an item's script can have (the owner, 15 Dec)   -- s1-14: false: picks never run the menu's script (the Maker); the
                                                   -- script in use; the last mistake found; the engine's error words
 local sMenuOwnMouse                               -- s1-16: true: the menu's group takes the mouse itself (the Game Player)
+local sPages              -- s1-17: [n] the menus under the page shown: ["menu"] ["lit"] ["top"] ["page"] ["trail"] ["src"] ...
+local sPageGame, sSetDead, sSetPretend, sPageGroup   -- the game whose pages come first; true: settings only shown (the Maker)
+constant kVolumePage = "0,10,20,30,40,50,60,70,80,90,100"
+constant kSettingsHere = "fullscreen,window size,music,effects,glow,glow amount,glow size,glow lines,glow wipe,glow this game"
 local sMenuTyping, sMenuTyped, sMenuNames, sMenuNamesFor   -- s1-15: the item line a name is typed in (0: none), the name so far,
                                                   -- [item line] the name given, the menu (its lines) they belong to
 constant kNameMax = 20      -- the longest name (the owner, 15 Dec: 20, spaces yes)
@@ -1082,6 +1106,8 @@ command Screens.ClearMenu pCard
    put empty into sMenuTyped
    put empty into sMenuNames
    put empty into sMenuNamesFor
+   put empty into sPages
+   Screens.DropPageGroup
    Screens.LitSoon
 end Screens.ClearMenu
 
@@ -1285,6 +1311,11 @@ command Screens.BuildMenu pMenu, pCard, pRect, pBack
       end repeat
       put tWide into tTextW
       put tPitch into tTextPitch
+      -- s1-17: a box behind each line is at least as wide as the widest line (a page's "Window size  < 1280 x 720 >")
+      if tBackA["on"] and tTextW + 2 * round(12 * tFit) > tRoom["backw"] then
+         put tTextW + 2 * round(12 * tFit) into tRoom["backw"]
+         put max(tRoom["wide"], tRoom["backw"]) into tRoom["wide"]
+      end if
       if tPicSide is not "off" then
          put max(1, round(tPicW0 * tFit)) into tPicW
          put max(1, round(tPicH0 * tFit)) into tPicH
@@ -2002,6 +2033,11 @@ function Screens.MenuFillLists pMenu
             put Screens.NameLabel(tItem["label"], Screens.NameShown(i)) into tOut["items"][tN]["label"]
             put Screens.NameLabel(tItem["label"], kNameMeasure) into tOut["items"][tN]["measure"]
          end if
+         -- s1-17: a setting shows its value ("Full screen  < ON >"), measured with the longest it can show
+         if tItem["label"] is not empty and Screens.ItemPart(tItem, "set") is not empty then
+            put Screens.SetLabel(tItem["label"], Screens.SettingWords(Screens.ItemPart(tItem, "set"))) into tOut["items"][tN]["label"]
+            put Screens.SetLabel(tItem["label"], Screens.SettingLongest(Screens.ItemPart(tItem, "set"))) into tOut["items"][tN]["measure"]
+         end if
          next repeat
       end if
       if tAsked[tEach] is not true then
@@ -2100,13 +2136,13 @@ end Screens.SetItemPart
 
 -- Screen, Sound and Controls open a page of their own, every setting of the kind together. A page is a file in a Data folder:
 -- the item's own ("opens: GUI/Screen_Options/MeadowMarsh_screen_options_group.livecodescript"), else the first of these in
--- pFolder: <pGame>_<pName>_card.livecode, <pGame>_<pName>_group.livecodescript, default_<pName>_card.livecode,
--- default_<pName>_group.livecodescript. Names relative to a Data folder, a line each
+-- pFolder: <pGame>_<pName>_page.txt, <pGame>_<pName>_card.livecode, <pGame>_<pName>_group.livecodescript, then the same for
+-- default_<pName> (s1-17: the text page first). Names relative to a Data folder, a line each
 function Screens.PageNames pFolder, pName, pGame
    local tOut, tWho, tKind
    repeat for each item tWho in pGame & comma & "default"
       if tWho is empty then next repeat
-      repeat for each item tKind in "_card.livecode,_group.livecodescript"
+      repeat for each item tKind in "_page.txt,_card.livecode,_group.livecodescript"
          put pFolder & "/" & tWho & "_" & pName & tKind & return after tOut
       end repeat
    end repeat
@@ -2473,6 +2509,8 @@ function Screens.MenuKey pKey
          Screens.MenuScroll - max(1, min(3, sMenuShow - 1))
          return true
    end switch
+   -- s1-17: a group page takes every key; Escape closes it
+   if Screens.PageGroupShown() then return Screens.PageGroupKey(pKey)
    -- s1-15: while a name is typed every other key is the name's, never the game's
    if sMenuTyping is an integer and sMenuTyping > 0 then return Screens.NameKey(pKey)
    -- Escape: back one page, or out of "Are you sure?" (s1-13); on the first page it is the host's
@@ -2557,7 +2595,13 @@ command Screens.TellPick pLine
       Screens.NameStart tSrc
       exit Screens.TellPick
    end if
+   -- s1-17: a setting's line steps on; an option page opens over the menu (no file: the host hears it as before)
+   if Screens.ItemPart(sMenuOrig["items"][tSrc], "set") is not empty then
+      Screens.SettingStep tSrc, 1
+      exit Screens.TellPick
+   end if
    put Screens.ItemPart(sMenuOrig["items"][tSrc], "do") into tDo
+   if Screens.OpenPage(tSrc) then exit Screens.TellPick
    if tDo is "back" then
       get Screens.MenuBack()
       exit Screens.TellPick
@@ -3112,7 +3156,7 @@ function Screens.MenuBack
       Screens.TellPaged
       return true
    end if
-   if sMenuPage is not an integer or sMenuPage < 1 then return false
+   if sMenuPage is not an integer or sMenuPage < 1 then return Screens.PopPage()
    put sMenuPage into tWas
    put line -1 of sMenuTrail into tLast
    delete line -1 of sMenuTrail
@@ -3175,6 +3219,11 @@ command Screens.TellPaged
    else
       put "first" into tKind
       put 0 into tSrc
+   end if
+   -- s1-17: an option page over the menu, on its first level: "page" and its title
+   if tKind is "first" and Screens.PageDepth() > 0 then
+      dispatch "Screens.MenuPaged" to sMenuTarget with "page", Screens.FrameWords(sMenuOrig["title"])
+      exit Screens.TellPaged
    end if
    if tSrc > 0 then
       dispatch "Screens.MenuPaged" to sMenuTarget with tKind, sMenuOrig["items"][tSrc]["label"]
@@ -4170,6 +4219,15 @@ function Screens.MenuArrow pKey
    if sMenuLit < 1 or sMenuNow["items"][sMenuLit]["extra"] is not empty or sMenuConfirm is not empty then return false
    put Screens.MenuSource(sMenuLit) into tSrc
    if tSrc is not an integer or tSrc < 1 then return false
+   -- s1-17: a setting's line steps its value
+   if Screens.ItemPart(sMenuOrig["items"][tSrc], "set") is not empty then
+      if pKey is "left" then
+         Screens.SettingStep tSrc, -1
+      else
+         Screens.SettingStep tSrc, 1
+      end if
+      return true
+   end if
    put Screens.MenuIds(sMenuOrig) into tIds
    return Screens.RunItem(tIds["items"][tSrc]["id"], sMenuName[sMenuLit], "arrowKey", pKey)
 end Screens.MenuArrow
@@ -4227,3 +4285,467 @@ command Screens.SaveMenu pFile, pMenu
    end if
    return empty
 end Screens.SaveMenu
+
+-------------------------------------------------------------------- option pages (s1-17, 16 Dec 2026)
+-- see OPTION PAGES in the head of this library
+
+command Screens.PageGame pGame
+   put pGame into sPageGame
+end Screens.PageGame
+
+function Screens.PageGameNow
+   if sPageGame is not empty then return sPageGame
+   return sGlowGame
+end Screens.PageGameNow
+
+command Screens.SettingsLive pOn
+   put (pOn is false) into sSetDead
+   if not sSetDead then put empty into sSetPretend
+end Screens.SettingsLive
+
+function Screens.PageDepth
+   return the number of elements of sPages
+end Screens.PageDepth
+
+-- a line of the menu (or page) that shows, as drawn: Screens.MenuLook("color")
+function Screens.MenuLook pKey
+   return sMenuOrig[pKey]
+end Screens.MenuLook
+
+-- "folder|name" of an action's page ("screen options": GUI/Screen_Options|screen_options); empty: the action has none
+function Screens.PageKind pDo
+   switch pDo
+      case "screen options"
+         return "GUI/Screen_Options|screen_options"
+      case "sound options"
+         return "GUI/Sound_Options|sound_options"
+      case "controls"
+         return "GUI/Keybind_Editor|keybind_editor"
+   end switch
+   return empty
+end Screens.PageKind
+
+-- the file the item line pSrc opens: its own ("opens:"), else the one of its action, the game's first; empty: none
+function Screens.PageForItem pSrc
+   local tItem, tKind, tOpens
+   put sMenuOrig["items"][pSrc] into tItem
+   put Screens.ItemPart(tItem, "opens") into tOpens
+   put Screens.PageKind(Screens.ItemPart(tItem, "do")) into tKind
+   if tOpens is empty and tKind is empty then return empty
+   set the itemDelimiter to "|"
+   return Screens.PageFile(tOpens, item 1 of tKind, item 2 of tKind, Screens.PageGameNow(), sMenuRoots)
+end Screens.PageForItem
+
+-- true: the item line pSrc opened its page (a text page or a group page); false: it has none (the host hears the pick)
+function Screens.OpenPage pSrc
+   local tFile
+   if not Screens.MenuShown() or pSrc is not an integer or pSrc < 1 then return false
+   put Screens.PageForItem(pSrc) into tFile
+   if tFile ends with ".txt" then return Screens.PushPage(tFile)
+   if tFile ends with "_group.livecodescript" then return Screens.PageGroup(tFile)
+   return false     -- none, or a card stack: the host's
+end Screens.OpenPage
+
+-- the look lines a page file has itself (their keys, comma list): those win over the opening menu's look
+function Screens.PageOwnKeys pFile
+   local tLine, tK, tBest, tOut
+   repeat for each line tLine in textDecode(url ("binfile:" & pFile), "UTF-8")
+      put word 1 to -1 of tLine into tLine
+      if tLine is empty or char 1 of tLine is "#" then next repeat
+      put empty into tBest
+      repeat for each item tK in kMenuKeys
+         if (tLine begins with (tK & space) or tLine begins with (tK & tab) or tLine is tK) and the number of chars of tK > the number of chars of tBest then put tK into tBest
+      end repeat
+      if tBest is not empty and tBest is not among the items of "screen,item,title,hint" then put tBest & comma after tOut
+   end repeat
+   return char 1 to -2 of tOut
+end Screens.PageOwnKeys
+
+-- the opening menu pParent with the page's title, hint, items, script and name, and every look line the page has itself
+-- (pOwn); no pictures unless the page asks for them (a page's lines have none)
+function Screens.PageLook pParent, pPage, pOwn
+   local tOut, tK
+   put pParent into tOut
+   put "off" into tOut["picture"]
+   put "off" into tOut["picture mouseover"]
+   repeat for each item tK in "items,title,hint,script,name"
+      put pPage[tK] into tOut[tK]
+   end repeat
+   repeat for each item tK in pOwn
+      put pPage[tK] into tOut[tK]
+   end repeat
+   return tOut
+end Screens.PageLook
+
+-- the page in pFile drawn in place of the menu; the menu (and where it was) kept under it
+function Screens.PushPage pFile
+   local tPage, tN
+   put Screens.LoadMenu(pFile) into tPage
+   if tPage["error"] is not empty then
+      put tPage["error"] & return after sMenuNotes
+      return false
+   end if
+   put Screens.PageLook(sMenuOrig, tPage, Screens.PageOwnKeys(pFile)) into tPage
+   put the number of elements of sPages + 1 into tN
+   put sMenuOrig into sPages[tN]["menu"]
+   put sMenuLit into sPages[tN]["lit"]
+   put sMenuTop into sPages[tN]["top"]
+   put sMenuPage into sPages[tN]["page"]
+   put sMenuTrail into sPages[tN]["trail"]
+   put sMenuSrc into sPages[tN]["src"]
+   put sMenuName into sPages[tN]["name"]
+   put sMenuNames into sPages[tN]["names"]
+   put sMenuNamesFor into sPages[tN]["namesFor"]
+   put 0 into sMenuLit
+   put 1 into sMenuTop
+   put 0 into sMenuPage
+   put empty into sMenuTrail
+   put empty into sMenuConfirm
+   Screens.BuildMenu tPage, sMenuCard, sMenuRect, sMenuBackArg
+   Screens.LightMenu Screens.MenuNear(0)
+   Screens.TellPaged
+   return true
+end Screens.PushPage
+
+-- back to the menu under the page, lit where it was; false: no page is over it
+function Screens.PopPage
+   local tN, tA
+   put the number of elements of sPages into tN
+   if tN < 1 then return false
+   put sPages[tN] into tA
+   delete variable sPages[tN]
+   put tA["src"] into sMenuSrc
+   put tA["name"] into sMenuName
+   put tA["names"] into sMenuNames
+   put tA["namesFor"] into sMenuNamesFor
+   put tA["lit"] into sMenuLit
+   put tA["top"] into sMenuTop
+   put tA["page"] into sMenuPage
+   put tA["trail"] into sMenuTrail
+   put empty into sMenuConfirm
+   Screens.BuildMenu tA["menu"], sMenuCard, sMenuRect, sMenuBackArg
+   Screens.TellPaged
+   return true
+end Screens.PopPage
+
+-------------------------------------------------- a game's own group page
+
+function Screens.PageGroupShown
+   if sPageGroup is empty then return false
+   return exists(sPageGroup)
+end Screens.PageGroupShown
+
+function Screens.PageGroup pFile
+   local tScript, tWas, tG
+   put textDecode(url ("binfile:" & pFile), "UTF-8") into tScript
+   if tScript is empty or sMenuCard is empty or not exists(sMenuCard) then return false
+   Screens.DropPageGroup
+   put the lockMessages into tWas
+   set the lockMessages to true
+   reset the templateGroup
+   create group "ScreensPage" in sMenuCard
+   put the long id of it into tG
+   set the script of tG to tScript
+   if the result is not empty then
+      put "The page" && pFile && "has a mistake:" && the result & return after sMenuNotes
+      delete tG
+      set the lockMessages to tWas
+      return false
+   end if
+   if there is a group "ScreensMenu" of sMenuCard then hide group "ScreensMenu" of sMenuCard
+   set the lockMessages to tWas
+   put tG into sPageGroup
+   dispatch "Page.Open" to tG with sMenuRect, sMenuTarget
+   return true
+end Screens.PageGroup
+
+-- the group page goes, the menu shows again (a group page calls it when it is done; Escape does)
+command Screens.ClosePage
+   Screens.DropPageGroup
+   if sMenuCard is not empty and exists(sMenuCard) and there is a group "ScreensMenu" of sMenuCard then
+      show group "ScreensMenu" of sMenuCard
+   end if
+   Screens.TellPaged
+end Screens.ClosePage
+
+command Screens.DropPageGroup
+   local tWas
+   if Screens.PageGroupShown() then
+      put the lockMessages into tWas
+      set the lockMessages to true
+      delete sPageGroup
+      set the lockMessages to tWas
+   end if
+   put empty into sPageGroup
+end Screens.DropPageGroup
+
+function Screens.PageGroupKey pKey
+   if pKey is 65307 or pKey is "escape" then
+      Screens.ClosePage
+      return true
+   end if
+   dispatch "Page.Key" to sPageGroup with pKey
+   return true
+end Screens.PageGroupKey
+
+-------------------------------------------------- settings
+
+-- the words of a line with a setting: where its "*" is, else after them ("Full screen  < ON >")
+function Screens.SetLabel pLabel, pWords
+   if pLabel contains "*" then
+      replace "*" with pWords in pLabel
+      return pLabel
+   end if
+   return pLabel & "   <" && pWords && ">"
+end Screens.SetLabel
+
+-- the window the menu is in (full screen and size are its own)
+function Screens.SetStack
+   if sMenuCard is empty or not exists(sMenuCard) then return empty
+   return the long id of the owner of sMenuCard
+end Screens.SetStack
+
+-- a setting's values, low to high (comma list); empty: the host's own setting
+function Screens.SettingValues pKey
+   local tOut, tLine, tStack
+   switch pKey
+      case "fullscreen"
+      case "glow"
+      case "glow lines"
+      case "glow this game"
+         return "false,true"
+      case "music"
+      case "effects"
+         return kVolumePage
+      case "glow amount"
+         return kGlowAmounts
+      case "glow size"
+         return kGlowSizes
+      case "glow wipe"
+         return kGlowWipes
+      case "window size"
+         put Screens.SetStack() into tStack
+         if tStack is empty then return 1
+         set the itemDelimiter to tab
+         repeat for each line tLine in Screens.Sizes(tStack)
+            put item 2 of tLine & comma before tOut
+         end repeat
+         return char 1 to -2 of tOut
+   end switch
+   return empty
+end Screens.SettingValues
+
+-- the value now (from the window, the volumes, the glow); the Maker's pretend one first
+function Screens.SettingRaw pKey
+   local tA, tStack
+   if sSetDead is true and sSetPretend[pKey] is not empty then return sSetPretend[pKey]
+   put Screens.SetStack() into tStack
+   switch pKey
+      case "fullscreen"
+         if tStack is empty then return false
+         return the fullScreen of tStack is true
+      case "window size"
+         if tStack is empty then return 1
+         return Screens.Scale(tStack)
+      case "music"
+      case "effects"
+         return Screens.Volume(pKey)
+      case "glow this game"
+         return Screens.GlowOwn()
+   end switch
+   put Screens.GlowSettings() into tA
+   switch pKey
+      case "glow"
+         return tA["on"]
+      case "glow amount"
+         return tA["amount"]
+      case "glow size"
+         return tA["size"]
+      case "glow lines"
+         return tA["lines"]
+      case "glow wipe"
+         return tA["wipe"]
+   end switch
+   return empty
+end Screens.SettingRaw
+
+-- a value's words: ON / OFF, "75", "1280 x 720", "200%"...
+function Screens.SettingWord pKey, pValue
+   local tLine, tStack
+   switch pKey
+      case "fullscreen"
+      case "glow"
+      case "glow this game"
+         if pValue is true then return "ON"
+         return "OFF"
+      case "music"
+      case "effects"
+         if pValue is 0 then return "OFF"
+         return pValue
+      case "glow amount"
+         return Screens.GlowText("amount", pValue)
+      case "glow size"
+         return Screens.GlowText("size", pValue)
+      case "glow lines"
+         return Screens.GlowText("lines", pValue is true)
+      case "glow wipe"
+         return Screens.GlowText("wipe", pValue)
+      case "window size"
+         put Screens.SetStack() into tStack
+         if tStack is not empty then
+            set the itemDelimiter to tab
+            repeat for each line tLine in Screens.Sizes(tStack)
+               if abs(item 2 of tLine - pValue) < 0.001 then return item 1 of tLine
+            end repeat
+         end if
+         return round(pValue * 100) & "%"
+   end switch
+   return pValue
+end Screens.SettingWord
+
+-- the words a setting shows now; a host's own setting: what the host answers ("-": nobody answers)
+function Screens.SettingWords pKey
+   if pKey is among the items of kSettingsHere then return Screens.SettingWord(pKey, Screens.SettingRaw(pKey))
+   return Screens.HostSetting(pKey, 0)
+end Screens.SettingWords
+
+-- the longest words a setting can show (a line is made that wide, so a step never moves the others)
+function Screens.SettingLongest pKey
+   local tV, tW, tBest
+   if pKey is among the items of kSettingsHere then
+      repeat for each item tV in Screens.SettingValues(pKey)
+         put Screens.SettingWord(pKey, tV) into tW
+         if the number of chars of tW > the number of chars of tBest then put tW into tBest
+      end repeat
+   else
+      put Screens.SettingWords(pKey) into tBest
+      if the number of chars of tBest < 13 then put "Whole Objects" into tBest
+   end if
+   return tBest
+end Screens.SettingLongest
+
+-- the host's own setting: stepped by pStep (0: only asked); its words
+function Screens.HostSetting pKey, pStep
+   local tErr
+   if sSetDead is true and pStep is not 0 then return "-"
+   if sMenuTarget is empty or not exists(sMenuTarget) then return "-"
+   try
+      dispatch "Screens.Setting" to sMenuTarget with pKey, pStep
+      if it is "handled" and the result is not empty then return the result
+   catch tErr
+      put "The setting" && pKey && "went wrong:" && line 1 of tErr & return after sMenuNotes
+   end try
+   return "-"
+end Screens.HostSetting
+
+-- where pValue is in a list of values (numbers: the nearest); 0: not there
+function Screens.SettingIndex pList, pValue
+   local i, tBest, tFar
+   put 0 into tBest
+   repeat with i = 1 to the number of items of pList
+      if item i of pList is pValue then return i
+      if pValue is a number and item i of pList is a number then
+         if tBest is 0 or abs(item i of pList - pValue) < tFar then
+            put i into tBest
+            put abs(item i of pList - pValue) into tFar
+         end if
+      end if
+   end repeat
+   return tBest
+end Screens.SettingIndex
+
+-- a value set: the window, the volumes, the glow; kept for the next run (LIB_CONFIG); the Maker only shows it
+command Screens.SettingPut pKey, pValue
+   local tStack
+   if sSetDead is true then
+      put pValue into sSetPretend[pKey]
+      exit Screens.SettingPut
+   end if
+   put Screens.SetStack() into tStack
+   switch pKey
+      case "fullscreen"
+         if tStack is empty then exit Screens.SettingPut
+         Screens.FullScreen tStack, pValue is true
+         Screens.Remember tStack
+         break
+      case "window size"
+         if tStack is empty then exit Screens.SettingPut
+         Screens.WindowScale tStack, pValue
+         Screens.Remember tStack
+         break
+      case "music"
+      case "effects"
+         if tStack is not empty then Screens.SetVolume tStack, pKey, pValue
+         break
+      case "glow this game"
+         Screens.GlowThisGame pValue is true
+         Screens.SettingGlowOn
+         break
+      case "glow"
+         Screens.SetGlow "on", pValue
+         Screens.SettingGlowOn
+         break
+      default
+         if pKey begins with "glow " then
+            Screens.SetGlow word 2 of pKey, pValue
+            Screens.SettingGlowOn
+         end if
+   end switch
+end Screens.SettingPut
+
+-- the glow just set, on the game: the host (the Game Player answers Screens.Glow), else the window
+command Screens.SettingGlowOn
+   if sMenuTarget is not empty and exists(sMenuTarget) then
+      Screens.ApplyGlow sMenuTarget
+   else if Screens.SetStack() is not empty then
+      Screens.ApplyGlow Screens.SetStack()
+   end if
+end Screens.SettingGlowOn
+
+-- the setting of item line pSrc one step down (-1) or up (1): on / off flip, names go round, numbers stop at the ends
+command Screens.SettingStep pSrc, pDir
+   local tKey, tList, tN, tCount, tWords
+   if pSrc is not an integer or pSrc < 1 then exit Screens.SettingStep
+   put Screens.ItemPart(sMenuOrig["items"][pSrc], "set") into tKey
+   if tKey is empty then exit Screens.SettingStep
+   if tKey is among the items of kSettingsHere then
+      put Screens.SettingValues(tKey) into tList
+      put the number of items of tList into tCount
+      put Screens.SettingIndex(tList, Screens.SettingRaw(tKey)) into tN
+      if tN is 0 then put 1 into tN
+      add pDir to tN
+      if tCount is not 2 and tKey is not "glow wipe" then
+         put max(1, min(tCount, tN)) into tN
+      else if tN < 1 then
+         put tCount into tN
+      else if tN > tCount then
+         put 1 into tN
+      end if
+      Screens.SettingPut tKey, item tN of tList
+      put Screens.SettingWords(tKey) into tWords
+   else
+      put Screens.HostSetting(tKey, pDir) into tWords
+   end if
+   Screens.SettingsShow
+   if sMenuTarget is not empty and exists(sMenuTarget) then dispatch "Screens.SettingChanged" to sMenuTarget with tKey, tWords
+end Screens.SettingStep
+
+-- every setting's line again, in place (one step may change others: THIS GAME ONLY brings the game's own glow)
+command Screens.SettingsShow
+   local r, s, tSrc, tKey
+   if not Screens.MenuShown() then exit Screens.SettingsShow
+   lock screen
+   repeat with r = 1 to the number of elements of sMenuNow["items"]
+      if sMenuNow["items"][r]["extra"] is not empty then next repeat
+      put sMenuSrc[r] into tSrc
+      if tSrc is not an integer or tSrc < 1 then next repeat
+      put Screens.ItemPart(sMenuOrig["items"][tSrc], "set") into tKey
+      if tKey is empty then next repeat
+      put Screens.SetLabel(sMenuOrig["items"][tSrc]["label"], Screens.SettingWords(tKey)) into sMenuNow["items"][r]["label"]
+      put Screens.MenuSlotOf(r) into s
+      if s is 0 then next repeat
+      Screens.MenuFillSlot s
+      Screens.MenuDress r, r is sMenuLit
+   end repeat
+   unlock screen
+end Screens.SettingsShow

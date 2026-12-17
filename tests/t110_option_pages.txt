@@ -1,0 +1,166 @@
+-- LIB_SCREENS s1-17 (16 Dec 2026): the Screen and Sound pages. "do: screen options" / "do: sound options" open a page file over
+-- the menu (Data/GUI/..._page.txt), its lines "set: <setting>" step with Left / Right; Back / Escape go back; a game's own group page.
+-- Run: python3 -I ~/projects/OXT-BEYOND/tests/oxt_headless.py --engine both ~/projects/LIB_SCREENS/tests/t110_option_pages.txt
+local tP, tC, tA, tT, tErr, tTmp, tWas
+global gT109Has, gT109Said, gT109Paged, gT109Changed, gT109Glow, gT109Vol, gT109Hide, gT109Group
+put $HOME & "/projects/LIB_SCREENS/" into tP
+try
+   start using stack (tP & "default/lib_screens.livecodescript")
+   create invisible stack "T109"
+   set the rect of stack "T109" to 0, 0, 900, 600
+   set the script of stack "T109" to \
+         "on T109.Pick pLine, pId, pDo, pName" & cr & "global gT109Said" & cr & "put pLine & comma & pId & comma & pDo after gT109Said" & cr & "end T109.Pick" & cr & \
+         "function T109.Has pNeed" & cr & "global gT109Has" & cr & "return pNeed is among the items of gT109Has" & cr & "end T109.Has" & cr & \
+         "on Screens.MenuPaged pKind, pWords" & cr & "global gT109Paged" & cr & "put pKind & " & quote & ":" & quote & " & pWords into gT109Paged" & cr & "end Screens.MenuPaged" & cr & \
+         "on Screens.SettingChanged pKey, pWords" & cr & "global gT109Changed" & cr & "put pKey & " & quote & "=" & quote & " & pWords into gT109Changed" & cr & "end Screens.SettingChanged" & cr & \
+         "on Screens.Glow pOn, pAmount, pSize" & cr & "global gT109Glow" & cr & "put pOn & comma & pAmount & comma & pSize into gT109Glow" & cr & "end Screens.Glow" & cr & \
+         "on Screens.Volumes pMusic, pFx" & cr & "global gT109Vol" & cr & "put pMusic & comma & pFx into gT109Vol" & cr & "end Screens.Volumes" & cr & \
+         "on Screens.Setting pKey, pStep" & cr & "global gT109Hide" & cr & "if pKey is not " & quote & "hiding" & quote & " then pass Screens.Setting" & cr & \
+         "if gT109Hide is empty then put 1 into gT109Hide" & cr & "put max(1, min(4, gT109Hide + pStep)) into gT109Hide" & cr & \
+         "return item gT109Hide of " & quote & "Off,Back Faces,Whole Objects,Hidden Lines" & quote & cr & "end Screens.Setting"
+   put the long id of card 1 of stack "T109" into tC
+   set the defaultStack to "T109"
+   put "screen 1" & cr & "size 24" & cr & "letters font" & cr & "font DejaVu Sans" & cr & "color 10,200,30" & cr & \
+         "item  continue  Continue" & cr & \
+         "item  screen  Screen  do: screen options" & cr & \
+         "item  sound  Sound  do: sound options" & cr & \
+         "item  controls  Controls  do: controls" & cr & \
+         "item  exit  Exit  do: exit" into tT
+   put Screens.ReadMenu(tT) into tA
+   Screens.MenuDataRoots tP & "Data"
+   Screens.PageGame empty
+   Screens.GlowGame empty
+   put "hiding" into gT109Has
+   Screens.ClearMenu tC
+   Screens.MenuHost the long id of stack "T109", "T109.Pick", "T109.Has"
+   Screens.BuildMenu tA, tC, empty, "0,0,0"
+   ---------------------------------------------------------------- the lookup
+   put ck("the page files: ours, the text page first", Screens.PageFile(empty, "GUI/Screen_Options", "screen_options", "NoGame", tP & "Data") & "|" & line 1 of Screens.PageNames("F", "n", "G"), tP & "Data/GUI/Screen_Options/default_screen_options_page.txt|F/G_n_page.txt") & return after tLog
+   ---------------------------------------------------------------- the Screen page
+   put empty into gT109Said
+   Screens.PickMenu 2
+   wait 50 milliseconds with messages
+   put ck("Screen opens its page over the menu; the host hears no pick", Screens.PageDepth() & "/" & gT109Said & "/" & gT109Paged, "1//page:SCREEN") & return after tLog
+   put ck("the page's lines show their values", item 1 to 3 of T109.Words(), "Full screen   < OFF >,Window size   < " & Screens.SettingWords("window size") & " >,Glow   < " & Screens.SettingWords("glow") & " >") & return after tLog
+   put ck("the last lines: hiding (the host's), BACK", item -2 to -1 of T109.Words(), "Hiding   < Off >,BACK") & return after tLog
+   put ck("its first line is lit; it wears the menu's look (colour)", T109.Lit() & "/" & Screens.MenuLook("color"), "Full screen   < OFF >/10,200,30") & return after tLog
+   get Screens.MenuKey("down")
+   get Screens.MenuKey("down")
+   put Screens.SettingRaw("glow") into tWas
+   put empty into gT109Glow
+   put ck("Right on Glow: flipped, the game told, the host hears it", Screens.MenuKey("right") & "/" & (Screens.SettingRaw("glow") is not tWas) & "/" & (item 1 of gT109Glow is not tWas) & "/" & (gT109Changed begins with "glow="), "true/true/true/true") & return after tLog
+   get Screens.MenuKey("left")
+   put ck("Left on Glow: back", Screens.SettingRaw("glow"), tWas) & return after tLog
+   get Screens.MenuKey("down")
+   put Screens.SettingRaw("glow amount") into tWas
+   get Screens.MenuKey("right")
+   put ck("Right on Glow amount: one step up", Screens.SettingRaw("glow amount") > tWas, true) & return after tLog
+   get Screens.MenuKey("left")
+   put ck("Left: back", Screens.SettingRaw("glow amount"), tWas) & return after tLog
+   get Screens.MenuKey("end")
+   get Screens.MenuKey("up")
+   put ck("the host's setting: Hiding lit, Right asks the host", T109.Lit() & "/" & Screens.MenuKey("right") & "/" & T109.Lit() & "/" & gT109Changed, "Hiding   < Off >/true/Hiding   < Back Faces >/hiding=Back Faces") & return after tLog
+   put ck("Return steps it on too", Screens.MenuKey("return") & "/" & T109.WaitLit(), "true/Hiding   < Whole Objects >") & return after tLog
+   ---------------------------------------------------------------- back
+   put empty into gT109Said
+   put ck("Escape: back to the menu, Screen lit", Screens.MenuKey("escape") & "/" & Screens.PageDepth() & "/" & T109.Words() & "/" & T109.Lit() & "/" & gT109Paged, "true/0/Continue,Screen,Sound,Controls,Exit/Screen/first:") & return after tLog
+   put ck("Escape on the menu is the host's", Screens.MenuKey("escape"), false) & return after tLog
+   Screens.PickMenu 2
+   wait 50 milliseconds with messages
+   get Screens.MenuKey("end")
+   get Screens.MenuKey("return")
+   wait 50 milliseconds with messages
+   put ck("BACK: the menu again; nothing told", Screens.PageDepth() & "/" & T109.Lit() & "/" & gT109Said, "0/Screen/") & return after tLog
+   ---------------------------------------------------------------- the Sound page
+   Screens.PickMenu 3
+   wait 50 milliseconds with messages
+   put ck("Sound opens its page", T109.Words(), "Music   < " & Screens.SettingWords("music") & " >,Effects   < " & Screens.SettingWords("effects") & " >,BACK") & return after tLog
+   Screens.SetVolume the long id of stack "T109", "music", 100
+   put empty into gT109Vol
+   get Screens.MenuKey("right")
+   put ck("Right at 100 stays 100", Screens.Volume("music"), 100) & return after tLog
+   get Screens.MenuKey("left")
+   put ck("Left: 90, the window told the volumes", Screens.Volume("music") & "/" & item 1 of gT109Vol & "/" & T109.Lit(), "90/90/Music   < 90 >") & return after tLog
+   repeat 12 times
+      get Screens.MenuKey("left")
+   end repeat
+   put ck("down to OFF, never below", Screens.Volume("music") & "/" & T109.Lit(), "0/Music   < OFF >") & return after tLog
+   Screens.SetVolume the long id of stack "T109", "music", 100
+   get Screens.MenuKey("escape")
+   ---------------------------------------------------------------- Controls: no page file, the host hears it
+   put empty into gT109Said
+   Screens.PickMenu 4
+   wait 50 milliseconds with messages
+   put ck("Controls with no page file: the host hears the pick", gT109Said & "/" & Screens.PageDepth(), "4,controls,controls/0") & return after tLog
+   ---------------------------------------------------------------- grey: no hiding in this game
+   put empty into gT109Has
+   Screens.PickMenu 2
+   wait 50 milliseconds with messages
+   put ck("Hiding is grey where the game has none", Screens.MenuCanLight(7) & "/" & Screens.MenuCanLight(1), "false/true") & return after tLog
+   get Screens.MenuKey("escape")
+   put "hiding" into gT109Has
+   ---------------------------------------------------------------- the Maker: settings only shown
+   Screens.SettingsLive false
+   Screens.PickMenu 2
+   wait 50 milliseconds with messages
+   put the fullScreen of stack "T109" into tWas
+   get Screens.MenuKey("right")
+   put ck("SettingsLive false: Full screen shows ON, the window stays", T109.Lit() & "/" & (the fullScreen of stack "T109" is tWas), "Full screen   < ON >/true") & return after tLog
+   get Screens.MenuKey("escape")
+   Screens.SettingsLive true
+   put ck("SettingsLive true again: the real value", Screens.SettingWords("fullscreen"), "OFF") & return after tLog
+   ---------------------------------------------------------------- painted (xRay): the scene shows the page
+   Screens.MenuPainted true
+   Screens.PickMenu 2
+   wait 50 milliseconds with messages
+   put ck("painted: the scene has the page's lines", (the number of lines of T109.SceneLines() >= 8) & "/" & (T109.SceneLines() contains "SCREEN"), "true/true") & return after tLog
+   get Screens.MenuKey("escape")
+   Screens.MenuPainted false
+   ---------------------------------------------------------------- a game's own group page
+   put specialFolderPath("temporary") & "/t109data" into tTmp
+   if there is not a folder tTmp then create folder tTmp
+   if there is not a folder (tTmp & "/GUI") then create folder (tTmp & "/GUI")
+   if there is not a folder (tTmp & "/GUI/Screen_Options") then create folder (tTmp & "/GUI/Screen_Options")
+   put "on Page.Open pRect, pHost" & cr & "global gT109Group" & cr & "put " & quote & "open" & quote & " into gT109Group" & cr & "end Page.Open" & cr & \
+         "on Page.Key pKey" & cr & "global gT109Group" & cr & "put comma & pKey after gT109Group" & cr & "end Page.Key" into url ("binfile:" & tTmp & "/GUI/Screen_Options/T109Game_screen_options_group.livecodescript")
+   Screens.MenuDataRoots tTmp & cr & tP & "Data"
+   Screens.PageGame "T109Game"
+   Screens.PickMenu 2
+   wait 50 milliseconds with messages
+   put ck("the game's own group page: made, told Page.Open, the menu hidden", Screens.PageGroupShown() & "/" & gT109Group & "/" & the visible of group "ScreensMenu" of tC, "true/open/false") & return after tLog
+   put ck("keys go to it", Screens.MenuKey("down") & "/" & gT109Group, "true/open,down") & return after tLog
+   put ck("Escape closes it, the menu shows", Screens.MenuKey("escape") & "/" & Screens.PageGroupShown() & "/" & the visible of group "ScreensMenu" of tC & "/" & (there is a group "ScreensPage" of tC), "true/false/true/false") & return after tLog
+   Screens.PageGame empty
+   delete file (tTmp & "/GUI/Screen_Options/T109Game_screen_options_group.livecodescript")
+   ---------------------------------------------------------------- cleared
+   Screens.PickMenu 2
+   wait 50 milliseconds with messages
+   Screens.ClearMenu tC
+   put ck("cleared: no page left", Screens.PageDepth(), 0) & return after tLog
+   Screens.MenuDataRoots empty
+catch tErr
+   put "FAIL threw: " & line 1 to 6 of tErr & return after tLog
+end try
+if there is a stack "T109" then delete stack "T109"
+return tLog
+--HANDLERS--
+function T109.Words
+   local tOut
+   put Screens.MenuPageLines() into tOut
+   replace return with comma in tOut
+   return tOut
+end T109.Words
+function T109.Lit
+   return Screens.MenuLitWords()
+end T109.Lit
+function T109.WaitLit
+   wait 50 milliseconds with messages
+   return Screens.MenuLitWords()
+end T109.WaitLit
+function T109.SceneLines
+   local tOut, tLine
+   repeat for each line tLine in Screens.MenuScene()
+      if word 1 of tLine is "lines" or word 1 of tLine is "text" then put tLine & return after tOut
+   end repeat
+   return tOut
+end T109.SceneLines
