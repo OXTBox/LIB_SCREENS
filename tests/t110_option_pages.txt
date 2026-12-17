@@ -44,6 +44,7 @@ try
    put ck("the page's lines show their values", item 1 to 3 of T109.Words(), "Full screen   < OFF >,Window size   < " & Screens.SettingWords("window size") & " >,Glow   < " & Screens.SettingWords("glow") & " >") & return after tLog
    put ck("the last lines: hiding (the host's), BACK", item -2 to -1 of T109.Words(), "Hiding   < Off >,BACK") & return after tLog
    put ck("its first line is lit; it wears the menu's look (colour)", T109.Lit() & "/" & Screens.MenuLook("color"), "Full screen   < OFF >/10,200,30") & return after tLog
+   put ck("its own look line wins (lines 8): all 8 lines show", Screens.MenuLook("lines") & "/" & Screens.MenuRows(), "8/8") & return after tLog
    get Screens.MenuKey("down")
    get Screens.MenuKey("down")
    put Screens.SettingRaw("glow") into tWas
@@ -85,6 +86,18 @@ try
       get Screens.MenuKey("left")
    end repeat
    put ck("down to OFF, never below", Screens.Volume("music") & "/" & T109.Lit(), "0/Music   < OFF >") & return after tLog
+   get Screens.MenuKey("right")
+   repeat 12 times
+      get Screens.MenuKey("right")
+   end repeat
+   put ck("the arrows stop at 100", Screens.Volume("music"), 100) & return after tLog
+   get Screens.MenuKey("return")
+   put ck("a pick (Return, a click) goes round past the top: OFF", T109.WaitLit() & "/" & Screens.Volume("music"), "Music   < OFF >/0") & return after tLog
+   ---------------------------------------------------------------- another menu from outside closes the page (the Maker's redraw)
+   Screens.BuildMenu tA, tC, empty, "0,0,0"
+   put ck("a menu built from outside while a page shows: the page goes", Screens.PageDepth() & "/" & T109.Words() & "/" & Screens.MenuKey("escape"), "0/Continue,Screen,Sound,Controls,Exit/false") & return after tLog
+   Screens.PickMenu 3
+   wait 50 milliseconds with messages
    Screens.SetVolume the long id of stack "T109", "music", 100
    get Screens.MenuKey("escape")
    ---------------------------------------------------------------- Controls: no page file, the host hears it

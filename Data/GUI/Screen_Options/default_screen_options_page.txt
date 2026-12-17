@@ -6,6 +6,7 @@
 screen       1
 title        SCREEN
 hint         Left / Right change, Escape goes back
+lines        8
 item         fullscreen          Full screen         set: fullscreen
 item         size                Window size         set: window size
 item         glow                Glow                set: glow

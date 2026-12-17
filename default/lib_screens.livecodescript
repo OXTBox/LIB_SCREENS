@@ -197,6 +197,8 @@ script "LIB_SCREENS"
 ## A line with "set: <setting>" shows the setting's value ("Full screen  < ON >", or where its "*" is). Left / Right step it,
 ## Return or a click steps it on; every step counts at once and is kept (LIB_CONFIG, as the ... menu's picks). Settings:
 ##   fullscreen, window size, music, effects, glow, glow amount, glow size, glow lines, glow wipe, glow this game
+##   The arrows stop at the ends; a pick (Return, a click) goes round past the top, so the mouse alone reaches every value.
+##   A menu built from outside (the Maker's redraw, another menu) closes any page over the old one.
 ##   any other (hiding: the Vibecode3D cull mode) is the host's: dispatch "Screens.Setting" with pKey, pStep (-1, 1; 0: only
 ##   asked); the result is the words shown. Not handled: "-". The host hears "Screens.SettingChanged" pKey, pWords after a step.
 ##   Screens.PageGame pGame                   the game whose own pages are looked for first (else the glow's game)
@@ -1017,7 +1019,7 @@ constant kScriptMsgs = "menuPick,mouseEnter,mouseLeave,arrowKey"   -- the messag
                                                   -- script in use; the last mistake found; the engine's error words
 local sMenuOwnMouse                               -- s1-16: true: the menu's group takes the mouse itself (the Game Player)
 local sPages              -- s1-17: [n] the menus under the page shown: ["menu"] ["lit"] ["top"] ["page"] ["trail"] ["src"] ...
-local sPageGame, sSetDead, sSetPretend, sPageGroup   -- the game whose pages come first; true: settings only shown (the Maker)
+local sPageGame, sSetDead, sSetPretend, sPageGroup, sPageOwn   -- the game whose pages come first; true: settings only shown (the Maker)
 constant kVolumePage = "0,10,20,30,40,50,60,70,80,90,100"
 constant kSettingsHere = "fullscreen,window size,music,effects,glow,glow amount,glow size,glow lines,glow wipe,glow this game"
 local sMenuTyping, sMenuTyped, sMenuNames, sMenuNamesFor   -- s1-15: the item line a name is typed in (0: none), the name so far,
@@ -1132,6 +1134,17 @@ command Screens.BuildMenu pMenu, pCard, pRect, pBack
    local tTitle, tTitleSize0, tHint, tHintSize0, tBoxA, tBackA, tRoom
    put empty into sMenuNotes
    if pCard is empty or not exists(pCard) then exit Screens.BuildMenu
+   -- s1-17: another menu from outside while a page is over the menu (the Maker redraws at every change): the pages go, the new
+   -- menu shows from its first page (a page's own redraw, or the menu under it coming back, is this library's: sPageOwn)
+   if sPageOwn is not true and the number of elements of sPages > 0 and Screens.MenuList(pMenu) is not Screens.MenuList(sMenuOrig) then
+      put empty into sPages
+      Screens.DropPageGroup
+      put 0 into sMenuLit
+      put 0 into sMenuPage
+      put empty into sMenuTrail
+      put empty into sMenuConfirm
+      put 1 into sMenuTop
+   end if
    -- s1-15: the names typed belong to the menu they were typed in; another one (or a changed one) starts with none
    if Screens.MenuList(pMenu) is not sMenuNamesFor then
       put Screens.MenuList(pMenu) into sMenuNamesFor
@@ -2597,7 +2610,7 @@ command Screens.TellPick pLine
    end if
    -- s1-17: a setting's line steps on; an option page opens over the menu (no file: the host hears it as before)
    if Screens.ItemPart(sMenuOrig["items"][tSrc], "set") is not empty then
-      Screens.SettingStep tSrc, 1
+      Screens.SettingStep tSrc, 1, true
       exit Screens.TellPick
    end if
    put Screens.ItemPart(sMenuOrig["items"][tSrc], "do") into tDo
@@ -4401,7 +4414,9 @@ function Screens.PushPage pFile
    put 0 into sMenuPage
    put empty into sMenuTrail
    put empty into sMenuConfirm
+   put true into sPageOwn
    Screens.BuildMenu tPage, sMenuCard, sMenuRect, sMenuBackArg
+   put false into sPageOwn
    Screens.LightMenu Screens.MenuNear(0)
    Screens.TellPaged
    return true
@@ -4423,7 +4438,9 @@ function Screens.PopPage
    put tA["page"] into sMenuPage
    put tA["trail"] into sMenuTrail
    put empty into sMenuConfirm
+   put true into sPageOwn
    Screens.BuildMenu tA["menu"], sMenuCard, sMenuRect, sMenuBackArg
+   put false into sPageOwn
    Screens.TellPaged
    return true
 end Screens.PopPage
@@ -4702,8 +4719,9 @@ command Screens.SettingGlowOn
    end if
 end Screens.SettingGlowOn
 
--- the setting of item line pSrc one step down (-1) or up (1): on / off flip, names go round, numbers stop at the ends
-command Screens.SettingStep pSrc, pDir
+-- the setting of item line pSrc one step down (-1) or up (1): on / off flip, names go round, numbers stop at the ends (the
+-- arrows); pRound true (a pick: Return, a click): past the top it goes round to the lowest, so the mouse alone reaches every value
+command Screens.SettingStep pSrc, pDir, pRound
    local tKey, tList, tN, tCount, tWords
    if pSrc is not an integer or pSrc < 1 then exit Screens.SettingStep
    put Screens.ItemPart(sMenuOrig["items"][pSrc], "set") into tKey
@@ -4714,7 +4732,7 @@ command Screens.SettingStep pSrc, pDir
       put Screens.SettingIndex(tList, Screens.SettingRaw(tKey)) into tN
       if tN is 0 then put 1 into tN
       add pDir to tN
-      if tCount is not 2 and tKey is not "glow wipe" then
+      if tCount is not 2 and tKey is not "glow wipe" and pRound is not true then
          put max(1, min(tCount, tN)) into tN
       else if tN < 1 then
          put tCount into tN
