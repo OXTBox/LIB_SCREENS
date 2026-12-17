@@ -1,0 +1,10 @@
+# s1-17 (16 Dec 2026): the Sound page. A menu item "do: sound options" opens it over the menu (Back or Escape goes back).
+# It wears the look of the menu that opened it; a look line written here (size, color...) wins. Left / Right step a volume (0 to 100 by 10), Return or a click
+# steps it on; kept for the next run (the same volumes as the ... menu's). Your own copy wins: Documents/Data/GUI/Sound_Options/
+# default_sound_options_page.txt (every game) or <Game>_sound_options_page.txt (one game).
+screen       1
+title        SOUND
+hint         Left / Right change, Escape goes back
+item         music               Music               set: music
+item         effects             Effects             set: effects
+item         back                BACK                do: back

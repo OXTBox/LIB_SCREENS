@@ -76,7 +76,7 @@ try
    dispatch "Player.MenuDo" to tS with 1, "x", "full screen"
    put ck("full screen (no longer in the Does menu, still answered) went on, and off again", tItem & the fullScreen of tS, "truefalse") & return after tLog
    dispatch "Player.MenuDo" to tS with 1, "x", "screen options"
-   put ck("Screen: its page comes later, said", T97.Shown(tC, "The screen page comes in a later step"), true) & return after tLog
+   put ck("Screen with no page file found: the player says so (s1-17)", T97.Shown(tC, "No screen page file here"), true) & return after tLog
    dispatch "Player.MenuDo" to tS with 1, "x", "fly"
    put ck("an unknown action goes to the game", gT97 contains "x,fly;", true) & return after tLog
    ---------------------------------------------------------------- lists that fill themselves (s1-08)

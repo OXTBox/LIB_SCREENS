@@ -141,7 +141,7 @@ try
    -- Screen, Sound, Controls open a page from a file (the owner, 14 Dec)
    dispatch "Mk.Picked" to stack tS with "needs", "!nNothing"
    dispatch "Mk.Picked" to stack tS with "do", "Options|!nScreen"
-   put ck("Screen: a page, no file yet", T96.Say(tC) & "/" & (field "Status" of tC contains "No page file yet; it would be GUI/Screen_Options/default_screen_options_card.livecode"), "Continue does/Screen  v/Nothing  v/true") & return after tLog
+   put ck("Screen: its page is ours (s1-17)", T96.Say(tC) & "/" & (field "Status" of tC contains "Its page: GUI/Screen_Options/default_screen_options_page.txt"), "Continue does/Screen  v/Nothing  v/true") & return after tLog
    put ck("its page file in the Needs menu", T96.Bars(line -4 to -1 of T96.F("Mk.NeedsMenu")), "-|Its page file|" & tab & "!cFound by its name|" & tab & "Choose a file...") & return after tLog
    put ck("not in the Does menu", T96.F("Mk.DoesMenu") contains "Its page file", false) & return after tLog
    dispatch "Mk.SetPart" to stack tS with "opens", "GUI/Screen_Options/Mine_card.livecode"
@@ -175,7 +175,7 @@ try
       put "x" into url ("file:" & tOut & "/" & tI)
       set the itemDelimiter to comma
    end repeat
-   put ck("the names tried", T96.Bars(Screens.PageNames("GUI/Sound_Options", "sound_options", "Meadow")), "GUI/Sound_Options/Meadow_sound_options_card.livecode|GUI/Sound_Options/Meadow_sound_options_group.livecodescript|GUI/Sound_Options/default_sound_options_card.livecode|GUI/Sound_Options/default_sound_options_group.livecodescript") & return after tLog
+   put ck("the names tried", T96.Bars(Screens.PageNames("GUI/Sound_Options", "sound_options", "Meadow")), "GUI/Sound_Options/Meadow_sound_options_page.txt|GUI/Sound_Options/Meadow_sound_options_card.livecode|GUI/Sound_Options/Meadow_sound_options_group.livecodescript|GUI/Sound_Options/default_sound_options_page.txt|GUI/Sound_Options/default_sound_options_card.livecode|GUI/Sound_Options/default_sound_options_group.livecodescript") & return after tLog
    put ck("default: the player's own first", Screens.PageFile(empty, "GUI/Screen_Options", "screen_options", empty, tV), tOut & "/rootA/GUI/Screen_Options/default_screen_options_card.livecode") & return after tLog
    put ck("the game's own wins", Screens.PageFile(empty, "GUI/Screen_Options", "screen_options", "Meadow", tV), tOut & "/rootB/GUI/Screen_Options/Meadow_screen_options_group.livecodescript") & return after tLog
    put ck("named by the item", Screens.PageFile("GUI/Screen_Options/default_screen_options_card.livecode", "GUI/Sound_Options", "sound_options", empty, line 2 of tV), tOut & "/rootB/GUI/Screen_Options/default_screen_options_card.livecode") & return after tLog

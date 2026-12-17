@@ -1,0 +1,21 @@
+# s1-17 (16 Dec 2026): the Screen page. A menu item "do: screen options" opens it over the menu (Back or Escape goes back).
+# It wears the look of the menu that opened it; a look line written here (size, color...) wins. Left / Right step a setting, Return or a click steps it on;
+# every step counts at once and is kept for the next run. Your own copy wins: Documents/Data/GUI/Screen_Options/
+# default_screen_options_page.txt (every game) or <Game>_screen_options_page.txt (one game).
+# Settings: fullscreen, window size, glow, glow amount, glow size, glow lines, glow wipe, glow this game; the game's: hiding,
+# antialias (the lines smoothed), visual effects (particles): turn them off when a game runs slow (the owner, 16 Dec).
+# needs: window = only where the window is the game's (the xRay bench's tool window is not: grey there).
+screen       1
+title        SCREEN
+hint         Left / Right change, Escape goes back
+lines        10
+item         fullscreen          Full screen         set: fullscreen  needs: window
+item         size                Window size         set: window size  needs: window
+item         glow                Glow                set: glow
+item         glowamount          Glow amount         set: glow amount
+item         glowsize            Glow size           set: glow size
+item         glowgame            This game only      set: glow this game
+item         hiding              Hiding              set: hiding  needs: hiding
+item         antialias           Antialias           set: antialias  needs: antialias
+item         visualfx            Effects             set: visual effects  needs: visual effects
+item         back                BACK                do: back

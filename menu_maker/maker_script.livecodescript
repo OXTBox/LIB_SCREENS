@@ -112,6 +112,7 @@ on closeStack
    -- the library as a game wants it: scripts run, no hidden script stack left (s1-14)
    try
       Screens.MenuScriptsRun true
+      Screens.SettingsLive true
       get Screens.MenuScript(empty)
    end try
    pass closeStack
@@ -143,8 +144,9 @@ function Mk.UseScreens
       try
          put Screens.NewMenu() into tMenu
          -- the newest thing in it: an older copy has no such handler
-         if Screens.PageNames("a", "b", empty) is ("a/default_b_card.livecode" & return & "a/default_b_group.livecodescript") and Screens.MenuGrey(0) is false and tMenu["fade"] is not empty and tMenu["scrollbar"] is not empty and Screens.MenuName(0) is empty and tMenu["picture"] is "off" and Screens.MenuIsPainted() is among the words of "true false" and Screens.MenuPageOf() is an integer and Screens.ScriptHandler("a/b", "arrowKey") is "arrowKey.a.b" and Screens.MenuTyping() is an integer and Screens.MenuFile("x", empty, "/nowhere") is empty and Screens.FrameWords("A  size 9") is "A" then
+         if Screens.PageNames("a", "b", empty) is ("a/default_b_page.txt" & return & "a/default_b_card.livecode" & return & "a/default_b_group.livecodescript") and Screens.PageDepth() is an integer and Screens.MenuGrey(0) is false and tMenu["fade"] is not empty and tMenu["scrollbar"] is not empty and Screens.MenuName(0) is empty and tMenu["picture"] is "off" and Screens.MenuIsPainted() is among the words of "true false" and Screens.MenuPageOf() is an integer and Screens.ScriptHandler("a/b", "arrowKey") is "arrowKey.a.b" and Screens.MenuTyping() is an integer and Screens.MenuFile("x", empty, "/nowhere") is empty and Screens.FrameWords("A  size 9") is "A" then
             Screens.MenuScriptsRun false       -- nothing an item does happens here (s1-14: its script never runs)
+            Screens.SettingsLive false         -- s1-17: a page's settings step only in the picture (the Maker's window stays)
             return empty
          end if
       catch tErr
@@ -2298,7 +2300,7 @@ function Mk.PageSays pLine
       return "Its page:" && tRel
    end if
    if tOpens is not empty then return "Its page" && tOpens && "is not there"
-   return "No page file yet; it would be" && line -2 of Screens.PageNames(item 2 of tPage, item 3 of tPage, Mk.PageGame())
+   return "No page file yet; it would be" && line -3 of Screens.PageNames(item 2 of tPage, item 3 of tPage, Mk.PageGame())
 end Mk.PageSays
 
 -- "Found by its name", a file chosen before, or "Choose a file..."

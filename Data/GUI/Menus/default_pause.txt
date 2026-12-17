@@ -1,5 +1,6 @@
 # s1-16 (15 Dec 2026): the Game Player's pause screen, as it looked before it was a file: PAUSED, RESUME and EXIT in a dark box
 # with a green edge, the lit one solid green. EXIT asks "Are you sure?" first (the owner, 15 Dec).
+# s1-17 (the owner, 16 Dec): SCREEN, SOUND and CONTROLS too, their pages from Data/GUI (CONTROLS grey where a game has no keys file).
 # Your own copy wins: Documents/Data/GUI/Menus/default_pause.txt (every game) or <Game>_pause.txt (one game).
 screen       1
 letters      font
@@ -29,4 +30,7 @@ box          0,16,0  edge 128,255,128 2  blend 10  pad 30,14
 line back    0,40,0  edge 128,255,128 1  wide 220  tall 52
 lit back     128,255,128  edge 128,255,128 1
 item         resume              RESUME              do: continue
+item         screen              SCREEN              do: screen options
+item         sound               SOUND               do: sound options
+item         controls            CONTROLS            do: controls  needs: controls
 item         exit                EXIT                do: exit

@@ -95,6 +95,11 @@ small changes. These are made another way, straight from the originals; s1-09 is
   file" in the Needs menu (found by its name, or a file chosen; the owner moved it there, 14 Dec). Still to do here: the pages themselves (the old Options card,
   TemplateOptions in the owner's keepsake, is the first look), shown in the game's window over the game as the glow panel is,
   and in the xRay bench. Controls has a window today (LIB_INPUT's), used until its page exists.
+  **Built 16 Dec (branch `option-pages`, waits for the owner's look).** The owner chose text pages + groups: a page is a menu
+  file (`default_screen_options_page.txt`, `default_sound_options_page.txt` in Data/GUI) drawn over the menu in its look, lines
+  `set: <setting>` stepped with Left / Right (full screen, window size, glow on / amount / size / this game only, hiding = the
+  host's cull mode; music, effects), kept through LIB_CONFIG; a game's own `_group.livecodescript` page too. Rows: "all of the
+  above" (the owner). Controls keeps LIB_INPUT's window (no keybind page yet). Test t110.
 - **s1-08.** `item  levels/*  a line for each: level`. The game (or the player) answers with names, and a picture for each if it has
   one. The tool fills it with made-up lines so that it can be designed. An empty list shows one grey line ("No saved games").
 - **s1-13.** Indented lines become their own page, with Back; Escape goes back too. Yes / No is one shared page with No lit first.

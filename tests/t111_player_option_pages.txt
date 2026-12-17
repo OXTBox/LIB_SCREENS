@@ -1,0 +1,109 @@
+-- LIB_SCREENS s1-17 (16 Dec 2026): the Screen page in the real Game Player (game_player.livecodescript + the xt3d engine library):
+-- our pause file (SCREEN, SOUND, CONTROLS since 16 Dec) as the player's own default_pause.txt, Escape,
+-- SCREEN opens the page, Hiding is the engine's (Cull.*) and is kept, Escape comes back, Escape again goes on.
+-- Run: python3 -I ~/projects/OXT-BEYOND/tests/oxt_headless.py --engine both ~/projects/LIB_SCREENS/tests/t111_player_option_pages.txt
+local tP, tS, tC, tGame, tOut, tWas, tErr
+global gNoMouse, bPaused
+put true into gNoMouse
+put $HOME & "/projects/" into tP
+put tP & "LIB_SCREENS/tests/_out_t111" into tOut
+start using stack (tP & "xt3D_Raylib_Livecode_Bridge/testbench/vibe_engine_xt3d.livecodescript")
+put "on Game.OnStart" & cr & "end Game.OnStart" & cr & "on Game.OnUpdate" & cr & "end Game.OnUpdate" into tGame
+create invisible stack "Play T111"
+set the script of stack "Play T111" to textDecode(url ("binfile:" & tP & "LIB_DEV/livecode/game_player.livecodescript"), "UTF-8")
+put ck("player: compiles", the result, empty) & return after tLog
+set the name of card 1 of stack "Play T111" to "Play.T111"
+set the script of card 1 of stack "Play T111" to tGame
+set the uScriptFile of stack "Play T111" to tP & "LIB_GAMES/Vibecode3D_Games/Vibecode3D_Play_T111.livecodescript"
+set the uGame of stack "Play T111" to "T111"
+set the uLevels of stack "Play T111" to 0
+set the rect of stack "Play T111" to "0,0,900,600"
+set the destroyStack of stack "Play T111" to true
+put the long id of stack "Play T111" into tS
+put the long id of card 1 of stack "Play T111" into tC
+set the defaultStack to "Play T111"
+try
+   -- the player's own Data folder: the example as its default_pause.txt; the pages from ours
+   if there is not a folder tOut then create folder tOut
+   if there is not a folder (tOut & "/Data") then create folder (tOut & "/Data")
+   if there is not a folder (tOut & "/Data/GUI") then create folder (tOut & "/Data/GUI")
+   if there is not a folder (tOut & "/Data/GUI/Menus") then create folder (tOut & "/Data/GUI/Menus")
+   put url ("binfile:" & tP & "LIB_SCREENS/Data/GUI/Menus/default_pause.txt") into url ("binfile:" & tOut & "/Data/GUI/Menus/default_pause.txt")
+   start using stack (tP & "LIB_LOADING_SCREEN/livecode/lib_loading.livecodescript")
+   start using stack (tP & "LIB_CONFIG/livecode/lib_config.livecodescript")
+   Config.UseFolder tOut & "/config"
+   Config.Set "screens", "hiding", 0
+   Loading.SetFolder tOut
+   dispatch "Player.Start" to tS
+   dispatch "Player.StopTimer" to tS
+   Screens.MenuDataRoots tOut & "/Data" & cr & tP & "LIB_SCREENS/Data"
+   Cull.SetDefault 0
+   ---------------------------------------------------------------- Escape: the pause file with SCREEN
+   dispatch "rawKeyDown" to tC with 65307
+   dispatch "Player.StopTimer" to tS
+   put ck("Escape: paused, the player's own pause file", bPaused & "/" & T111.Lines(), "true/RESUME,SCREEN,SOUND,CONTROLS,EXIT") & return after tLog
+   dispatch "rawKeyDown" to tC with 65364
+   dispatch "rawKeyDown" to tC with 65293
+   wait 50 milliseconds with messages
+   put ck("SCREEN: its page over the pause screen, in its look", Screens.PageDepth() & "/" & item 1 of T111.Lines() & "/" & Screens.MenuLook("color") & "/" & bPaused, "1/Full screen   < OFF >/128,255,128/true") & return after tLog
+   put ck("Hiding is the engine's: not grey, its words", Screens.MenuCanLight(7) & "/" & item 7 of T111.Lines(), "true/Hiding   < Off >") & return after tLog
+   repeat 6 times
+      dispatch "rawKeyDown" to tC with 65364
+   end repeat
+   dispatch "rawKeyDown" to tC with 65363
+   put ck("Right on Hiding: the engine's default and mode, kept", Screens.MenuLitWords() & "/" & Cull.Default() & "/" & Cull.Mode() & "/" & Config.Get("screens", "hiding"), "Hiding   < Back Faces >/1/1/1") & return after tLog
+   dispatch "rawKeyDown" to tC with 65361
+   put ck("Left: back to Off", Cull.Default() & "/" & Config.Get("screens", "hiding"), "0/0") & return after tLog
+   ---------------------------------------------------------------- Antialias and Effects (the owner, 16 Dec: off for speed)
+   dispatch function "Player.Graphic" to tS with 1      -- a line of the view (drawn by the timer, stopped here)
+   dispatch "rawKeyDown" to tC with 65364
+   put ck("Antialias: on, the view's lines smoothed", Screens.MenuLitWords() & "/" & (the antialiased of graphic "VB_1" of tS), "Antialias   < ON >/true") & return after tLog
+   dispatch "rawKeyDown" to tC with 65363
+   put ck("Right: off, every line of the view, kept", Screens.MenuLitWords() & "/" & (the antialiased of graphic "VB_1" of tS) & "/" & Config.Get("screens", "antialias"), "Antialias   < OFF >/false/false") & return after tLog
+   dispatch "rawKeyDown" to tC with 65364
+   dispatch "rawKeyDown" to tC with 65293
+   wait 50 milliseconds with messages
+   put ck("Effects: a click turns them off, kept", Screens.MenuLitWords() & "/" & Config.Get("screens", "visual"), "Effects   < OFF >/false") & return after tLog
+   dispatch "rawKeyDown" to tC with 65293
+   wait 50 milliseconds with messages
+   dispatch "rawKeyDown" to tC with 65362
+   dispatch "rawKeyDown" to tC with 65363
+   put ck("both on again (Return again, Right on Antialias)", Config.Get("screens", "visual") & "/" & Config.Get("screens", "antialias") & "/" & (the antialiased of graphic "VB_1" of tS), "true/true/true") & return after tLog
+   ---------------------------------------------------------------- glow from the page reaches the game's glow
+   dispatch "rawKeyDown" to tC with 65360
+   dispatch "rawKeyDown" to tC with 65364
+   dispatch "rawKeyDown" to tC with 65364
+   put Screens.SettingRaw("glow") into tWas
+   dispatch "rawKeyDown" to tC with 65363
+   put ck("Right on Glow: flipped and kept", (Screens.MenuLitWords() contains "Glow") & "/" & (Screens.SettingRaw("glow") is not tWas), "true/true") & return after tLog
+   dispatch "rawKeyDown" to tC with 65361
+   ---------------------------------------------------------------- back out
+   dispatch "rawKeyDown" to tC with 65307
+   put ck("Escape: the pause screen again, SCREEN lit, still paused", Screens.PageDepth() & "/" & Screens.MenuLitWords() & "/" & bPaused, "0/SCREEN/true") & return after tLog
+   dispatch "rawKeyDown" to tC with 65307
+   dispatch "Player.StopTimer" to tS
+   put ck("Escape again: goes on, the menu gone", bPaused & "/" & Screens.MenuShown(), "false/false") & return after tLog
+   ---------------------------------------------------------------- the saved hiding is the default at the next start
+   Config.Set "screens", "hiding", 2
+   Cull.SetDefault 0
+   dispatch "Player.Start" to tS
+   dispatch "Player.StopTimer" to tS
+   put ck("the next start: the saved hiding is the engine's default", Cull.Default(), 2) & return after tLog
+   Config.Set "screens", "hiding", 0
+   Cull.SetDefault 0
+   Screens.MenuDataRoots empty
+catch tErr
+   put "FAIL threw: " & line 1 to 6 of tErr & return after tLog
+end try
+try
+   dispatch "Player.StopTimer" to tS
+end try
+if there is a stack "Play T111" then delete stack "Play T111"
+return tLog
+--HANDLERS--
+function T111.Lines
+   local tOut
+   put Screens.MenuPageLines() into tOut
+   replace return with comma in tOut
+   return tOut
+end T111.Lines
