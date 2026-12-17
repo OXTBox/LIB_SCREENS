@@ -94,6 +94,21 @@ try
    put ck("the arrows stop at 100", Screens.Volume("music"), 100) & return after tLog
    get Screens.MenuKey("return")
    put ck("a pick (Return, a click) goes round past the top: OFF", T109.WaitLit() & "/" & Screens.Volume("music"), "Music   < OFF >/0") & return after tLog
+   ---------------------------------------------------------------- a click on "<" steps down, on ">" up (the owner, 16 Dec)
+   Screens.SetVolume the long id of stack "T109", "music", 50
+   Screens.SettingsShow
+   Screens.PickMenu 1, T109.CharX(1, "<")
+   put ck("a click on < : down a step", T109.WaitLit() & "/" & Screens.Volume("music"), "Music   < 40 >/40") & return after tLog
+   Screens.PickMenu 1, T109.CharX(1, ">")
+   put ck("a click on > : up a step", T109.WaitLit() & "/" & Screens.Volume("music"), "Music   < 50 >/50") & return after tLog
+   Screens.PickMenu 1, T109.CharX(1, "M")
+   put ck("a click on the name (left of the value): down", T109.WaitLit() & "/" & Screens.Volume("music"), "Music   < 40 >/40") & return after tLog
+   Screens.SetVolume the long id of stack "T109", "music", 0
+   Screens.SettingsShow
+   Screens.PickMenu 1, T109.CharX(1, "<")
+   put ck("a click on < at OFF goes round to the top", T109.WaitLit() & "/" & Screens.Volume("music"), "Music   < 100 >/100") & return after tLog
+   Screens.PickMenu 1
+   put ck("a pick with no place (Return): up, round past the top", T109.WaitLit() & "/" & Screens.Volume("music"), "Music   < OFF >/0") & return after tLog
    ---------------------------------------------------------------- another menu from outside closes the page (the Maker's redraw)
    Screens.BuildMenu tA, tC, empty, "0,0,0"
    put ck("a menu built from outside while a page shows: the page goes", Screens.PageDepth() & "/" & T109.Words() & "/" & Screens.MenuKey("escape"), "0/Continue,Screen,Sound,Controls,Exit/false") & return after tLog
@@ -179,3 +194,13 @@ function T109.SceneLines
    end repeat
    return tOut
 end T109.SceneLines
+
+-- where char pChar of row pRow's words is drawn, across the card (centred in the line, a share of the measured width)
+function T109.CharX pRow, pChar
+   local tB, tLabel, tW, tLeft
+   put the long id of control ("ScreensMenu_" & pRow) of group "ScreensMenu" of card 1 of stack "T109" into tB
+   put the label of tB into tLabel
+   put measureText(tLabel, tB) into tW
+   put item 1 of the loc of tB - tW / 2 into tLeft
+   return round(tLeft + tW * (offset(pChar, tLabel) - 0.5) / the number of chars of tLabel)
+end T109.CharX

@@ -57,20 +57,20 @@ try
    dispatch "rawKeyDown" to tC with 65293
    wait 50 milliseconds with messages
    put ck("the page: a line for each key, an axis two, Reset, BACK", Screens.PageDepth() & "|" & T112.Lines(), \
-         "1|Jump   < Space >,Fire   < F, Left Mouse >,Move left   < A, Left Arrow, Left Stick Left >,Move right   < D, Right Arrow, Left Stick Right >,Reset to the game's keys,BACK") & return after tLog
+         "1|Jump:   Space,Fire:   F, Left Mouse,Move left:   A, Left Arrow, Left Stick Left,Move right:   D, Right Arrow, Left Stick Right,Reset to the game's keys,BACK") & return after tLog
    put ck("its title", Screens.MenuLook("title"), "CONTROLS") & return after tLog
    ---------------------------------------------------------------- Left / Right do nothing on a line of keys
    dispatch "rawKeyDown" to tC with 65363
    dispatch "rawKeyDown" to tC with 65361
-   put ck("Left / Right: nothing, no wait", Screens.MenuLitWords() & "/" & Screens.BindRow(), "Jump   < Space >/0") & return after tLog
+   put ck("Left / Right: nothing, no wait", Screens.MenuLitWords() & "/" & Screens.BindRow(), "Jump:   Space/0") & return after tLog
    ---------------------------------------------------------------- Return, then G: Jump is G, kept
    dispatch "rawKeyDown" to tC with 65293
    wait 50 milliseconds with messages
-   put ck("Return: the line waits for a key", Screens.BindRow() & "/" & Screens.MenuLitWords(), "1/Jump   < press a key  (Escape: keep) >") & return after tLog
+   put ck("Return: the line waits for a key", Screens.BindRow() & "/" & Screens.MenuLitWords(), "1/Jump:   press a key  (Escape: keep)") & return after tLog
    dispatch "rawKeyDown" to tC with 65293
    put ck("the same Return again at once (held): still waiting", Screens.BindRow(), 1) & return after tLog
    dispatch "rawKeyDown" to tC with 103
-   put ck("G: Jump is G, the line lit, the game still paused", Screens.BindRow() & "/" & Screens.MenuLitWords() & "/" & Input.Bindings("jump") & "/" & bPaused, "0/Jump   < G >/key:G/true") & return after tLog
+   put ck("G: Jump is G, the line lit, the game still paused", Screens.BindRow() & "/" & Screens.MenuLitWords() & "/" & Input.Bindings("jump") & "/" & bPaused, "0/Jump:   G/key:G/true") & return after tLog
    put url ("binfile:" & tOut & "/profiles/Default/T112.txt") into tSaved
    put ck("kept in the profile (test folder)", tSaved contains "jump", true) & return after tLog
    ---------------------------------------------------------------- Escape while waiting keeps the old, stays on the page
@@ -78,15 +78,15 @@ try
    wait 50 milliseconds with messages
    wait 400 milliseconds
    dispatch "rawKeyDown" to tC with 65307
-   put ck("Escape while waiting: the old key, still on the page", Screens.BindRow() & "/" & Screens.PageDepth() & "/" & Screens.MenuLitWords() & "/" & Input.Bindings("jump"), "0/1/Jump   < G >/key:G") & return after tLog
+   put ck("Escape while waiting: the old key, still on the page", Screens.BindRow() & "/" & Screens.PageDepth() & "/" & Screens.MenuLitWords() & "/" & Input.Bindings("jump"), "0/1/Jump:   G/key:G") & return after tLog
    ---------------------------------------------------------------- a click on another line while one waits: the first shows its keys again
    dispatch "rawKeyDown" to tC with 65293
    wait 50 milliseconds with messages
    Screens.PickMenu 2
    wait 50 milliseconds with messages
-   put ck("a click on Fire while Jump waits: Fire waits, Jump shows its key", Screens.BindRow() & "|" & T112.Line(1) & "|" & T112.Line(2), "2|Jump   < G >|Fire   < press a key  (Escape: keep) >") & return after tLog
+   put ck("a click on Fire while Jump waits: Fire waits, Jump shows its key", Screens.BindRow() & "|" & T112.Line(1) & "|" & T112.Line(2), "2|Jump:   G|Fire:   press a key  (Escape: keep)") & return after tLog
    dispatch "rawKeyDown" to tC with 65307
-   put ck("Escape: Fire lit, unchanged", Screens.BindRow() & "|" & Screens.MenuLitWords(), "0|Fire   < F, Left Mouse >") & return after tLog
+   put ck("Escape: Fire lit, unchanged", Screens.BindRow() & "|" & Screens.MenuLitWords(), "0|Fire:   F, Left Mouse") & return after tLog
    dispatch "rawKeyDown" to tC with 65362
    ---------------------------------------------------------------- a key on two lines says so
    dispatch "rawKeyDown" to tC with 65364
@@ -94,14 +94,14 @@ try
    wait 50 milliseconds with messages
    wait 400 milliseconds
    dispatch "rawKeyDown" to tC with 103
-   put ck("Fire on G too: both lines say so (a key takes the place of the line's keys and mouse, as in LIB_INPUT's window)", T112.Line(1) & "|" & T112.Line(2), "Jump   < G  (also Fire) >|Fire   < G  (also Jump) >") & return after tLog
+   put ck("Fire on G too: both lines say so (a key takes the place of the line's keys and mouse, as in LIB_INPUT's window)", T112.Line(1) & "|" & T112.Line(2), "Jump:   G  (also Fire)|Fire:   G  (also Jump)") & return after tLog
    ---------------------------------------------------------------- an axis side: only that side changes
    dispatch "rawKeyDown" to tC with 65364
    dispatch "rawKeyDown" to tC with 65293
    wait 50 milliseconds with messages
    wait 400 milliseconds
    dispatch "rawKeyDown" to tC with 106
-   put ck("Move left on J: the other side and the stick stay", Input.Bindings("move_x", "neg") & "/" & Input.Bindings("move_x", "pos") & "/" & T112.Line(3), "key:J,pad:LX-/key:D,key:Right,pad:LX+/Move left   < J, Left Stick Left >") & return after tLog
+   put ck("Move left on J: the other side and the stick stay", Input.Bindings("move_x", "neg") & "/" & Input.Bindings("move_x", "pos") & "/" & T112.Line(3), "key:J,pad:LX-/key:D,key:Right,pad:LX+/Move left:   J, Left Stick Left") & return after tLog
    ---------------------------------------------------------------- Reset
    dispatch "rawKeyDown" to tC with 65364
    dispatch "rawKeyDown" to tC with 65364
@@ -113,7 +113,7 @@ try
    dispatch "rawKeyDown" to tC with 65293
    wait 50 milliseconds with messages
    put ck("Reset: the game's keys again, still on the page, Reset lit", T112.Line(1) & "|" & T112.Line(2) & "|" & T112.Line(3) & "/" & Screens.PageDepth() & "/" & Screens.MenuLitWords(), \
-         "Jump   < Space >|Fire   < F, Left Mouse >|Move left   < A, Left Arrow, Left Stick Left >/1/Reset to the game's keys") & return after tLog
+         "Jump:   Space|Fire:   F, Left Mouse|Move left:   A, Left Arrow, Left Stick Left/1/Reset to the game's keys") & return after tLog
    ---------------------------------------------------------------- Escape: back to the pause screen, CONTROLS lit
    dispatch "rawKeyDown" to tC with 65307
    put ck("Escape: the pause screen, CONTROLS lit", Screens.PageDepth() & "/" & Screens.MenuLitWords() & "/" & bPaused, "0/CONTROLS/true") & return after tLog

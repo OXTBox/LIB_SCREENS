@@ -7,7 +7,7 @@
 # needs: window = only where the window is the game's (the xRay bench's tool window is not: grey there).
 screen       1
 title        SCREEN
-hint         Left / Right change, Escape goes back
+hint         Left / Right or a click on < > change, Escape goes back
 lines        10
 item         fullscreen          Full screen         set: fullscreen  needs: window
 item         size                Window size         set: window size  needs: window

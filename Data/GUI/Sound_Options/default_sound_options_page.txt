@@ -4,7 +4,7 @@
 # default_sound_options_page.txt (every game) or <Game>_sound_options_page.txt (one game).
 screen       1
 title        SOUND
-hint         Left / Right change, Escape goes back
+hint         Left / Right or a click on < > change, Escape goes back
 item         music               Music               set: music
 item         effects             Effects             set: effects
 item         back                BACK                do: back
