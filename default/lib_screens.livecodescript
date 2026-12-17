@@ -198,6 +198,8 @@ script "LIB_SCREENS"
 ## Return or a click steps it on; every step counts at once and is kept (LIB_CONFIG, as the ... menu's picks). Settings:
 ##   fullscreen, window size, music, effects, glow, glow amount, glow size, glow lines, glow wipe, glow this game
 ##   The arrows stop at the ends; a pick (Return, a click) goes round past the top, so the mouse alone reaches every value.
+##   A click left of the value (its "<", the name) steps down, right of it (">") up (owner, 16 Dec); Screens.PickMenu pLine, pX
+##   (pX: where across the card; Screens.ClickSide(pLine, pX) -1 / 1). Lines of keys show no "< >" ("Jump:   Space").
 ##   A menu built from outside (the Maker's redraw, another menu) closes any page over the old one.
 ##   any other (hiding: the Vibecode3D cull mode) is the host's: dispatch "Screens.Setting" with pKey, pStep (-1, 1; 0: only
 ##   asked); the result is the words shown. Not handled: "-". The host hears "Screens.SettingChanged" pKey, pWords after a step.
@@ -205,6 +207,12 @@ script "LIB_SCREENS"
 ##   Screens.SettingsLive pOn                 false (the Maker): steps change only what shows, nothing real
 ##   Screens.SettingWords(pKey)               the words a setting shows now; Screens.PageDepth() 0: no page over the menu
 ##   Screens.MenuLook(pKey)                   a line of the menu that shows, as drawn (a page: the look it wears)
+## LINES OF KEYS (s1-26, the Controls page GUI/Keybind_Editor/default_keybind_editor_page.txt): "each: control  bind: controls"
+##   a line for each name the host's list gives ("control"), showing the words the host answers to "Screens.Setting"
+##   "controls:<name>", 0 ("Jump   < Space, W >"). Return or a click: the line says "press a key"; the next key goes to the host,
+##   "Screens.Bind" "controls:<name>", pKey (rawKeyDown's number; the result: what went wrong, empty = done); Escape keeps the
+##   old. Every line is drawn again after (a key on two lines). Left / Right do nothing there; the Maker binds nothing.
+##   Screens.BindRow() the row waiting for a key (0: none)
 ##
 ## The host keeps its own meaning for each item (the Game Player: RESUME goes on, EXIT closes).
 ## Every control's name begins with "Screens"; none takes the keyboard (traversalOn false), so
@@ -1020,6 +1028,9 @@ constant kScriptMsgs = "menuPick,mouseEnter,mouseLeave,arrowKey"   -- the messag
 local sMenuOwnMouse                               -- s1-16: true: the menu's group takes the mouse itself (the Game Player)
 local sPages              -- s1-17: [n] the menus under the page shown: ["menu"] ["lit"] ["top"] ["page"] ["trail"] ["src"] ...
 local sPageGame, sSetDead, sSetPretend, sPageGroup, sPageOwn   -- the game whose pages come first; true: settings only shown (the Maker)
+local sBindRow, sBindKey, sBindTime   -- s1-26: the row waiting for a key (0: none), its "kind:name", when it began
+constant kBindWait = "press a key  (Escape: keep)"
+local sClickDir   -- a click on a setting's line: -1 on its "<" side, 1 on its ">" side; empty: a key picked it
 constant kVolumePage = "0,10,20,30,40,50,60,70,80,90,100"
 constant kSettingsHere = "fullscreen,window size,music,effects,glow,glow amount,glow size,glow lines,glow wipe,glow this game"
 local sMenuTyping, sMenuTyped, sMenuNames, sMenuNamesFor   -- s1-15: the item line a name is typed in (0: none), the name so far,
@@ -1090,6 +1101,7 @@ function Screens.MenuNotes
 end Screens.MenuNotes
 
 command Screens.ClearMenu pCard
+   put 0 into sBindRow
    Screens.DropMenu pCard
    put empty into sMenuCard
    put empty into sMenuRows
@@ -1133,6 +1145,7 @@ command Screens.BuildMenu pMenu, pCard, pRect, pBack
    local tPicSide, tPicW0, tPicH0, tPicW, tPicH, tTextW, tTextL, tTextDy, tTextPitch, tFile
    local tTitle, tTitleSize0, tHint, tHintSize0, tBoxA, tBackA, tRoom
    put empty into sMenuNotes
+   put 0 into sBindRow
    if pCard is empty or not exists(pCard) then exit Screens.BuildMenu
    -- s1-17: another menu from outside while a page is over the menu (the Maker redraws at every change): the pages go, the new
    -- menu shows from its first page (a page's own redraw, or the menu under it coming back, is this library's: sPageOwn)
@@ -2076,6 +2089,13 @@ function Screens.MenuFillLists pMenu
          put tName into sMenuName[tN]
          put tPic into sMenuPic[tN]
          if tPic is empty then put Screens.ItemPart(tItem, "picture") into sMenuPic[tN]
+         -- s1-26: a line of keys shows them ("Jump   < Space, W >"), measured with the longer of them and "press a key"
+         if Screens.ItemPart(tItem, "bind") is not empty then
+            put Screens.BindWords(Screens.ItemPart(tItem, "bind"), tName) into tPic
+            if the number of chars of tPic < the number of chars of kBindWait then put kBindWait into tPic
+            put Screens.KeyLabel(tOut["items"][tN]["label"], tPic) into tOut["items"][tN]["measure"]
+            put Screens.KeyLabel(tOut["items"][tN]["label"], Screens.BindWords(Screens.ItemPart(tItem, "bind"), tName)) into tOut["items"][tN]["label"]
+         end if
          -- only the first line keeps what was written above the item in the file
          if tLabel is not empty then put empty into tItem["above"]
       end repeat
@@ -2524,6 +2544,8 @@ function Screens.MenuKey pKey
    end switch
    -- s1-17: a group page takes every key; Escape closes it
    if Screens.PageGroupShown() then return Screens.PageGroupKey(pKey)
+   -- s1-26: a line waits for its new key: every key is that line's (Escape: keep the old)
+   if sBindRow is an integer and sBindRow > 0 then return Screens.BindKey(pKey)
    -- s1-15: while a name is typed every other key is the name's, never the game's
    if sMenuTyping is an integer and sMenuTyping > 0 then return Screens.NameKey(pKey)
    -- Escape: back one page, or out of "Are you sure?" (s1-13); on the first page it is the host's
@@ -2570,8 +2592,11 @@ function Screens.MenuKey pKey
    return false
 end Screens.MenuKey
 
-command Screens.PickMenu pLine
+command Screens.PickMenu pLine, pX
    if not Screens.MenuShown() or not Screens.MenuCanLight(pLine) then exit Screens.PickMenu
+   -- a click (pX: where, across the card): on a setting's "<" side it steps down, on its ">" side up
+   put empty into sClickDir
+   if pX is a number then put Screens.ClickSide(pLine, pX) into sClickDir
    -- s1-15: a click on the name being typed keeps it; on another line leaves it (nothing kept), then picks that line
    if sMenuTyping is an integer and sMenuTyping > 0 then
       if sMenuSrc[pLine] is sMenuTyping and sMenuNow["items"][pLine]["extra"] is empty then
@@ -2608,9 +2633,19 @@ command Screens.TellPick pLine
       Screens.NameStart tSrc
       exit Screens.TellPick
    end if
+   -- s1-26: a line of keys waits for the new key
+   if Screens.ItemPart(sMenuOrig["items"][tSrc], "bind") is not empty and sMenuName[pLine] is not empty then
+      Screens.BindStart pLine
+      exit Screens.TellPick
+   end if
    -- s1-17: a setting's line steps on; an option page opens over the menu (no file: the host hears it as before)
    if Screens.ItemPart(sMenuOrig["items"][tSrc], "set") is not empty then
-      Screens.SettingStep tSrc, 1, true
+      if sClickDir is -1 then
+         Screens.SettingStep tSrc, -1, true
+      else
+         Screens.SettingStep tSrc, 1, true
+      end if
+      put empty into sClickDir
       exit Screens.TellPick
    end if
    put Screens.ItemPart(sMenuOrig["items"][tSrc], "do") into tDo
@@ -2897,7 +2932,7 @@ end Screens.MenuOwnMouse
 command Screens.MenuClick pControl
    local tLine
    put Screens.MenuMouseLine(pControl) into tLine
-   if tLine > 0 then send "Screens.PickMenu tLine" to me in 0 milliseconds
+   if tLine > 0 then send "Screens.PickMenu tLine, the mouseH" to me in 0 milliseconds
 end Screens.MenuClick
 
 -- a menu file by its name: the game's own (<pGame>_<pName>.txt), else ours (default_<pName>.txt), in GUI/Menus of a Data
@@ -4516,6 +4551,37 @@ function Screens.SetLabel pLabel, pWords
    return pLabel & "   <" && pWords && ">"
 end Screens.SetLabel
 
+-- a click at pX (across the card) on row pLine: -1 left of the middle of its "< value >", 1 right of it; empty: not a
+-- setting's line. Where the words are: measured as drawn (vector letters, or the line's own font)
+function Screens.ClickSide pLine, pX
+   local tLabel, tA, tB, tW, tLeft, tBox, tBtn, tErr, tMid
+   put Screens.MenuSource(pLine) into tA
+   if tA < 1 or Screens.ItemPart(sMenuOrig["items"][tA], "set") is empty then return empty
+   put sMenuNow["items"][pLine]["label"] into tLabel
+   put offset("<", tLabel) into tA
+   put offset(">", tLabel) into tB
+   if tA is 0 or tB <= tA then return empty
+   if sMenuGeo["vector"] then
+      put Screens.VectorWord(tLabel, sMenuGeo["size"], sMenuGeo["vec"], sMenuGeo["line"], sMenuGeo["space"]) into tBox
+      put tBox["width"] into tW
+   else
+      try
+         put sMenuSlots[Screens.MenuSlotOf(pLine)]["front"] into tBtn
+         put measureText(tLabel, tBtn) into tW
+      catch tErr
+         put empty into tW
+      end try
+      if tW is not a number or tW <= 0 then put round(the number of chars of tLabel * sMenuGeo["size"] * 0.6) into tW
+   end if
+   put sMenuGeo["left"] into tLeft
+   if sMenuGeo["align"] is "center" then put sMenuGeo["left"] + (sMenuGeo["wide"] - tW) div 2 into tLeft
+   if sMenuGeo["align"] is "right" then put sMenuGeo["left"] + sMenuGeo["wide"] - tW into tLeft
+   -- the middle of the value: a share of the width as its chars are of the label
+   put tLeft + tW * ((tA + tB - 1) / 2) / the number of chars of tLabel into tMid
+   if pX < tMid then return -1
+   return 1
+end Screens.ClickSide
+
 -- the window the menu is in (full screen and size are its own)
 function Screens.SetStack
    if sMenuCard is empty or not exists(sMenuCard) then return empty
@@ -4767,3 +4833,76 @@ command Screens.SettingsShow
    end repeat
    unlock screen
 end Screens.SettingsShow
+
+-------------------------------------------------- lines of keys (s1-26, the Controls page)
+-- "each: control  bind: controls": a line for each of the host's names, showing its keys; Return or a click waits for a key,
+-- the next key is the line's (the host binds it), Escape keeps the old. Left / Right do nothing on such a line.
+-- The host: function <list>("control") the names; "Screens.Setting" "controls:<name>", 0 the words shown;
+-- "Screens.Bind" "controls:<name>", pKey (rawKeyDown's number): bind it, the result is what went wrong (empty: done).
+
+-- a line of keys: "Jump:   Space, W" (no "< >": a click there waits for a key, it does not step)
+function Screens.KeyLabel pLabel, pWords
+   return pLabel & ":   " & pWords
+end Screens.KeyLabel
+
+-- the words a line of keys shows: the host's answer ("-": nobody answers)
+function Screens.BindWords pKind, pName
+   return Screens.HostSetting(pKind & ":" & pName, 0)
+end Screens.BindWords
+
+-- the row waiting for a key now (0: none)
+function Screens.BindRow
+   if sBindRow is an integer then return sBindRow
+   return 0
+end Screens.BindRow
+
+command Screens.BindStart pLine
+   local tSrc, s
+   put Screens.MenuSource(pLine) into tSrc
+   if tSrc < 1 then exit Screens.BindStart
+   -- another line was waiting (a click on this one): it shows its keys again
+   if sBindRow is an integer and sBindRow > 0 then
+      put 0 into sBindRow
+      put true into sPageOwn
+      Screens.BuildMenu sMenuOrig, sMenuCard, sMenuRect, sMenuBackArg
+      put false into sPageOwn
+      Screens.LightMenu pLine
+   end if
+   put pLine into sBindRow
+   put Screens.ItemPart(sMenuOrig["items"][tSrc], "bind") & ":" & sMenuName[pLine] into sBindKey
+   put the milliseconds into sBindTime
+   put Screens.KeyLabel(sMenuName[pLine], kBindWait) into sMenuNow["items"][pLine]["label"]
+   put Screens.MenuSlotOf(pLine) into s
+   if s > 0 then
+      lock screen
+      Screens.MenuFillSlot s
+      Screens.MenuDress pLine, pLine is sMenuLit
+      unlock screen
+   end if
+end Screens.BindStart
+
+-- a key while a line waits: Escape keeps the old keys; the Return that started it, held down, is not the new key
+function Screens.BindKey pKey
+   local tKey, tLit, tErr, tWhy
+   if pKey is "wheelup" or pKey is "wheeldown" then return true
+   if (pKey is 65293 or pKey is 65421) and the milliseconds - sBindTime < 400 then return true
+   put sBindKey into tKey
+   put sBindRow into tLit                 -- the line that was waiting is lit again after
+   put 0 into sBindRow
+   if pKey is not 65307 and pKey is not "escape" and sSetDead is not true and sMenuTarget is not empty and exists(sMenuTarget) then
+      try
+         dispatch "Screens.Bind" to sMenuTarget with tKey, pKey
+         if it is "handled" then put the result into tWhy
+      catch tErr
+         put "The key for" && tKey && "went wrong:" && line 1 of tErr into tWhy
+      end try
+   end if
+   -- every line again: one key may now be on two lines, and the box grows to the widest
+   put true into sPageOwn
+   Screens.BuildMenu sMenuOrig, sMenuCard, sMenuRect, sMenuBackArg
+   put false into sPageOwn
+   if tWhy is not empty then put tWhy & return after sMenuNotes
+   if tLit is an integer and tLit > 0 then Screens.LightMenu tLit
+   return true
+end Screens.BindKey
+

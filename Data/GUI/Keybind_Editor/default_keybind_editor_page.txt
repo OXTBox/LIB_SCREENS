@@ -1,0 +1,12 @@
+# s1-26 (16 Dec 2026): the Controls page. A menu item "do: controls" opens it over the menu (Back or Escape goes back).
+# A line for each key of the game (its LIB_INPUT actions file; a two-way control has two lines). Return or a click on a line:
+# press the key you want for it (Escape keeps the old). Kept at once, for the next run too. A key on two lines says so.
+# Game controller buttons: the ... menu's Controls... window. Your own copy wins: Documents/Data/GUI/Keybind_Editor/
+# default_keybind_editor_page.txt (every game) or <Game>_keybind_editor_page.txt (one game).
+screen       1
+title        CONTROLS
+hint         Return: press a new key, Escape goes back
+lines        10
+item         control             *                   each: control  bind: controls  empty: This game's keys can't be changed
+item         reset               Reset to the game's keys          do: controls reset  needs: controls  ask: yes
+item         back                BACK                do: back

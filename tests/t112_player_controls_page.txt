@@ -1,0 +1,155 @@
+-- LIB_SCREENS s1-26 (16 Dec 2026): the Controls page in the real Game Player (game_player.livecodescript + the xt3d engine
+-- library + LIB_INPUT): a game with an actions file, Escape, CONTROLS opens the page, a line for each key (an axis: two), Return
+-- then a key binds it (kept by LIB_INPUT in a test folder), Escape while waiting keeps the old, Left / Right do nothing, a key
+-- on two lines says so, Reset goes back to the game's keys, Escape comes back.
+-- Run: python3 -I ~/projects/OXT-BEYOND/tests/oxt_headless.py --engine both ~/projects/LIB_SCREENS/tests/t112_player_controls_page.txt
+local tP, tS, tC, tGame, tOut, tErr, tSaved
+global gNoMouse, bPaused
+put true into gNoMouse
+put $HOME & "/projects/" into tP
+put tP & "LIB_SCREENS/tests/_out_t112" into tOut
+start using stack (tP & "xt3D_Raylib_Livecode_Bridge/testbench/vibe_engine_xt3d.livecodescript")
+put "on Game.OnStart" & cr & "end Game.OnStart" & cr & "on Game.OnUpdate" & cr & "end Game.OnUpdate" into tGame
+create invisible stack "Play T112"
+set the script of stack "Play T112" to textDecode(url ("binfile:" & tP & "LIB_DEV/livecode/game_player.livecodescript"), "UTF-8")
+put ck("player: compiles", the result, empty) & return after tLog
+set the name of card 1 of stack "Play T112" to "Play.T112"
+set the script of card 1 of stack "Play T112" to tGame
+set the uScriptFile of stack "Play T112" to tOut & "/game/Vibecode3D_Play_T112.livecodescript"
+set the uGame of stack "Play T112" to "T112"
+set the uLevels of stack "Play T112" to 0
+set the rect of stack "Play T112" to "0,0,900,600"
+set the destroyStack of stack "Play T112" to true
+put the long id of stack "Play T112" into tS
+put the long id of card 1 of stack "Play T112" into tC
+set the defaultStack to "Play T112"
+try
+   if there is not a folder tOut then create folder tOut
+   repeat for each item tGame in "game,profiles,presets,Data,Data/GUI,Data/GUI/Menus"
+      if there is not a folder (tOut & "/" & tGame) then create folder (tOut & "/" & tGame)
+   end repeat
+   put url ("binfile:" & tP & "LIB_SCREENS/Data/GUI/Menus/default_pause.txt") into url ("binfile:" & tOut & "/Data/GUI/Menus/default_pause.txt")
+   put "input" & tab & "1" & lf & "jump" & tab & "button" & tab & "Jump" & tab & "key:Space" & lf & \
+         "fire" & tab & "button" & tab & "Fire" & tab & "key:F|mouse:1" & lf & \
+         "move_x" & tab & "axis" & tab & "Move left / Move right" & tab & "key:A|key:Left" & tab & "key:D|key:Right" & tab & "pad:LX" & lf \
+         into url ("binfile:" & tOut & "/game/Vibecode3D_Play_T112.input.txt")
+   put "on Game.OnStart" & cr & "end Game.OnStart" into url ("binfile:" & tOut & "/game/Vibecode3D_Play_T112.livecodescript")
+   delete file (tOut & "/profiles/Default/T112.txt")
+   delete file (tOut & "/profiles/Default/settings.txt")
+   -- LIB_INPUT before the player loads it: its profile in the test folder, never the real Data folder
+   start using stack (tP & "LIB_INPUT/livecode/lib_input.livecodescript")
+   Input.UseFolders empty, tOut & "/presets", tOut & "/profiles"
+   start using stack (tP & "LIB_LOADING_SCREEN/livecode/lib_loading.livecodescript")
+   start using stack (tP & "LIB_CONFIG/livecode/lib_config.livecodescript")
+   Config.UseFolder tOut & "/config"
+   Loading.SetFolder tOut
+   dispatch "Player.Start" to tS
+   dispatch "Player.StopTimer" to tS
+   Screens.MenuDataRoots tOut & "/Data" & cr & tP & "LIB_SCREENS/Data"
+   put ck("the game's keys are read (LIB_INPUT)", Input.App() & "/" & Player_Has(tS, "controls"), "T112/true") & return after tLog
+   ---------------------------------------------------------------- Escape, CONTROLS: the page
+   dispatch "rawKeyDown" to tC with 65307
+   dispatch "Player.StopTimer" to tS
+   ---------------------------------------------------------------- the AI note box over the pause menu keeps its keys (owner, 16 Dec)
+   create field "GameNote" in card 1 of stack "Play T112"
+   dispatch "rawKeyDown" to tC with 65364
+   dispatch "rawKeyDown" to tC with 65293
+   wait 50 milliseconds with messages
+   put ck("note box open: Down and Return are the box's, the menu keeps RESUME", Screens.MenuLitWords() & "/" & Screens.PageDepth() & "/" & bPaused, "RESUME/0/true") & return after tLog
+   delete field "GameNote" of card 1 of stack "Play T112"
+   repeat 3 times
+      dispatch "rawKeyDown" to tC with 65364
+   end repeat
+   put ck("CONTROLS lit, not grey", Screens.MenuLitWords(), "CONTROLS") & return after tLog
+   dispatch "rawKeyDown" to tC with 65293
+   wait 50 milliseconds with messages
+   put ck("the page: a line for each key, an axis two, Reset, BACK", Screens.PageDepth() & "|" & T112.Lines(), \
+         "1|Jump:   Space,Fire:   F, Left Mouse,Move left:   A, Left Arrow, Left Stick Left,Move right:   D, Right Arrow, Left Stick Right,Reset to the game's keys,BACK") & return after tLog
+   put ck("its title", Screens.MenuLook("title"), "CONTROLS") & return after tLog
+   ---------------------------------------------------------------- Left / Right do nothing on a line of keys
+   dispatch "rawKeyDown" to tC with 65363
+   dispatch "rawKeyDown" to tC with 65361
+   put ck("Left / Right: nothing, no wait", Screens.MenuLitWords() & "/" & Screens.BindRow(), "Jump:   Space/0") & return after tLog
+   ---------------------------------------------------------------- Return, then G: Jump is G, kept
+   dispatch "rawKeyDown" to tC with 65293
+   wait 50 milliseconds with messages
+   put ck("Return: the line waits for a key", Screens.BindRow() & "/" & Screens.MenuLitWords(), "1/Jump:   press a key  (Escape: keep)") & return after tLog
+   dispatch "rawKeyDown" to tC with 65293
+   put ck("the same Return again at once (held): still waiting", Screens.BindRow(), 1) & return after tLog
+   dispatch "rawKeyDown" to tC with 103
+   put ck("G: Jump is G, the line lit, the game still paused", Screens.BindRow() & "/" & Screens.MenuLitWords() & "/" & Input.Bindings("jump") & "/" & bPaused, "0/Jump:   G/key:G/true") & return after tLog
+   put url ("binfile:" & tOut & "/profiles/Default/T112.txt") into tSaved
+   put ck("kept in the profile (test folder)", tSaved contains "jump", true) & return after tLog
+   ---------------------------------------------------------------- Escape while waiting keeps the old, stays on the page
+   dispatch "rawKeyDown" to tC with 65293
+   wait 50 milliseconds with messages
+   wait 400 milliseconds
+   dispatch "rawKeyDown" to tC with 65307
+   put ck("Escape while waiting: the old key, still on the page", Screens.BindRow() & "/" & Screens.PageDepth() & "/" & Screens.MenuLitWords() & "/" & Input.Bindings("jump"), "0/1/Jump:   G/key:G") & return after tLog
+   ---------------------------------------------------------------- a click on another line while one waits: the first shows its keys again
+   dispatch "rawKeyDown" to tC with 65293
+   wait 50 milliseconds with messages
+   Screens.PickMenu 2
+   wait 50 milliseconds with messages
+   put ck("a click on Fire while Jump waits: Fire waits, Jump shows its key", Screens.BindRow() & "|" & T112.Line(1) & "|" & T112.Line(2), "2|Jump:   G|Fire:   press a key  (Escape: keep)") & return after tLog
+   dispatch "rawKeyDown" to tC with 65307
+   put ck("Escape: Fire lit, unchanged", Screens.BindRow() & "|" & Screens.MenuLitWords(), "0|Fire:   F, Left Mouse") & return after tLog
+   dispatch "rawKeyDown" to tC with 65362
+   ---------------------------------------------------------------- a key on two lines says so
+   dispatch "rawKeyDown" to tC with 65364
+   dispatch "rawKeyDown" to tC with 65293
+   wait 50 milliseconds with messages
+   wait 400 milliseconds
+   dispatch "rawKeyDown" to tC with 103
+   put ck("Fire on G too: both lines say so (a key takes the place of the line's keys and mouse, as in LIB_INPUT's window)", T112.Line(1) & "|" & T112.Line(2), "Jump:   G  (also Fire)|Fire:   G  (also Jump)") & return after tLog
+   ---------------------------------------------------------------- an axis side: only that side changes
+   dispatch "rawKeyDown" to tC with 65364
+   dispatch "rawKeyDown" to tC with 65293
+   wait 50 milliseconds with messages
+   wait 400 milliseconds
+   dispatch "rawKeyDown" to tC with 106
+   put ck("Move left on J: the other side and the stick stay", Input.Bindings("move_x", "neg") & "/" & Input.Bindings("move_x", "pos") & "/" & T112.Line(3), "key:J,pad:LX-/key:D,key:Right,pad:LX+/Move left:   J, Left Stick Left") & return after tLog
+   ---------------------------------------------------------------- Reset
+   dispatch "rawKeyDown" to tC with 65364
+   dispatch "rawKeyDown" to tC with 65364
+   put ck("Reset lit", Screens.MenuLitWords(), "Reset to the game's keys") & return after tLog
+   dispatch "rawKeyDown" to tC with 65293
+   wait 50 milliseconds with messages
+   put ck("Reset asks first, No lit, nothing changed yet", Screens.MenuLitWords() & "/" & Input.Bindings("jump"), "No/key:G") & return after tLog
+   dispatch "rawKeyDown" to tC with 65364
+   dispatch "rawKeyDown" to tC with 65293
+   wait 50 milliseconds with messages
+   put ck("Reset: the game's keys again, still on the page, Reset lit", T112.Line(1) & "|" & T112.Line(2) & "|" & T112.Line(3) & "/" & Screens.PageDepth() & "/" & Screens.MenuLitWords(), \
+         "Jump:   Space|Fire:   F, Left Mouse|Move left:   A, Left Arrow, Left Stick Left/1/Reset to the game's keys") & return after tLog
+   ---------------------------------------------------------------- Escape: back to the pause screen, CONTROLS lit
+   dispatch "rawKeyDown" to tC with 65307
+   put ck("Escape: the pause screen, CONTROLS lit", Screens.PageDepth() & "/" & Screens.MenuLitWords() & "/" & bPaused, "0/CONTROLS/true") & return after tLog
+   dispatch "rawKeyDown" to tC with 65307
+   dispatch "Player.StopTimer" to tS
+   put ck("Escape again: goes on", bPaused & "/" & Screens.MenuShown(), "false/false") & return after tLog
+   Screens.MenuDataRoots empty
+   Input.UseFolders empty, empty, empty
+catch tErr
+   put "FAIL threw: " & line 1 to 6 of tErr & return after tLog
+end try
+try
+   dispatch "Player.StopTimer" to tS
+end try
+if there is a stack "Play T112" then delete stack "Play T112"
+return tLog
+--HANDLERS--
+function T112.Lines
+   local tOut
+   put Screens.MenuPageLines() into tOut
+   replace return with comma in tOut
+   return tOut
+end T112.Lines
+
+function T112.Line pN
+   return line pN of Screens.MenuPageLines()
+end T112.Line
+
+function Player_Has pS, pNeed
+   dispatch function "Player.MenuHas" to pS with pNeed
+   return the result
+end Player_Has

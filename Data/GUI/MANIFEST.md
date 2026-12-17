@@ -20,5 +20,6 @@ When a menu item names no file, the first of these is used: `<Game>_<name>_page.
 (Documents/Data/GUI/...) are looked in first, so their copy wins over ours. A menu file that names its own page keeps it
 relative to the Data folder (`opens: GUI/Screen_Options/...`), never a whole path, so it works on any PC.
 
-The list of these is `menu_maker/menu_actions.txt` ("page" lines). The Screen and Sound pages came with s1-17 (16 Dec 2026); Controls keeps LIB_INPUT's window until its page is here.
+The list of these is `menu_maker/menu_actions.txt` ("page" lines). The Screen and Sound pages came with s1-17 (16 Dec 2026), Controls with s1-26 (the same day): a line for each of the game's keys
+("each: control  bind: controls"), Return then the new key.
 How a page works: OPTION PAGES in the head of `default/lib_screens.livecodescript`.
