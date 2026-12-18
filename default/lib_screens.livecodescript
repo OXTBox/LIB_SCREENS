@@ -203,6 +203,8 @@ script "LIB_SCREENS"
 ##   A menu built from outside (the Maker's redraw, another menu) closes any page over the old one.
 ##   any other (hiding: the Vibecode3D cull mode) is the host's: dispatch "Screens.Setting" with pKey, pStep (-1, 1; 0: only
 ##   asked); the result is the words shown. Not handled: "-". The host hears "Screens.SettingChanged" pKey, pWords after a step.
+##   "effect for", "effect object", "effect glow"... (ef-01, the Effects page GUI/Effect_Options) are the host's too; it is also
+##   asked "effect ... longest", 0: the longest words that line can show
 ##   Screens.PageGame pGame                   the game whose own pages are looked for first (else the glow's game)
 ##   Screens.SettingsLive pOn                 false (the Maker): steps change only what shows, nothing real
 ##   Screens.SettingWords(pKey)               the words a setting shows now; Screens.PageDepth() 0: no page over the menu
@@ -4367,6 +4369,8 @@ function Screens.PageKind pDo
          return "GUI/Screen_Options|screen_options"
       case "sound options"
          return "GUI/Sound_Options|sound_options"
+      case "effect options"
+         return "GUI/Effect_Options|effect_options"
       case "controls"
          return "GUI/Keybind_Editor|keybind_editor"
    end switch
@@ -4701,7 +4705,9 @@ function Screens.SettingLongest pKey
          if the number of chars of tW > the number of chars of tBest then put tW into tBest
       end repeat
    else
-      put Screens.SettingWords(pKey) into tBest
+      -- ef-01: the Effects page's lines name the game's objects; the host says how long those get
+      if pKey begins with "effect " then put Screens.HostSetting(pKey & " longest", 0) into tBest
+      if tBest is empty or tBest is "-" then put Screens.SettingWords(pKey) into tBest
       if the number of chars of tBest < 13 then put "Whole Objects" into tBest
    end if
    return tBest

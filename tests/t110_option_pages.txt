@@ -42,7 +42,7 @@ try
    wait 50 milliseconds with messages
    put ck("Screen opens its page over the menu; the host hears no pick", Screens.PageDepth() & "/" & gT109Said & "/" & gT109Paged, "1//page:SCREEN") & return after tLog
    put ck("the page's lines show their values", item 1 to 3 of T109.Words(), "Full screen   < OFF >,Window size   < " & Screens.SettingWords("window size") & " >,Glow   < " & Screens.SettingWords("glow") & " >") & return after tLog
-   put ck("the last lines: hiding (the host's), antialias / effects (no answer here), BACK", item -4 to -1 of T109.Words(), "Hiding   < Off >,Antialias   < - >,Effects   < - >,BACK") & return after tLog
+   put ck("the last lines: hiding (the host's), antialias / effects (no answer here), BACK", item -4 to -1 of T109.Words(), "Hiding   < Off >,Antialias   < - >,Particles   < - >,BACK") & return after tLog
    put ck("its first line is lit; it wears the menu's look (colour)", T109.Lit() & "/" & Screens.MenuLook("color"), "Full screen   < OFF >/10,200,30") & return after tLog
    put ck("its own look line wins (lines 10): all 10 lines show", Screens.MenuLook("lines") & "/" & Screens.MenuRows(), "10/10") & return after tLog
    get Screens.MenuKey("down")

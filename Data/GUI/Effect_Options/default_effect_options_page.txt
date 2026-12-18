@@ -1,0 +1,20 @@
+# ef-01 (18 Dec 2026): the Effects page. A menu item "do: effect options" opens it over the menu (Back or Escape goes back).
+# LiveCode's graphic effects on the game's lines, for all objects, one kind of object (its mesh) or one object. Every step
+# counts at once and is kept for this game. One object wins over its kind, its kind over All objects; a glow nobody set here is
+# the Screen page's Glow. Effects cost speed: the Reset line takes them all off. Grey in xRay (raylib draws, not LiveCode).
+# Your own copy wins: Documents/Data/GUI/Effect_Options/default_effect_options_page.txt or <Game>_effect_options_page.txt.
+screen       1
+title        EFFECTS
+hint         Choose who it is for, then Left / Right change, Escape goes back
+lines        11
+item         for                 For                 set: effect for  needs: object effects
+item         object              One object          set: effect object  needs: object effects
+item         glow                Outer glow          set: effect glow  needs: object effects
+item         size                Glow size           set: effect size  needs: object effects
+item         glowcolor           Glow color          set: effect color  needs: object effects
+item         inner               Inner glow          set: effect inner  needs: object effects
+item         shadow              Drop shadow         set: effect shadow  needs: object effects
+item         overlay             Color overlay       set: effect overlay  needs: object effects
+item         blend               See-through         set: effect blend  needs: object effects
+item         reset               Reset this game's effects           do: effects reset  needs: object effects  ask: yes
+item         back                BACK                do: back

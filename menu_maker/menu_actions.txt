@@ -29,7 +29,9 @@ action  save game       The game      Save game       game    The game is saved
 action  load game       The game      Load game       game    The saved game is loaded
 
 action  screen options  Options       Screen          later   The Screen page opens: full screen, window size, glow
+action  effect options  Options       Effects         later   The Effects page opens: glow, shadow, color for each kind of object
 action  sound options   Options       Sound           later   The Sound page opens: music and effects volume
+action  effects reset   Options       Reset effects   player  The effects set in this game are gone
 action  controls        Options       Controls        player  The Controls page opens: every key of the game
 action  sounds          Options       Choose sounds   player  The window to choose the sounds opens
 action  glow            Options       Glow            player  The glow settings open
@@ -52,9 +54,11 @@ action  script          Anything else  My script     menu       The item's own m
 need    saved game                    A saved game    game    Grey while there is no saved game
 need    next level                    A next level    game    Grey on the last level
 need    levels                        Levels          player  Grey in a game without levels
+need    object effects                Object effects  player  Grey where objects can't have effects (xRay)
 need    controls                      Own controls    player  Grey in a game whose keys can't be changed
 
 page    screen options  GUI/Screen_Options   screen_options
+page    effect options  GUI/Effect_Options   effect_options
 page    sound options   GUI/Sound_Options    sound_options
 page    controls        GUI/Keybind_Editor   keybind_editor
 

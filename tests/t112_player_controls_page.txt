@@ -57,7 +57,7 @@ try
    wait 50 milliseconds with messages
    put ck("note box open: Down and Return are the box's, the menu keeps RESUME", Screens.MenuLitWords() & "/" & Screens.PageDepth() & "/" & bPaused, "RESUME/0/true") & return after tLog
    delete field "GameNote" of card 1 of stack "Play T112"
-   repeat 3 times
+   repeat 4 times
       dispatch "rawKeyDown" to tC with 65364
    end repeat
    put ck("CONTROLS lit, not grey", Screens.MenuLitWords(), "CONTROLS") & return after tLog

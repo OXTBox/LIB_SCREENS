@@ -6,6 +6,7 @@ not one setting (single ones, like Full screen, stay in the three dot menu). Eac
 | Folder | The page | Its name |
 |---|---|---|
 | `Screen_Options/` | full screen, window size, glow | `screen_options` |
+| `Effect_Options/` | glow, shadow, color per object or kind (ef-01) | `effect_options` |
 | `Sound_Options/` | music and effects volume | `sound_options` |
 | `Keybind_Editor/` | every key of the game | `keybind_editor` |
 

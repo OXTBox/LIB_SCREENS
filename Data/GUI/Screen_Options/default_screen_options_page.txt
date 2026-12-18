@@ -3,7 +3,7 @@
 # every step counts at once and is kept for the next run. Your own copy wins: Documents/Data/GUI/Screen_Options/
 # default_screen_options_page.txt (every game) or <Game>_screen_options_page.txt (one game).
 # Settings: fullscreen, window size, glow, glow amount, glow size, glow lines, glow wipe, glow this game; the game's: hiding,
-# antialias (the lines smoothed), visual effects (particles): turn them off when a game runs slow (the owner, 16 Dec).
+# antialias (the lines smoothed), visual effects (the Particles line; named Effects until the Effects page came, 18 Dec): turn them off when a game runs slow (the owner, 16 Dec).
 # needs: window = only where the window is the game's (the xRay bench's tool window is not: grey there).
 screen       1
 title        SCREEN
@@ -17,5 +17,5 @@ item         glowsize            Glow size           set: glow size
 item         glowgame            This game only      set: glow this game
 item         hiding              Hiding              set: hiding  needs: hiding
 item         antialias           Antialias           set: antialias  needs: antialias
-item         visualfx            Effects             set: visual effects  needs: visual effects
+item         visualfx            Particles           set: visual effects  needs: visual effects
 item         back                BACK                do: back

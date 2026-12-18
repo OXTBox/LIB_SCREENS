@@ -52,6 +52,8 @@ the item's line, id, action and the name. Kinds and the Maker's made-up names: t
 item's id (`easy`). An item whose need is not there is grey: the arrows and the mouse skip it. The Game Player answers with `Player.MenuDo` and
 `Player.MenuHas`, and passes on what it doesn't know to the game (`<Prefix>.MenuPick id, action`, `<Prefix>.MenuHas(need)`).
 
+**Effects opens a page too** (ef-01, 18 Dec 2026; `Data/GUI/Effect_Options`): outer glow, inner glow, drop shadow, color overlay and see-through, for all objects, a kind of object or one object, kept per game. Grey in xRay.
+
 **Screen, Sound and Controls open a page**, every setting of the kind together, from a file in `Data/GUI/Screen_Options`, `Sound_Options` or `Keybind_Editor`
 (`Data/GUI/MANIFEST.md`): an item's own (`opens: GUI/...`), else the game's own, else `default_...`; the player's Documents/Data first. `Screens.PageFile`. The pages themselves come in s1-17.
 
