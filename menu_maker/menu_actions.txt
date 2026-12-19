@@ -29,7 +29,7 @@ action  save game       The game      Save game       game    The game is saved
 action  load game       The game      Load game       game    The saved game is loaded
 
 action  screen options  Options       Screen          later   The Screen page opens: full screen, window size, glow
-action  effect options  Options       Effects         later   The Effects page opens: glow, shadow, color for each kind of object
+action  entity editor   Options       Effects         player  The Entity Editor opens beside the game: glow, shadow, color for each kind of object
 action  sound options   Options       Sound           later   The Sound page opens: music and effects volume
 action  effects reset   Options       Reset effects   player  The effects set in this game are gone
 action  controls        Options       Controls        player  The Controls page opens: every key of the game
@@ -58,7 +58,6 @@ need    object effects                Object effects  player  Grey where objects
 need    controls                      Own controls    player  Grey in a game whose keys can't be changed
 
 page    screen options  GUI/Screen_Options   screen_options
-page    effect options  GUI/Effect_Options   effect_options
 page    sound options   GUI/Sound_Options    sound_options
 page    controls        GUI/Keybind_Editor   keybind_editor
 
