@@ -112,7 +112,22 @@ try
    end repeat
    put ck("12 colours one after another: no pile of graphics, the last colour shows", (tN <= 4) & "/" & T113.Fx() & "/" & T113.Color(), "true/glow127/240,9,9") & return after tLog
    ---------------------------------------------------------------- reset
-   dispatch "Player.MenuDo" to tS with 1, "reset", "effects reset"
+   Loading.Stop
+   dispatch "rawKeyDown" to tC with 65307
+   dispatch "Player.StopTimer" to tS
+   T113.Press tC, 65364, 2
+   T113.Press tC, 65293, 1
+   wait 50 milliseconds with messages
+   T113.Press tC, 65363, 1
+   T113.Press tC, 65367, 1
+   T113.Press tC, 65362, 1
+   T113.Press tC, 65293, 1
+   wait 50 milliseconds with messages
+   put ck("Reset asks first, nothing gone yet", Screens.MenuLitWords() & "/" & (Config.Keys("effects_T113") is not empty), "No/true") & return after tLog
+   T113.Press tC, 65364, 1
+   T113.Press tC, 65293, 1
+   wait 50 milliseconds with messages
+   put ck("Yes: the page again, its lines as at the start", Screens.PageDepth() & "/" & line 3 of Screens.MenuPageLines() & "/" & line 8 of Screens.MenuPageLines(), "1/Outer glow   < as all >/Color overlay   < as all >") & return after tLog
    dispatch "Player.Draw" to tS
    put ck("Reset: none left, none saved", T113.Fx() & "/" & Config.Keys("effects_T113") & "/" & T113.Plain(), "//1") & return after tLog
    Screens.MenuDataRoots empty
