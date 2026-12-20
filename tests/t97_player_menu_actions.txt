@@ -54,6 +54,14 @@ try
    put ck("Continue: goes on", tN & bPaused, "truefalse") & return after tLog
    T97.Pick 1
    put ck("Continue when nothing is paused: nothing", bPaused, false) & return after tLog
+   -- s1-18: Back with nothing behind it
+   dispatch "Player.TogglePause" to tS
+   put bPaused into tN
+   put empty into gT97
+   dispatch "Player.MenuDo" to tS with 1, "back", "back"
+   put ck("Back over the pause screen: the game goes on", tN & bPaused & gT97, "truefalse") & return after tLog
+   dispatch "Player.MenuDo" to tS with 1, "back", "back"
+   put ck("Back when nothing is paused: the game hears it", bPaused & gT97, "falseback,back;") & return after tLog
    put empty into gT97
    T97.Pick 8
    dispatch "Player.StopTimer" to tS

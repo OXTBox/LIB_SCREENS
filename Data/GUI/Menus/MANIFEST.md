@@ -29,6 +29,10 @@ before `default_levels.txt`, and the player's `Documents/Data/GUI/Menus` before 
 | `default_how_to_play.txt` | `how to play` | - (the keys are the Game Player's) | nothing: only words |
 | `default_credits.txt` | `credits` | - | nothing: only words |
 
+These files hold few look lines, so they wear the look of the menu that opens them. A screen saved by the Maker has every look line, so it
+keeps its own look; take look lines out of the file by hand for it to follow the menu again.
+Back on a screen the game shows by itself is told to the game (`back`, `back`); over the pause screen the game just goes on.
+
 Game over's "Load a game" is grey until `<Prefix>.MenuHas("saved game")` says true. Without an answer a list is one grey line.
 
 `text: yes` in an item's line makes it only words: never lit or picked. On a page with such lines the arrows and Page keys scroll.

@@ -77,6 +77,7 @@ local sFile         -- where it is saved, empty: nowhere yet
 local sSaved        -- its text when it was last saved or loaded: differs = something to save
 local sLine         -- the list line the cursor was in last
 local sBefore       -- the list as it was before Import or Paste
+local sStart        -- the ready-made screen it began as ("credits"): the name Save proposes
 local sSay          -- the last thing done, shown above the picture
 local sPopupFor
 local sGame, sGameFrom, sGameSays      -- the game under the menu, what steers it, how it goes
@@ -1467,6 +1468,7 @@ command Mk.Use pMenu, pFile
    put pFile into sFile
    put Mk.SavedText() into sSaved
    put empty into sBefore
+   put empty into sStart
    put 1 into sLine
    Screens.ClearMenu sC       -- the new one starts with its first item lit
    Mk.FillList
@@ -3301,8 +3303,15 @@ function Mk.StartFrom pName
    put empty into tMenu["name"]
    put empty into sSay
    Mk.Use tMenu, empty
+   put pName into sStart
    return empty
 end Mk.StartFrom
+
+-- the file Save proposes while the menu has none
+function Mk.NewFile
+   if sStart is empty then return Mk.StartFolder() & "/Pause.txt"
+   return Mk.StartFolder() & "/" & toUpper(char 1 of sStart) & char 2 to -1 of sStart & ".txt"
+end Mk.NewFile
 
 on menuPick pItem
    if the short name of the target is "Layers Tab Menu" then
@@ -3417,7 +3426,7 @@ function Mk.SaveNow pAs
    local tFile, tWhy
    put sFile into tFile
    if tFile is empty or pAs is true then
-      if tFile is empty then put Mk.StartFolder() & "/Pause.txt" into tFile
+      if tFile is empty then put Mk.NewFile() into tFile
       ask file "Save the menu screen as:" with tFile
       if it is empty then return false
       put it into tFile

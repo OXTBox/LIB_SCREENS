@@ -144,7 +144,24 @@ try
    put ck("nothing of ours changed: no file yet", T114.F("Mk.MenuName"), empty) & return after tLog
    get T114.F("Mk.StartFrom", "How to play")
    put ck("the Maker's keys", Screens.MenuPageLines() contains "Jump", true) & return after tLog
-   put "the Maker shows: " & line -4 to -1 of Screens.MenuPageLines() & return after tLog
+   -- saved under its own name, read again, and opened as a page of the pause screen
+   get T114.F("Mk.StartFrom", "Game over")
+   put ck("Save proposes its own name", T114.F("Mk.NewFile") ends with "/Data/Default/MyGame/Screens/Game_over.txt", true) & return after tLog
+   get T114.F("Mk.StartFrom", "Credits")
+   put tP & "tests/_out_t114" into tX
+   if there is not a folder tX then create folder tX
+   repeat for each item tItem in "GUI,GUI/Menus"
+      if there is not a folder (tX & "/" & tItem) then create folder (tX & "/" & tItem)
+   end repeat
+   put T114.F("Mk.SaveFile", tX & "/GUI/Menus/default_credits.txt") into tBad
+   put Screens.LoadMenu(tX & "/GUI/Menus/default_credits.txt") into tM
+   put ck("saved and read: the words, the title, only words", tBad & tM["error"] & tM["notes"] & "/" & the number of elements of tM["items"] & "/" & tM["title"] & "/" & Screens.ItemPart(tM["items"][2], "text"), "/10/CREDITS/yes") & return after tLog
+   put ck("a new menu proposes Pause.txt again", T114.F("Mk.FreshName"), "Pause.txt") & return after tLog
+   put Screens.PageLook(Screens.LoadMenu(tP & "Data/GUI/Menus/default_pause.txt"), tM, Screens.PageOwnKeys(tX & "/GUI/Menus/default_credits.txt")) into tM
+   put ck("a screen saved by the Maker keeps its own look as a page", tM["letters"] & "/" & tM["size"], "vector/24") & return after tLog
+   put "screen 1" & cr & "line height  44" & cr & "item  a  A" into url ("file:" & tX & "/own.txt")
+   put Screens.PageLook(Screens.NewMenu(), Screens.LoadMenu(tX & "/own.txt"), Screens.PageOwnKeys(tX & "/own.txt")) into tM
+   put ck("a page's own line height counts", tM["height"], 44) & return after tLog
    get T114.F("Mk.StartFrom", "Credits")
    dispatch "Mk.GoLine" to stack tS with 2
    dispatch "Mk.ShowDoes" to stack tS
@@ -170,6 +187,13 @@ command T114.Pick pLine
    wait 30 milliseconds with messages
 end T114.Pick
 function T114.F pName, pParam
+   if pName is "Mk.FreshName" then
+      dispatch "Mk.New" to stack "Menu_Screen_Maker"
+      dispatch function "Mk.NewFile" to stack "Menu_Screen_Maker"
+      put the result into pParam
+      set the itemDelimiter to "/"
+      return item -1 of pParam
+   end if
    dispatch function pName to stack "Menu_Screen_Maker" with pParam
    return the result
 end T114.F
