@@ -213,6 +213,12 @@ script "LIB_SCREENS"
 ##   "Screens.Bind" "controls:<name>", pKey (rawKeyDown's number; the result: what went wrong, empty = done); Escape keeps the
 ##   old. Every line is drawn again after (a key on two lines). Left / Right do nothing there; the Maker binds nothing.
 ##   Screens.BindRow() the row waiting for a key (0: none)
+## READY-MADE SCREENS (s1-18, 20 Dec 2026): menu files in Data/GUI/Menus (default_game_over.txt, default_levels.txt ...; the list, and
+## what a game answers for each, is in the MANIFEST.md there). "do: levels / characters / saved games / save as / difficulty /
+## high scores / how to play / credits" opens one over the menu as an option page; <Game>_levels.txt is a game's own.
+##   Screens.ReadyMenu(pName [, pGame])       one to show by itself with Screens.BuildMenu ("game_over"), in a new menu's look
+##   A line with "text: yes" is only words: never lit or picked; on a page with such lines the arrows and Page keys scroll.
+##   "do: back" with nothing to go back to: the host hears it ("back").
 ##
 ## The host keeps its own meaning for each item (the Game Player: RESUME goes on, EXIT closes).
 ## Every control's name begins with "Screens"; none takes the keyboard (traversalOn false), so
@@ -1593,7 +1599,7 @@ command Screens.MenuFillSlot pSlot
    if tB is not empty then
       set the name of tB to "ScreensMenuBox_" & tRow
       set the uScreensLine of tB to tRow
-      set the visible of tB to tOn and sMenuNow["items"][tRow]["none"] is not true
+      set the visible of tB to tOn and sMenuNow["items"][tRow]["none"] is not true and not Screens.MenuIsText(tRow)
    end if
    put sMenuSlots[pSlot]["front"] into tB
    set the name of tB to "ScreensMenu_" & tRow
@@ -2173,6 +2179,11 @@ end Screens.SetItemPart
 -- default_<pName> (s1-17: the text page first). Names relative to a Data folder, a line each
 function Screens.PageNames pFolder, pName, pGame
    local tOut, tWho, tKind
+   -- s1-18: the ready-made screens are menu files, named as Screens.MenuFile names them
+   if pFolder is "GUI/Menus" then
+      if pGame is not empty then put pFolder & "/" & pGame & "_" & pName & ".txt" & return into tOut
+      return tOut & pFolder & "/default_" & pName & ".txt"
+   end if
    repeat for each item tWho in pGame & comma & "default"
       if tWho is empty then next repeat
       repeat for each item tKind in "_page.txt,_card.livecode,_group.livecodescript"
@@ -2475,10 +2486,74 @@ function Screens.MenuCanLight pLine
    local i
    if pLine is not an integer then return false
    repeat with i = 1 to the number of elements of sMenuRows
-      if sMenuRows[i] is pLine then return sMenuNow["items"][pLine]["label"] is not empty and sMenuGrey[pLine] is not true
+      if sMenuRows[i] is pLine then return sMenuNow["items"][pLine]["label"] is not empty and sMenuGrey[pLine] is not true and not Screens.MenuIsText(pLine)
    end repeat
    return false
 end Screens.MenuCanLight
+
+-- s1-18: only words ("text: yes": credits, scores): shown in the menu's plain look, never lit, never picked
+function Screens.MenuIsText pLine
+   return Screens.ItemPart(sMenuNow["items"][pLine], "text") is "yes"
+end Screens.MenuIsText
+
+-- has the page that shows any line of only words
+function Screens.MenuHasText
+   local i
+   repeat with i = 1 to the number of elements of sMenuRows
+      if Screens.MenuIsText(sMenuRows[i]) then return true
+   end repeat
+   return false
+end Screens.MenuHasText
+
+-- a page with words the arrows can't stop on (s1-18): the keys scroll it, so all of it can be read. true: the key was used here.
+-- Up / Down light the next line when it shows or comes next, else the page moves one line; Page Up / Down and End likewise
+function Screens.MenuTextKey pKey
+   local tBy, tNext, tAt, tLast, tTo
+   switch pKey
+      case 65362
+      case "up"
+         put -1 into tBy
+         break
+      case 65364
+      case "down"
+         put 1 into tBy
+         break
+      case 65365
+      case "pageup"
+         put - max(1, sMenuShow - 1) into tBy
+         break
+      case 65366
+      case "pagedown"
+         put max(1, sMenuShow - 1) into tBy
+         break
+      case 65360
+      case "home"
+         put - the number of elements of sMenuRows into tBy
+         break
+      case 65367
+      case "end"
+         put the number of elements of sMenuRows into tBy
+         break
+      default
+         return false
+   end switch
+   if not Screens.MenuHasText() then return false
+   put the number of elements of sMenuRows - sMenuShow + 1 into tLast
+   put max(1, min(tLast, sMenuTop + tBy)) into tTo
+   if abs(tBy) > 1 then
+      if tTo is sMenuTop then return false
+      Screens.MenuScroll tBy
+      return true
+   end if
+   put Screens.MenuNext(sMenuLit, tBy) into tNext
+   if tNext is not sMenuLit then
+      put Screens.MenuIndexOf(tNext) into tAt
+      if Screens.MenuInView(tNext) or tAt is sMenuTop - 1 or tAt is sMenuTop + sMenuShow then return false
+   end if
+   if tTo is sMenuTop then return false
+   Screens.MenuScrollTo tTo
+   return true
+end Screens.MenuTextKey
 
 -- pLine, or the nearest the arrows can stop on (the one above first); 0: there is none
 function Screens.MenuNear pLine
@@ -2550,6 +2625,7 @@ function Screens.MenuKey pKey
    if sMenuTyping is an integer and sMenuTyping > 0 then return Screens.NameKey(pKey)
    -- Escape: back one page, or out of "Are you sure?" (s1-13); on the first page it is the host's
    if pKey is 65307 or pKey is "escape" then return Screens.MenuBack()
+   if Screens.MenuTextKey(pKey) then return true
    if sMenuLit is 0 then return false
    switch pKey
       case 65362
@@ -2651,7 +2727,8 @@ command Screens.TellPick pLine
    put Screens.ItemPart(sMenuOrig["items"][tSrc], "do") into tDo
    if Screens.OpenPage(tSrc) then exit Screens.TellPick
    if tDo is "back" then
-      get Screens.MenuBack()
+      -- nothing to go back to (the screen was shown by itself): the host hears it
+      if not Screens.MenuBack() then Screens.TellHost tSrc
       exit Screens.TellPick
    end if
    if tDo is empty and Screens.MenuHasPage(tSrc) then
@@ -4557,6 +4634,18 @@ function Screens.PageKind pDo
          return "GUI/Sound_Options|sound_options"
       case "controls"
          return "GUI/Keybind_Editor|keybind_editor"
+      case "saved games"
+         return "GUI/Menus|load_game"
+      case "save as"
+         return "GUI/Menus|save_game"
+      case "levels"
+      case "characters"
+      case "difficulty"
+      case "high scores"
+      case "how to play"
+      case "credits"
+         replace space with "_" in pDo
+         return "GUI/Menus|" & pDo
    end switch
    return empty
 end Screens.PageKind
@@ -4567,6 +4656,8 @@ function Screens.PageForItem pSrc
    put sMenuOrig["items"][pSrc] into tItem
    put Screens.ItemPart(tItem, "opens") into tOpens
    put Screens.PageKind(Screens.ItemPart(tItem, "do")) into tKind
+   -- s1-18: a line of a list (a level picked) is the host's, it never opens the list's screen again
+   if tKind begins with "GUI/Menus|" and Screens.ItemPart(tItem, "each") is not empty then put empty into tKind
    if tOpens is empty and tKind is empty then return empty
    set the itemDelimiter to "|"
    return Screens.PageFile(tOpens, item 1 of tKind, item 2 of tKind, Screens.PageGameNow(), sMenuRoots)
@@ -4608,10 +4699,25 @@ function Screens.PageLook pParent, pPage, pOwn
       put pPage[tK] into tOut[tK]
    end repeat
    repeat for each item tK in pOwn
+      if tK is "line height" then put "height" into tK
       put pPage[tK] into tOut[tK]
    end repeat
    return tOut
 end Screens.PageLook
+
+-- a ready-made screen by name ("game_over", "credits"...), to show by itself: the file Screens.MenuFile finds, in a new menu's
+-- look but for the look lines it has. ["error"]: none, or why not (s1-18)
+function Screens.ReadyMenu pName, pGame, pRoots
+   local tFile, tPage
+   put Screens.MenuFile(pName, pGame, pRoots) into tFile
+   if tFile is empty then
+      put "there is no screen named" && pName into tPage["error"]
+      return tPage
+   end if
+   put Screens.LoadMenu(tFile) into tPage
+   if tPage["error"] is not empty then return tPage
+   return Screens.PageLook(Screens.NewMenu(), tPage, Screens.PageOwnKeys(tFile))
+end Screens.ReadyMenu
 
 -- the page in pFile drawn in place of the menu; the menu (and where it was) kept under it
 function Screens.PushPage pFile

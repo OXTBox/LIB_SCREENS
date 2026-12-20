@@ -122,6 +122,12 @@ small changes. These are made another way, straight from the originals; s1-09 is
 
 ## Done
 
+- **s1-18, ready-made screens** (20 Dec, built on `ready-screens`, waits for the owner's look): nine menu files in `Data/GUI/Menus` (game over, levels,
+  characters, difficulty, load game, save game, high scores, how to play, credits); the Maker's **File > Start from**; the actions `levels`,
+  `characters`, `saved games` work now, and `difficulty`, `save as`, `high scores`, `how to play`, `credits` are new. New in a menu file: `text: yes`,
+  a line of only words (Does > Only words, never lit). What a game answers: `Data/GUI/Menus/MANIFEST.md`. Test t114. Not yet: a game that
+  answers (s1-25), the Game Player showing Game over by itself, the xRay bench tried.
+
 - **s1-16, games use these files** (15 Dec, built on `menu-files`, waits for the owner's look; his answers: add the missing parts so
   it looks as today, EXIT asks first): menu files learn five lines, **title**, **hint**, **box** (round it all), **line back** and
   **lit back** (behind each line, and the lit one's), in the builder, the painted scene (xRay) and the Maker (Menu tab, **Frame v**:

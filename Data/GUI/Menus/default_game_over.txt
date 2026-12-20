@@ -1,0 +1,12 @@
+# s1-18 (20 Dec 2026), a ready-made screen: what a game shows when it ends. The game gives the score (list "score").
+# It wears the look of the menu that opens it; a look line written here (size, color...) wins. Your own copy wins:
+# Documents/Data/GUI/Menus/default_game_over.txt (every game) or <Game>_game_over.txt (one game).
+screen       1
+title        GAME OVER  size 48
+fade         55
+item         score               Score *             each: score  text: yes  empty: No score
+gap
+item         again               Play again          do: restart  ask: no
+item         load                Load a game         do: saved games  needs: saved game
+item         scores              High scores         do: high scores
+item         exit                Exit                do: exit

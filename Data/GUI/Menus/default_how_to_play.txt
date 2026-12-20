@@ -1,0 +1,13 @@
+# s1-18 (20 Dec 2026), a ready-made screen: write your game's own words; the keys are the game's own, as they are set now.
+# It wears the look of the menu that opens it; a look line written here (size, color...) wins. Your own copy wins:
+# Documents/Data/GUI/Menus/default_how_to_play.txt (every game) or <Game>_how_to_play.txt (one game).
+screen       1
+title        HOW TO PLAY
+hint         Escape goes back  size 14
+scrollbar    on
+size         24
+item         back                Back                do: back
+item         goal                Say here what the player has to do  text: yes
+item         lose                and what ends the game  text: yes
+gap
+item         keys                *                   each: control  bind: controls  text: yes  empty: No keys

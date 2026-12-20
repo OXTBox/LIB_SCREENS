@@ -1,0 +1,18 @@
+# s1-18 (20 Dec 2026), a ready-made screen: write your own names.
+# It wears the look of the menu that opens it; a look line written here (size, color...) wins. Your own copy wins:
+# Documents/Data/GUI/Menus/default_credits.txt (every game) or <Game>_credits.txt (one game).
+screen       1
+title        CREDITS
+hint         Escape goes back  size 14
+scrollbar    on
+size         24
+item         back                Back                do: back
+item         game                The name of your game  text: yes
+gap
+item         by                  Made by             text: yes
+item         name1               Your name           text: yes
+gap
+item         music               Music               text: yes
+item         name2               Another name        text: yes
+gap
+item         thanks              Thank you for playing  text: yes

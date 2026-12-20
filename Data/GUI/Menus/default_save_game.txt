@@ -1,0 +1,10 @@
+# s1-18 (20 Dec 2026), a ready-made screen: a new name, or over a saved game (it asks first). The game hears "save game", the name.
+# It wears the look of the menu that opens it; a look line written here (size, color...) wins. Your own copy wins:
+# Documents/Data/GUI/Menus/default_save_game.txt (every game) or <Game>_save_game.txt (one game).
+screen       1
+title        SAVE GAME
+hint         Escape goes back  size 14
+scrollbar    on
+item         back                Back                do: back
+item         new                 New: *              ask: name  do: save game
+item         over                *                   each: saved game  do: save game  ask: yes  empty: No saved games

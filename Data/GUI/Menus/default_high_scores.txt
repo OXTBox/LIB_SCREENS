@@ -1,0 +1,9 @@
+# s1-18 (20 Dec 2026), a ready-made screen: a line for each score. The game gives them, best first (list "high score").
+# It wears the look of the menu that opens it; a look line written here (size, color...) wins. Your own copy wins:
+# Documents/Data/GUI/Menus/default_high_scores.txt (every game) or <Game>_high_scores.txt (one game).
+screen       1
+title        HIGH SCORES
+hint         Escape goes back  size 14
+scrollbar    on
+item         back                Back                do: back
+item         score               *                   each: high score  text: yes  empty: No high scores

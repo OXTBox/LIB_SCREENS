@@ -1,0 +1,9 @@
+# s1-18 (20 Dec 2026), a ready-made screen: a line for each saved game. The game gives them (list "saved game") and hears "load game", the name.
+# It wears the look of the menu that opens it; a look line written here (size, color...) wins. Your own copy wins:
+# Documents/Data/GUI/Menus/default_load_game.txt (every game) or <Game>_load_game.txt (one game).
+screen       1
+title        LOAD GAME
+hint         Escape goes back  size 14
+scrollbar    on
+item         back                Back                do: back
+item         load                *                   each: saved game  do: load game  empty: No saved games

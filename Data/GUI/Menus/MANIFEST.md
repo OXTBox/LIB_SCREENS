@@ -10,3 +10,28 @@ without a picture of its own the one named after its words:
 
 The other place, all in one folder: `Images/GUI/<menu>_<line>.png` (see `../../Images/GUI/MANIFEST.md`). Both are looked for,
 this one first, in the player's own Data folder (Documents/Data) before ours.
+
+# The ready-made screens (s1-18, 20 Dec 2026)
+
+Menu files, `default_<name>.txt`. In the Maker: **File > Start from** makes a new menu from one; ours never changes, Save asks for a name.
+In a menu: the item's action opens the screen over it, in that menu's look; Back or Escape goes back. A game's own (`<Game>_levels.txt`) comes
+before `default_levels.txt`, and the player's `Documents/Data/GUI/Menus` before this folder.
+
+| File | Action that opens it | The game answers a list (`<Prefix>.MenuList(kind)`) | The game hears a pick (`<Prefix>.MenuPick id, do, name`) |
+|---|---|---|---|
+| `default_game_over.txt` | none: the game shows it | `score`: one line | Play again and Exit are the Game Player's |
+| `default_levels.txt` | `levels` | `level`: the Game Player knows them | `play level`: the Game Player's |
+| `default_characters.txt` | `characters` | `character` | `character`, no action, the name |
+| `default_difficulty.txt` | `difficulty` | - | `easy`, `normal`, `hard`, no action |
+| `default_load_game.txt` | `saved games` | `saved game` | `load`, `load game`, the name |
+| `default_save_game.txt` | `save as` | `saved game` | `new` or `over`, `save game`, the name |
+| `default_high_scores.txt` | `high scores` | `high score`, best first | nothing: only words |
+| `default_how_to_play.txt` | `how to play` | - (the keys are the Game Player's) | nothing: only words |
+| `default_credits.txt` | `credits` | - | nothing: only words |
+
+Game over's "Load a game" is grey until `<Prefix>.MenuHas("saved game")` says true. Without an answer a list is one grey line.
+
+`text: yes` in an item's line makes it only words: never lit or picked. On a page with such lines the arrows and Page keys scroll.
+
+To show one by itself: `Screens.BuildMenu Screens.ReadyMenu("game_over", "MyGame"), <card>, <rect>`, with `Screens.MenuHost` set. The Game
+Player does not show Game over by itself yet, and no game answers these lists yet (tube s1-25 is the first).
