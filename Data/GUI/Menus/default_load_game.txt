@@ -5,5 +5,4 @@ screen       1
 title        LOAD GAME
 hint         Escape goes back  size 14
 scrollbar    on
-item         back                Back                do: back
 item         load                *                   each: saved game  do: load game  empty: No saved games

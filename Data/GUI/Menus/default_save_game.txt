@@ -5,6 +5,5 @@ screen       1
 title        SAVE GAME
 hint         Escape goes back  size 14
 scrollbar    on
-item         back                Back                do: back
 item         new                 New: *              ask: name  do: save game
 item         over                *                   each: saved game  do: save game  ask: yes  empty: No saved games

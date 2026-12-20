@@ -4,7 +4,6 @@
 screen       1
 title        DIFFICULTY
 hint         Escape goes back  size 14
-item         back                Back                do: back
 item         easy                Easy
 item         normal              Normal
 item         hard                Hard

@@ -6,7 +6,6 @@ title        HOW TO PLAY
 hint         Escape goes back  size 14
 scrollbar    on
 size         24
-item         back                Back                do: back
 item         goal                Say here what the player has to do  text: yes
 item         lose                and what ends the game  text: yes
 gap

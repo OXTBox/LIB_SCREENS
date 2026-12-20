@@ -6,7 +6,6 @@ title        CREDITS
 hint         Escape goes back  size 14
 scrollbar    on
 size         24
-item         back                Back                do: back
 item         game                The name of your game  text: yes
 gap
 item         by                  Made by             text: yes

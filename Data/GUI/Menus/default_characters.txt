@@ -5,5 +5,4 @@ screen       1
 title        CHARACTERS
 hint         Escape goes back  size 14
 scrollbar    on
-item         back                Back                do: back
 item         character           *                   each: character  empty: No characters

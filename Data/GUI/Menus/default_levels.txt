@@ -5,5 +5,4 @@ screen       1
 title        LEVELS
 hint         Escape goes back  size 14
 scrollbar    on
-item         back                Back                do: back
 item         level               *                   each: level  do: play level  empty: No levels

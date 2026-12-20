@@ -14,7 +14,7 @@ this one first, in the player's own Data folder (Documents/Data) before ours.
 # The ready-made screens (s1-18, 20 Dec 2026)
 
 Menu files, `default_<name>.txt`. In the Maker: **File > Start from** makes a new menu from one; ours never changes, Save asks for a name.
-In a menu: the item's action opens the screen over it, in that menu's look; Back or Escape goes back. A game's own (`<Game>_levels.txt`) comes
+In a menu: the item's action opens the screen over it, in that menu's look; Escape goes back (the hint under it says so; no Back line, the owner, 20 Dec). A game's own (`<Game>_levels.txt`) comes
 before `default_levels.txt`, and the player's `Documents/Data/GUI/Menus` before this folder.
 
 | File | Action that opens it | The game answers a list (`<Prefix>.MenuList(kind)`) | The game hears a pick (`<Prefix>.MenuPick id, do, name`) |
@@ -31,7 +31,7 @@ before `default_levels.txt`, and the player's `Documents/Data/GUI/Menus` before 
 
 These files hold few look lines, so they wear the look of the menu that opens them. A screen saved by the Maker has every look line, so it
 keeps its own look; take look lines out of the file by hand for it to follow the menu again.
-Back on a screen the game shows by itself is told to the game (`back`, `back`); over the pause screen the game just goes on.
+A Back line (`do: back`) on a screen the game shows by itself is told to the game (`back`, `back`); over the pause screen the game just goes on.
 
 Game over's "Load a game" is grey until `<Prefix>.MenuHas("saved game")` says true. Without an answer a list is one grey line.
 
