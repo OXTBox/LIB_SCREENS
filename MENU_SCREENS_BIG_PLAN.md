@@ -219,3 +219,27 @@ File > Load... > Overlay is in the menu and says it comes later. The idea: a lay
 mouse and the developer console, opened with a right click (Control click) or a three dot menu. To decide with the owner first: what an
 overlay is made of (a menu file, a picture, a stack?), what it may do to the game, and who gets the mouse when they lie on each other. The
 hidden stack already has the game's own engine, so the console (`LIB_ig3d/livecode/lib_console`) can run its lines there.
+
+**Decided with the owner, 20 Dec (s1-21 starts):**
+- An overlay is **a menu file**: the same kind of file as a menu screen (items, fonts, glows), saved and loaded the same way, drawn as a
+  see-through layer over the game.
+- What it may do: **send lines to the developer console**, which run in the game's own engine. What the owner first had in mind: special
+  effects, "like the game's spaceship pointing at the mouse and shooting at the text the player clicks on, or adding some sparkles or
+  snowflakes whatever". Not sure yet, so the console is the start. The console key: Control + Tilde, Control+M or an F key (the Game Player
+  already uses F4).
+- The mouse: **the game first**, unless the command line / LLM comment field is open.
+
+**s1-21 step 1, built 20 Dec (branch `overlays`, waits for the owner's look):**
+- File > Load... > Overlay and the Overlay tab (Load overlay..., No overlay, Console (F4)): a menu file drawn over the game, under
+  the menu, by a second copy of lib_screens (hidden stack "MkOverlay", its group "ScreensOverlay"); fonts, glows, pictures and the
+  lit line work as in a menu. lib_screens: `Screens.SetLayer`, `Screens.SetHome`; a control of another copy is not its own.
+- Does > Console line (`do: console line  runs: <the line>`, menu_actions.txt): the line runs in the console, as if typed there.
+  Two spaces inside a line become one (they part a menu file's columns).
+- F4 in the Maker: the console (lib_console, the Game Player's colours) over the picture's lower left. With a game loaded the
+  lines run in it (game_under's Under.DoHere: its card, its engine); else in the Maker. Escape gives the keys back.
+- The mouse: a click on the picture goes to the game first (Under.Click: its Game.OnClick, in the game's own place), then to
+  the overlay or the menu. While the console shows the game gets none. The game's keys stay the recording's (as before).
+- Measured headless: DotMaze 19 fps with or without the overlay. Test: tests/t115_overlays.txt, 39 checks, both engines.
+- Not yet: effects (sparkles, snow, the ship that aims at the mouse and shoots the clicked words); the live mouse position for
+  the game; overlays in the Game Player itself (a game's own overlay file); the LLM comment field as a mouse taker.
+

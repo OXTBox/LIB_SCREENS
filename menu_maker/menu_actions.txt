@@ -11,6 +11,7 @@
 #       game    each game for itself; no game does it yet
 #       later   comes with a later step of the menu screens
 #       menu    the menu itself (lib_screens): the item's own script (s1-14)
+#       console the developer console (F4): the item's "runs: <a line>" runs there, in the game (s1-21, overlays first)
 # An item with no action tells the game its own name (EASY: "easy"), so that is not a line here.
 #
 # The owner, 14 Dec: a click on Screen, Sound or Controls must show a page with all of that kind; single settings (Full screen,
@@ -57,6 +58,7 @@ action  play level      Choose        Play level      player  The level picked i
 action  play game       Choose        Play game       game    The game picked in a list of games plays (the GAMES list, s1-11)
 
 action  script          Anything else  My script     menu       The item's own menuPick.<its id> runs, written in the Script tab (s1-14)
+action  console line    Anything else  Console line  console    Its line ("runs:") runs in the developer console, in the game (s1-21)
 
 need    saved game                    A saved game    game    Grey while there is no saved game
 need    next level                    A next level    game    Grey on the last level
