@@ -107,6 +107,12 @@ on preOpenStack
    Mk.AddNew
    put the long id of card "Maker" of me into sC
    go card "Maker"
+   -- s1-21: the console waits for F4, whatever the window was saved with
+   if there is a field "MkConIn" of sC then
+      hide field "MkConOut" of sC
+      hide field "MkConIn" of sC
+      hide button "MkConClose" of sC
+   end if
    Mk.Tab "Menu"
    Mk.New
 end preOpenStack
@@ -2842,8 +2848,8 @@ on mouseUp pButton
          Mk.Console
          break
       default
-         if Mk.OverlayLine(the long id of the target) > 0 then
-            send "Mk.OverlayClick" && Mk.OverlayLine(the long id of the target) to me in 0 milliseconds
+         if Mk.OverlayLine(Mk.OverlayTarget(the long id of the target)) > 0 then
+            send "Mk.OverlayClick" && Mk.OverlayLine(Mk.OverlayTarget(the long id of the target)) to me in 0 milliseconds
          else if Mk.InOverlay(the long id of the target) then
             focus on nothing
          else if Screens.MenuMouseLine(the long id of the target) > 0 then
@@ -3302,6 +3308,8 @@ command Mk.NoGame pLeft
    if sLibsBefore is empty then exit Mk.NoGame
    repeat for each line tLib in the stacksInUse
       if tLib is among the lines of sLibsBefore then next repeat
+      -- s1-21: the console's (F4), even when started after a game
+      if tLib is among the items of "LibConsole,LibSuggest" then next repeat
       try
          stop using stack tLib
       catch tErr
@@ -3353,6 +3361,7 @@ end Mk.GameSays
 
 local sOver, sOverFile                  -- the overlay (a menu, as lib_screens reads it) and its file
 local sConLoaded, sConWhy               -- lib_console started; why there is none
+local sConAttached                      -- the console line is lib_console's in this session (its properties are saved with the window)
 
 -- the second copy of the library. Empty, or why not
 function Mk.OverlayLib
@@ -3405,6 +3414,8 @@ function Mk.LoadOverlay pFile
    set the itemDelimiter to "."
    if the number of items of tName > 1 then delete the last item of tName
    put tName into tMenu["name"]
+   -- see-through: an overlay never veils the game (the menu's Fade does that)
+   put 0 into tMenu["fade"]
    put tMenu into sOver
    put pFile into sOverFile
    Mk.ShowOverlay
@@ -3471,6 +3482,20 @@ function Mk.InOverlay pControl
    return pControl is tG or (" of " & tG) is in pControl
 end Mk.InOverlay
 
+-- the control clicked, or, when it is the menu's veil (Fade) or the picture, the overlay's control under the mouse there
+function Mk.OverlayTarget pControl, pX, pY
+   local tName
+   if there is not a stack "MkOverlay" or Mk.InOverlay(pControl) then return pControl
+   put the short name of pControl into tName
+   if tName is among the items of "Picture,ScreensVeil" or tName begins with "UG_" then
+      if pX is empty then put the mouseH into pX
+      if pY is empty then put the mouseV into pY
+      dispatch function "Screens.MenuControlAt" to stack "MkOverlay" with pX, pY
+      if the result is not empty then return the result
+   end if
+   return pControl
+end Mk.OverlayTarget
+
 -- the overlay's line under that control, 0: none
 function Mk.OverlayLine pControl
    if not Mk.InOverlay(pControl) then return 0
@@ -3524,7 +3549,7 @@ end Mk.ShowOverlayTab
 -- lib_console from LIB_ig3d. Empty, or why not
 function Mk.ConsoleLoad
    local tLib, tErr
-   if sConLoaded is true and "LibConsole" is among the lines of the stacksInUse then return sConWhy
+   if sConLoaded is true and "LibConsole" is among the lines of the stacksInUse and "LibSuggest" is among the lines of the stacksInUse then return sConWhy
    put true into sConLoaded
    put empty into sConWhy
    if not ("LibConsole" is among the lines of the stacksInUse) then
@@ -3541,6 +3566,8 @@ function Mk.ConsoleLoad
       end try
    end if
    try
+      -- its word list: Con.Load starts it only the first time
+      if not ("LibSuggest" is among the lines of the stacksInUse) and there is a file (Con.Folder() & "/lib_suggest.livecodescript") then start using stack (Con.Folder() & "/lib_suggest.livecodescript")
       Con.Load
       if the result is not empty then put "Console:" && the result into sConWhy
    catch tErr
@@ -3603,7 +3630,8 @@ command Mk.ConsoleAttach
       set the lockText of field "MkConIn" of sC to true
       exit Mk.ConsoleAttach
    end if
-   if the cConOut of field "MkConIn" of sC is empty then
+   if sConAttached is not true then
+      put true into sConAttached
       Con.Attach the long id of field "MkConIn" of sC, the long id of field "MkConOut" of sC, the long id of me
       set the cConHint of field "MkConIn" of sC to "the engine's calls work while a game is loaded (File > Load... > Game)"
       set the text of field "MkConOut" of sC to "Console (F4 hides it). Type Entity. and press Tab; Return runs the line; help lists the groups." & return & \
@@ -3628,6 +3656,8 @@ end Mk.ConsoleRun
 on Con.DoHere pGlobals, pCode, pIsValue
    local tAnswer
    if sGame is not empty and there is a stack "MkGame" then
+      -- a line with a mistake leaves the game's stack the default (no catch: lib_console says the mistake): set back soon
+      send "Mk.DefaultBack" to me in 0 milliseconds
       dispatch function "Under.DoHere" to stack "MkGame" with pGlobals, pCode, pIsValue
       return the result
    end if
@@ -3638,6 +3668,10 @@ on Con.DoHere pGlobals, pCode, pIsValue
    do pGlobals & cr & pCode
    return the result
 end Con.DoHere
+
+command Mk.DefaultBack
+   set the defaultStack to the short name of me
+end Mk.DefaultBack
 
 on functionKey pKey
    if pKey is 4 and sC is not empty and the short name of this card of me is "Maker" then

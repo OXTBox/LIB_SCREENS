@@ -239,7 +239,8 @@ hidden stack already has the game's own engine, so the console (`LIB_ig3d/liveco
   lines run in it (game_under's Under.DoHere: its card, its engine); else in the Maker. Escape gives the keys back.
 - The mouse: a click on the picture goes to the game first (Under.Click: its Game.OnClick, in the game's own place), then to
   the overlay or the menu. While the console shows the game gets none. The game's keys stay the recording's (as before).
-- Measured headless: DotMaze 19 fps with or without the overlay. Test: tests/t115_overlays.txt, 39 checks, both engines.
+- Measured headless: DotMaze 19 fps with or without the overlay. Test: tests/t115_overlays.txt, 48 checks, both engines.
+- With Fade above 0 the menu's veil dims the overlay too; its clicks still reach the overlay items (Mk.OverlayTarget).
 - Not yet: effects (sparkles, snow, the ship that aims at the mouse and shoots the clicked words); the live mouse position for
   the game; overlays in the Game Player itself (a game's own overlay file); the LLM comment field as a mouse taker.
 

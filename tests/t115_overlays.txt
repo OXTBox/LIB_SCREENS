@@ -89,10 +89,38 @@ try
    put "put the short name of this card" into field "MkConIn" of tC
    send "returnInField" to field "MkConIn" of tC
    put ck("a typed line runs in the game", line -1 of field "MkConOut" of tC, "Play.DotMaze") & return after tLog
+   -- a line with a mistake: said, and this window is the default stack again
+   put "Entity.Nope 1" into field "MkConIn" of tC
+   send "returnInField" to field "MkConIn" of tC
+   wait 100 milliseconds with messages
+   put ck("a line with a mistake: said", line -1 of field "MkConOut" of tC is not empty and line -1 of field "MkConOut" of tC is not "ok", true) & return after tLog
+   put "INFO mistake: " & line -1 of field "MkConOut" of tC & return after tLog
+   put ck("and the default stack is the Maker's again", the short name of stack (the defaultStack), tS) & return after tLog
    dispatch "Mk.Console" to stack tS with false
    remove script of button "Spy" of card 1 of stack "T115Spy" from front
    delete stack "T115Spy"
    dispatch "Mk.PickGame" to stack tS with "(no game)"
+   put ck("no game: the console's libraries stay", ("LibConsole" is among the lines of the stacksInUse) & ("LibSuggest" is among the lines of the stacksInUse), "truetrue") & return after tLog
+   ---------------------------------------------------------------- a game first, the console after it
+   stop using stack "LibSuggest"
+   stop using stack "LibConsole"
+   put ck("another game", T115.F2("Mk.LoadGame", "DotMaze", empty), empty) & return after tLog
+   wait 500 milliseconds with messages
+   dispatch "Mk.Console" to stack tS with true
+   put "put 2 + 3" into field "MkConIn" of tC
+   send "returnInField" to field "MkConIn" of tC
+   put ck("the console started after the game works", line -1 of field "MkConOut" of tC, "5") & return after tLog
+   dispatch "Mk.Console" to stack tS with false
+   dispatch "Mk.PickGame" to stack tS with "(no game)"
+   put ck("and stays when the game goes", ("LibConsole" is among the lines of the stacksInUse) & ("LibSuggest" is among the lines of the stacksInUse), "truetrue") & return after tLog
+   ---------------------------------------------------------------- Fade: the menu's veil lies over the overlay, its clicks still reach it
+   dispatch "Mk.Fade" to stack tS with 50
+   put ck("the veil is there", there is a graphic "ScreensVeil" of group "ScreensMenu" of tC, true) & return after tLog
+   put the long id of graphic "ScreensVeil" of group "ScreensMenu" of tC into tR
+   put T115.F3("Mk.OverlayTarget", tR, item 1 of the loc of tV, item 2 of the loc of tV) into tN
+   put ck("a click on the veil over an overlay item is the item's", T115.F("Mk.OverlayLine", tN), 2) & return after tLog
+   put ck("the overlay has no veil of its own", there is a graphic "ScreensVeil" of group "ScreensOverlay" of tC, false) & return after tLog
+   dispatch "Mk.Fade" to stack tS with 0
    ---------------------------------------------------------------- the item's Does
    put ck("the overlay's file loads as a menu too", T115.F("Mk.LoadFile", tP & "tests/fixtures/Overlay_example.txt"), empty) & return after tLog
    dispatch "Mk.GoLine" to stack tS with 1
@@ -126,6 +154,10 @@ function T115.F2 pName, pParam, pMore
    dispatch function pName to stack "Menu_Screen_Maker" with pParam, pMore
    return the result
 end T115.F2
+function T115.F3 pName, pA, pB, pC
+   dispatch function pName to stack "Menu_Screen_Maker" with pA, pB, pC
+   return the result
+end T115.F3
 function T115.Clicks
    global gT115Clicks, gT115At
    return gT115Clicks && "at" && gT115At
