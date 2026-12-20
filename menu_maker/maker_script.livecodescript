@@ -26,6 +26,7 @@
 ##        GUI/Menus/<menu>/<line>.png or Images/GUI/<menu>_<line>.png (.gif too; <menu> = the saved file's name).
 ##        "Mouse over pictures" (15 Dec): the pictures take the mouse too, and the lit one wears the lit shadow and glow. The made-up games show our small GIFs when this PC has them (LIB_GIF/GIF_LOGS, the newest GIF_SMALL_
 ##        log; never in git): stills on the lines, the lit line's GIF plays. A line with none: an empty picture (no problem)
+##        File > Start from (s1-18): a ready-made screen (game over, levels, credits...) as a new menu without a file yet
 ## ITEM   under the list (s1-06): what the item in the cursor's line does when it is picked, and what it needs. The choices are the
 ##        lines of menu_actions.txt beside this file. Nothing chosen: the game is told the item's name. Preview Init / Active: how the
 ##        picture shows the items that need something (the Maker answers for the game here). Nothing ever happens in the picture
@@ -76,6 +77,7 @@ local sFile         -- where it is saved, empty: nowhere yet
 local sSaved        -- its text when it was last saved or loaded: differs = something to save
 local sLine         -- the list line the cursor was in last
 local sBefore       -- the list as it was before Import or Paste
+local sStart        -- the ready-made screen it began as ("credits"): the name Save proposes
 local sSay          -- the last thing done, shown above the picture
 local sPopupFor
 local sGame, sGameFrom, sGameSays      -- the game under the menu, what steers it, how it goes
@@ -144,7 +146,7 @@ function Mk.UseScreens
       try
          put Screens.NewMenu() into tMenu
          -- the newest thing in it: an older copy has no such handler
-         if Screens.PageNames("a", "b", empty) is ("a/default_b_page.txt" & return & "a/default_b_card.livecode" & return & "a/default_b_group.livecodescript") and Screens.PageDepth() is an integer and Screens.BindRow() is an integer and Screens.MenuGrey(0) is false and tMenu["fade"] is not empty and tMenu["scrollbar"] is not empty and Screens.MenuName(0) is empty and tMenu["picture"] is "off" and Screens.MenuIsPainted() is among the words of "true false" and Screens.MenuPageOf() is an integer and Screens.ScriptHandler("a/b", "arrowKey") is "arrowKey.a.b" and Screens.MenuTyping() is an integer and Screens.MenuFile("x", empty, "/nowhere") is empty and Screens.FrameWords("A  size 9") is "A" then
+         if Screens.PageNames("a", "b", empty) is ("a/default_b_page.txt" & return & "a/default_b_card.livecode" & return & "a/default_b_group.livecodescript") and Screens.PageDepth() is an integer and Screens.BindRow() is an integer and Screens.PageKind("credits") is "GUI/Menus|credits" and Screens.MenuGrey(0) is false and tMenu["fade"] is not empty and tMenu["scrollbar"] is not empty and Screens.MenuName(0) is empty and tMenu["picture"] is "off" and Screens.MenuIsPainted() is among the words of "true false" and Screens.MenuPageOf() is an integer and Screens.ScriptHandler("a/b", "arrowKey") is "arrowKey.a.b" and Screens.MenuTyping() is an integer and Screens.MenuFile("x", empty, "/nowhere") is empty and Screens.FrameWords("A  size 9") is "A" then
             Screens.MenuScriptsRun false       -- nothing an item does happens here (s1-14: its script never runs)
             Screens.SettingsLive false         -- s1-17: a page's settings step only in the picture (the Maker's window stays)
             return empty
@@ -842,7 +844,7 @@ function Mk.AboutWords
          "-  In the picture: mouse or arrows move the lit item, a click or Enter picks it; a long list scrolls (wheel, Page keys, bar)" & return & \
          "-  The Game tab (or File > Load... > Game) plays one of our games under the menu; Escape stops and starts it, (no game) takes it away" & return & \
          "-  Fade, under the list of games, lays a veil between the game and the menu; it is saved with the menu" & return & \
-         "-  File > Save keeps it as a text file you can also edit by hand (Ctrl S; Ctrl O loads, Ctrl N starts over)" & return & return & \
+         "-  File > Start from: a ready-made screen (credits...). File > Save keeps it as a text file (Ctrl S; Ctrl O loads, Ctrl N new)" & return & return & \
          "Did it work? Tell Claude, or leave a note; nothing else is watching. Not here yet: games that load these files." into tText
    return tText
 end Mk.AboutWords
@@ -1466,6 +1468,7 @@ command Mk.Use pMenu, pFile
    put pFile into sFile
    put Mk.SavedText() into sSaved
    put empty into sBefore
+   put empty into sStart
    put 1 into sLine
    Screens.ClearMenu sC       -- the new one starts with its first item lit
    Mk.FillList
@@ -2015,6 +2018,7 @@ function Mk.DoesText pLine
    local tDo, tChoice, tIds
    set the itemDelimiter to tab
    put Mk.PartOf(pLine, "do") into tDo
+   if Mk.PartOf(pLine, "text") is "yes" then return "Only words: shown, never lit or picked"
    if tDo is empty and Mk.HasPage(pLine) then return "It opens its page, with Back at the end (Escape goes back too)"
    if tDo is empty then
       put Screens.MenuIds(sMenu) into tIds
@@ -2023,6 +2027,8 @@ function Mk.DoesText pLine
    if tDo is "script" then return Mk.ScriptDoes(pLine) & Mk.AskNote(pLine, tDo)
    put Mk.Choice("action", tDo) into tChoice
    if tChoice is empty then return quote & tDo & quote && "is not an action I know: no game answers it"
+   -- s1-18: a line of a list never opens the list's screen again
+   if Mk.PartOf(pLine, "each") is not empty and Mk.Choice("page", tDo) is not empty then return "The game is told" && quote & tDo & quote && "and the name"
    if Mk.Choice("page", tDo) is not empty then return item 5 of tChoice & "." && Mk.PageSays(pLine)
    switch item 4 of tChoice
       case "player"
@@ -2130,6 +2136,7 @@ command Mk.ShowDoes
       if Mk.Choice("action", tDoes) is not empty then put item 3 of Mk.Choice("action", tDoes) into tDoes
       if tDoes is empty and Mk.HasPage(sLine) then put "Open its page" into tDoes
       if tDoes is empty then put "Tell the game" into tDoes
+      if Mk.PartOf(sLine, "text") is "yes" then put "Only words" into tDoes
       put Mk.PartOf(sLine, "needs") into tNeeds
       if Mk.Choice("need", tNeeds) is not empty then put item 2 of Mk.Choice("need", tNeeds) into tNeeds
       if tNeeds is empty then put "Nothing" into tNeeds
@@ -2206,7 +2213,10 @@ function Mk.DoesMenu
       put return & tab & Mk.Tick(item 1 of tLine is tNow) & item 3 of tLine after tOut
    end repeat
    -- s1-15: with any of them, a name typed first ("ask: name")
-   put return & "-" & return & Mk.Tick(Mk.PartOf(sLine, "ask") is "name") & "Asks a name first" after tOut
+   put return & "-" after tOut
+   -- s1-18: credits, scores: words nobody can pick ("text: yes")
+   put return & Mk.Tick(Mk.PartOf(sLine, "text") is "yes") & "Only words, never lit" after tOut
+   put return & Mk.Tick(Mk.PartOf(sLine, "ask") is "name") & "Asks a name first" after tOut
    return tOut
 end Mk.DoesMenu
 
@@ -2250,6 +2260,12 @@ command Mk.PartPicked pPart, pItem
          put Screens.SetItemPart(sMenu["items"][sLine], "empty", item 4 of Mk.Choice("list", tValue)) into sMenu["items"][sLine]
       end if
       if tValue is empty then put Screens.SetItemPart(sMenu["items"][sLine], "empty", empty) into sMenu["items"][sLine]
+      -- the game's keys show what they are set to (s1-18)
+      if tValue is "control" then
+         put Screens.SetItemPart(sMenu["items"][sLine], "bind", "controls") into sMenu["items"][sLine]
+      else
+         put Screens.SetItemPart(sMenu["items"][sLine], "bind", empty) into sMenu["items"][sLine]
+      end if
       Mk.SetPart "each", tValue
       exit Mk.PartPicked
    end if
@@ -2258,6 +2274,14 @@ command Mk.PartPicked pPart, pItem
          Mk.SetPart "ask", empty
       else
          Mk.SetPart "ask", "name"
+      end if
+      exit Mk.PartPicked
+   end if
+   if pPart is "do" and pItem is "Only words, never lit" then
+      if Mk.PartOf(sLine, "text") is "yes" then
+         Mk.SetPart "text", empty
+      else
+         Mk.SetPart "text", "yes"
       end if
       exit Mk.PartPicked
    end if
@@ -2300,6 +2324,7 @@ function Mk.PageSays pLine
       return "Its page:" && tRel
    end if
    if tOpens is not empty then return "Its page" && tOpens && "is not there"
+   if item 2 of tPage is "GUI/Menus" then return "No page file yet; it would be" && line -1 of Screens.PageNames(item 2 of tPage, item 3 of tPage, Mk.PageGame())
    return "No page file yet; it would be" && line -3 of Screens.PageNames(item 2 of tPage, item 3 of tPage, Mk.PageGame())
 end Mk.PageSays
 
@@ -2322,19 +2347,27 @@ command Mk.PagePicked pWhat
       if tStart is empty and there is a folder (tRoot & "/" & item 2 of tPage) then put tRoot & "/" & item 2 of tPage into tStart
    end repeat
    if tStart is empty then put line -1 of Screens.DataRoots() into tStart
-   answer file ("The page for" && sMenu["items"][sLine]["label"] & ": a card stack or a group script") with tStart
+   answer file ("The page for" && sMenu["items"][sLine]["label"] & ": a menu file, a card stack or a group script") with tStart
    if it is not empty then Mk.PageChosen it
 end Mk.PagePicked
 
 -- a file chosen for the page: kept relative to its Data folder, so the menu works on any PC; a file outside one is not kept
 command Mk.PageChosen pFile
-   local tRel, tEnd
+   local tRel, tEnd, tMenu
    set the itemDelimiter to "."
    put the last item of pFile into tEnd
-   if pFile is empty or tEnd is not among the words of "livecode livecodescript oxtstack" then
-      put "A page is a stack (.livecode) or a script (.livecodescript): nothing chosen" into sSay
+   if pFile is empty or tEnd is not among the words of "txt livecode livecodescript oxtstack" then
+      put "A page is a menu file (.txt), a stack (.livecode) or a script (.livecodescript): nothing chosen" into sSay
       Mk.ShowStatus
       exit Mk.PageChosen
+   end if
+   if tEnd is "txt" then
+      put Screens.LoadMenu(pFile) into tMenu
+      if tMenu["error"] is not empty then
+         put "That text file is" && tMenu["error"] & ": nothing chosen" into sSay
+         Mk.ShowStatus
+         exit Mk.PageChosen
+      end if
    end if
    put Screens.DataRelative(pFile) into tRel
    if tRel is empty then
@@ -3204,7 +3237,7 @@ function Mk.FileMenu
    local tBack
    put "Put back the old list" into tBack
    if sBefore is empty then put "(" before tBack
-   return "New" & return & "Load..." & return & tab & "Game" & return & tab & "Menu" & return & tab & "Overlay" & return & "Save" & return & "Save As..." & return & "List" & return & tab & "Import..." & return & tab & "Paste" & return & \
+   return "New" & return & "Load..." & return & tab & "Game" & return & tab & "Menu" & return & tab & "Overlay" & return & Mk.ReadyList() & "Save" & return & "Save As..." & return & "List" & return & tab & "Import..." & return & tab & "Paste" & return & \
          tab & tBack & return & "-" & return & "About" & return & "Exit"
 end Mk.FileMenu
 
@@ -3238,6 +3271,47 @@ function Mk.AnchorMenu
    end repeat
    return char 1 to -2 of tOut
 end Mk.AnchorMenu
+
+-- the ready-made screens (s1-18): the files default_<name>.txt of LIB_SCREENS/Data/GUI/Menus, one more file is one more line
+function Mk.ReadyList
+   local tRoot, tFiles, tName, tOut
+   put Mk.Folder() into tRoot
+   set the itemDelimiter to "/"
+   put item 1 to -2 of tRoot & "/Data/GUI/Menus" into tRoot
+   if there is not a folder tRoot then return empty
+   put files(tRoot) into tFiles
+   sort lines of tFiles
+   repeat for each line tName in tFiles
+      if not (tName begins with "default_" and tName ends with ".txt") then next repeat
+      put char 9 to -5 of tName into tName
+      replace "_" with space in tName
+      put toUpper(char 1 of tName) into char 1 of tName
+      put tab & tName & return after tOut
+   end repeat
+   if tOut is empty then return empty
+   return "Start from" & return & tOut
+end Mk.ReadyList
+
+-- starts a new menu screen from a ready-made one ("Game over"); it has no file yet, so Save asks for a name and ours stays as
+-- it is. Empty, or why not
+function Mk.StartFrom pName
+   local tMenu
+   replace space with "_" in pName
+   put Screens.ReadyMenu(toLower(pName)) into tMenu
+   if tMenu["error"] is not empty then return tMenu["error"]
+   delete variable tMenu["notes"]
+   put empty into tMenu["name"]
+   put empty into sSay
+   Mk.Use tMenu, empty
+   put pName into sStart
+   return empty
+end Mk.StartFrom
+
+-- the file Save proposes while the menu has none
+function Mk.NewFile
+   if sStart is empty then return Mk.StartFolder() & "/Pause.txt"
+   return Mk.StartFolder() & "/" & toUpper(char 1 of sStart) & char 2 to -1 of sStart & ".txt"
+end Mk.NewFile
 
 on menuPick pItem
    if the short name of the target is "Layers Tab Menu" then
@@ -3287,6 +3361,16 @@ end Mk.Picked
 
 command Mk.FilePick pItem
    local tWhy
+   if pItem begins with "Start from|" then
+      if not Mk.MayLeave() then exit Mk.FilePick
+      put Mk.StartFrom(char 12 to -1 of pItem) into tWhy
+      if tWhy is empty then
+         Mk.Tab "Menu"
+      else
+         answer tWhy
+      end if
+      exit Mk.FilePick
+   end if
    switch pItem
       case "New"
          if Mk.MayLeave() then
@@ -3342,7 +3426,7 @@ function Mk.SaveNow pAs
    local tFile, tWhy
    put sFile into tFile
    if tFile is empty or pAs is true then
-      if tFile is empty then put Mk.StartFolder() & "/Pause.txt" into tFile
+      if tFile is empty then put Mk.NewFile() into tFile
       ask file "Save the menu screen as:" with tFile
       if it is empty then return false
       put it into tFile

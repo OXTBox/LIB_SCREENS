@@ -1,0 +1,8 @@
+# s1-18 (20 Dec 2026), a ready-made screen: a line for each character. The game gives them (list "character") and hears the pick: "character", the name.
+# It wears the look of the menu that opens it; a look line written here (size, color...) wins. Your own copy wins:
+# Documents/Data/GUI/Menus/default_characters.txt (every game) or <Game>_characters.txt (one game).
+screen       1
+title        CHARACTERS
+hint         Escape goes back  size 14
+scrollbar    on
+item         character           *                   each: character  empty: No characters

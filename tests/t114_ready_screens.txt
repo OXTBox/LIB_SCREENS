@@ -1,0 +1,224 @@
+-- LIB_SCREENS s1-18 (20 Dec 2026): the ready-made screens: every file reads, shows, has all its letters; opened from a menu and
+-- back; lines of only words; keys scroll them; the Maker's Start from.
+-- Run: python3 -I ~/projects/OXT-BEYOND/tests/oxt_headless.py --engine both ~/projects/LIB_SCREENS/tests/t114_ready_screens.txt
+local tP, tS, tC, tG, tM, tN, tErr, tText, tItem, tBad, i, tX
+global gT114Pick, gT114Scores, gT114Saved
+put $HOME & "/projects/LIB_SCREENS/" into tP
+try
+   start using stack (tP & "default/lib_screens.livecodescript")
+   create invisible stack "T114"
+   set the width of stack "T114" to 900
+   set the height of stack "T114" to 600
+   set the backgroundColor of stack "T114" to "black"
+   set the script of stack "T114" to "on T114.Do pLine, pId, pDo, pName" & cr & "global gT114Pick" & cr & "put pId & " & quote & "/" & quote & " & pDo & " & quote & "/" & quote & " & pName into gT114Pick" & cr & "end T114.Do" & cr & \
+         "function T114.Has pNeed" & cr & "global gT114Saved" & cr & "return pNeed is not " & quote & "saved game" & quote & " or gT114Saved is not empty" & cr & "end T114.Has" & cr & \
+         "function T114.List pKind" & cr & "global gT114Scores, gT114Saved" & cr & "switch pKind" & cr & "case " & quote & "level" & quote & cr & "return " & quote & "Level 1" & quote & " & cr & " & quote & "Level 2" & quote & cr & \
+         "case " & quote & "character" & quote & cr & "return " & quote & "Probe" & quote & " & cr & " & quote & "Cone" & quote & cr & "case " & quote & "control" & quote & cr & "return " & quote & "Jump" & quote & cr & \
+         "case " & quote & "score" & quote & cr & "return 4200" & cr & "case " & quote & "high score" & quote & cr & "return gT114Scores" & cr & "case " & quote & "saved game" & quote & cr & "return gT114Saved" & cr & "end switch" & cr & "return empty" & cr & "end T114.List" & cr & \
+         "on Screens.Setting pKey, pStep" & cr & "if pKey is " & quote & "controls:Jump" & quote & " then return " & quote & "Space" & quote & cr & "pass Screens.Setting" & cr & "end Screens.Setting"
+   put the long id of card 1 of stack "T114" into tC
+   Screens.MenuDataRoots (tP & "Data")
+   Screens.MenuHost the long id of stack "T114", "T114.Do", "T114.Has", "T114.List"
+   repeat for each item tN in "game_over,levels,characters,difficulty,load_game,save_game,high_scores,how_to_play,credits"
+      put Screens.ReadyMenu(tN) into tM
+      put ck(tN && "reads, vector, a title", tM["error"] & "/" & tM["notes"] & "/" & tM["letters"] & "/" & (tM["title"] is not empty) & "/" & (tM["items"][1]["label"] is not empty), "//vector/true/true") & return after tLog
+      put Screens.FrameWords(tM["title"]) & Screens.FrameWords(tM["hint"]) into tText
+      repeat with i = 1 to the number of elements of tM["items"]
+         put tM["items"][i]["label"] after tText
+      end repeat
+      put ck(tN && "has every letter", Screens.VectorMissing(tText), empty) & return after tLog
+      Screens.ClearMenu tC
+      Screens.BuildMenu tM, tC
+      put ck(tN && "shows, no notes", (there is a group "ScreensMenu" of tC) & "/" & Screens.MenuNotes() & "/" & Screens.MenuPageLines(), "true//" & T114.Want(tN)) & return after tLog
+   end repeat
+   put Screens.ReadyMenu("nothing") into tM
+   put ck("no such screen: said", tM["error"], "there is no screen named nothing") & return after tLog
+catch tErr
+   put "FAIL threw: " & line 1 to 6 of tErr & return after tLog
+end try
+try
+   -- game over, as a first screen
+   put "Slot 1" into gT114Saved
+   Screens.ClearMenu tC
+   Screens.BuildMenu Screens.ReadyMenu("game_over"), tC
+   put ck("game over: Play again is lit, not the score", Screens.MenuLitWords(), "Play again") & return after tLog
+   T114.Pick Screens.MenuLit()
+   put ck("Play again: told at once, nothing asked", gT114Pick & "/" & Screens.MenuAsking(), "again/restart//0") & return after tLog
+   T114.Pick 5
+   put ck("High scores opens over it", Screens.MenuPageLines() & "/" & Screens.PageDepth(), "No high scores/1") & return after tLog
+   get Screens.MenuKey("escape")
+   put ck("Escape: game over again, lit where it was", Screens.MenuLitWords() & "/" & Screens.PageDepth(), "High scores/0") & return after tLog
+   T114.Pick 4
+   T114.Pick 1
+   put ck("a saved game: the game hears its name", gT114Pick, "load/load game/Slot 1") & return after tLog
+   -- by itself
+   Screens.ClearMenu tC
+   Screens.BuildMenu Screens.ReadyMenu("levels"), tC
+   T114.Pick 2
+   put ck("a level: told, its list not opened again", gT114Pick & "/" & Screens.PageDepth(), "level/play level/Level 2/0") & return after tLog
+   put ck("Escape on a screen by itself: the host's", Screens.MenuKey("escape"), false) & return after tLog
+   Screens.ClearMenu tC
+   Screens.BuildMenu Screens.ReadMenu("screen 1" & cr & "item  back  Back  do: back"), tC
+   T114.Pick 1
+   put ck("a Back line with nothing behind: the host hears it", gT114Pick, "back/back/") & return after tLog
+   Screens.ClearMenu tC
+   Screens.BuildMenu Screens.ReadyMenu("save_game"), tC
+   T114.Pick 2
+   put ck("over a saved game: asks", Screens.MenuAsking() > 0, true) & return after tLog
+   get Screens.MenuBack()
+   T114.Pick 1
+   get Screens.MenuKey("a")
+   get Screens.MenuKey("b")
+   get Screens.MenuKey("return")
+   put ck("a new name: told", gT114Pick, "new/save game/ab") & return after tLog
+   -- a line with each and an old action stays a pick (the owner's examples)
+   Screens.ClearMenu tC
+   Screens.BuildMenu Screens.ReadMenu("screen 1" & cr & "item  item  Level  do: levels  each: level"), tC
+   T114.Pick 2
+   put ck("do: levels on the lines themselves", gT114Pick & "/" & Screens.PageDepth(), "item/levels/Level 2/0") & return after tLog
+   -- only words, and the keys
+   repeat with i = 1 to 30
+      put "P" & i && i * 100 & cr after gT114Scores
+   end repeat
+   put Screens.ReadyMenu("high_scores") into tM
+   put 10 into tM["lines"]
+   Screens.ClearMenu tC
+   Screens.BuildMenu tM, tC
+   put ck("30 scores: 10 lines show, from the top", Screens.MenuTop() & "/" & Screens.MenuRows() & "/" & Screens.MenuLitWords(), "1/10/") & return after tLog
+   Screens.PickMenu 4
+   Screens.LightMenu 4
+   put ck("a score is never lit", Screens.MenuLitWords(), empty) & return after tLog
+   put ck("Down scrolls", Screens.MenuKey("down") & "/" & Screens.MenuTop(), "true/2") & return after tLog
+   put ck("Page Down", Screens.MenuKey("pagedown") & "/" & Screens.MenuTop(), "true/11") & return after tLog
+   put ck("End", Screens.MenuKey("end") & "/" & Screens.MenuTop(), "true/21") & return after tLog
+   put ck("Up", Screens.MenuKey("up") & "/" & Screens.MenuTop(), "true/20") & return after tLog
+   put ck("Home", Screens.MenuKey("home") & "/" & Screens.MenuTop() & "/" & Screens.MenuLitWords(), "true/1/") & return after tLog
+   -- every screen as a page of the pause screen, 30 names in each list: in its look, not made smaller, all on the card
+   put gT114Scores into gT114Saved
+   repeat for each item tN in "game_over,levels,characters,difficulty,load_game,save_game,high_scores,how_to_play,credits"
+      put Screens.LoadMenu(tP & "Data/GUI/Menus/default_pause.txt") into tM
+      put "opens: GUI/Menus/default_" & tN & ".txt" into tM["items"][1]["rest"]
+      Screens.ClearMenu tC
+      Screens.BuildMenu tM, tC
+      T114.Pick 1
+      put empty into tBad
+      repeat with i = 1 to the number of controls of group "ScreensMenu" of tC
+         put the rect of control i of group "ScreensMenu" of tC into tItem
+         if item 1 of tItem < 0 or item 2 of tItem < 0 or item 3 of tItem > 900 or item 4 of tItem > 600 then put the short name of control i of group "ScreensMenu" of tC & space after tBad
+      end repeat
+      put ck("from the pause screen:" && tN, Screens.PageDepth() & "/" & (Screens.MenuNotes() contains "Too big") & "/" & Screens.MenuLook("letters") & "/" & tBad, "1/false/font/") & return after tLog
+   end repeat
+   Screens.MenuPainted true
+   put ck("painted (xRay): words there, the menu's group hidden", (Screens.MenuScene() contains "Your name") & "/" & the visible of group "ScreensMenu" of tC, "true/false") & return after tLog
+   Screens.MenuPainted false
+   -- words between items, boxes behind lines
+   put Screens.ReadMenu("screen 1" & cr & "line back  0,40,0" & cr & "lines  3" & cr & "item  a  One  do: a" & cr & "item  t1  W1  text: yes" & cr & "item  t2  W2  text: yes" & cr & "item  t3  W3  text: yes" & cr & "item  b  Two  do: b") into tM
+   Screens.ClearMenu tC
+   Screens.BuildMenu tM, tC
+   put ck("no box behind words", (the visible of graphic "ScreensMenuBox_1" of group "ScreensMenu" of tC) & "/" & (the visible of graphic "ScreensMenuBox_2" of group "ScreensMenu" of tC), "true/false") & return after tLog
+   put empty into tX
+   repeat 4 times
+      get Screens.MenuKey("down")
+      put Screens.MenuTop() & Screens.MenuLitWords() & space after tX
+   end repeat
+   put ck("Down reads on, then lights Two", tX, "2One 3Two 3Two 3Two ") & return after tLog
+   put empty into tX
+   repeat 3 times
+      get Screens.MenuKey("up")
+      put Screens.MenuTop() & Screens.MenuLitWords() & space after tX
+   end repeat
+   put ck("and back up", tX, "2Two 1One 1One ") & return after tLog
+   put ck("written back as it was", Screens.MenuText(tM) contains "text: yes", true) & return after tLog
+   Screens.ClearMenu tC
+   Screens.MenuDataRoots empty
+catch tErr
+   put "FAIL threw: " & line 1 to 6 of tErr & return after tLog
+end try
+try
+   go invisible stack (tP & "menu_maker/Menu_Screen_Maker.livecode")
+   put "Menu_Screen_Maker" into tS
+   set the defaultStack to tS
+   put the long id of card "Maker" of stack tS into tC
+   put T114.F("Mk.FileMenu") into tText
+   put ck("File > Start from, in the menu", (tText contains ("Overlay" & cr & "Start from" & cr & tab & "Characters" & cr & tab & "Credits")) & (tText contains (tab & "Game over" & cr)), "truetrue") & return after tLog
+   repeat for each item tN in "Game over,Levels,Characters,Difficulty,Load game,Save game,High scores,How to play,Credits,Pause"
+      put ck("Start from" && tN, T114.F("Mk.StartFrom", tN) & "/" & (there is a group "ScreensMenu" of tC) & "/" & char 1 to 15 of field "Status" of tC, "/true/New menu screen") & return after tLog
+   end repeat
+   put ck("nothing of ours changed: no file yet", T114.F("Mk.MenuName"), empty) & return after tLog
+   get T114.F("Mk.StartFrom", "How to play")
+   put ck("the Maker's keys", Screens.MenuPageLines() contains "Jump", true) & return after tLog
+   -- saved under its own name, read again, and opened as a page of the pause screen
+   get T114.F("Mk.StartFrom", "Game over")
+   put ck("Save proposes its own name", T114.F("Mk.NewFile") ends with "/Data/Default/MyGame/Screens/Game_over.txt", true) & return after tLog
+   get T114.F("Mk.StartFrom", "Credits")
+   put tP & "tests/_out_t114" into tX
+   if there is not a folder tX then create folder tX
+   repeat for each item tItem in "GUI,GUI/Menus"
+      if there is not a folder (tX & "/" & tItem) then create folder (tX & "/" & tItem)
+   end repeat
+   put T114.F("Mk.SaveFile", tX & "/GUI/Menus/default_credits.txt") into tBad
+   put Screens.LoadMenu(tX & "/GUI/Menus/default_credits.txt") into tM
+   put ck("saved and read: the words, the title, only words", tBad & tM["error"] & tM["notes"] & "/" & the number of elements of tM["items"] & "/" & tM["title"] & "/" & Screens.ItemPart(tM["items"][1], "text"), "/9/CREDITS/yes") & return after tLog
+   put ck("a new menu proposes Pause.txt again", T114.F("Mk.FreshName"), "Pause.txt") & return after tLog
+   put Screens.PageLook(Screens.LoadMenu(tP & "Data/GUI/Menus/default_pause.txt"), tM, Screens.PageOwnKeys(tX & "/GUI/Menus/default_credits.txt")) into tM
+   put ck("a screen saved by the Maker keeps its own look as a page", tM["letters"] & "/" & tM["size"], "vector/24") & return after tLog
+   put "screen 1" & cr & "line height  44" & cr & "item  a  A" into url ("file:" & tX & "/own.txt")
+   put Screens.PageLook(Screens.NewMenu(), Screens.LoadMenu(tX & "/own.txt"), Screens.PageOwnKeys(tX & "/own.txt")) into tM
+   put ck("a page's own line height counts", tM["height"], 44) & return after tLog
+   get T114.F("Mk.StartFrom", "Credits")
+   dispatch "Mk.GoLine" to stack tS with 1
+   dispatch "Mk.ShowDoes" to stack tS
+   put ck("Does: Only words", the label of button "Does" of tC & "/" & T114.F("Mk.DoesText", 1), "Only words  v/Only words: shown, never lit or picked") & return after tLog
+   dispatch "Mk.PartPicked" to stack tS with "do", "Only words, never lit"
+   put ck("taken off again", the label of button "Does" of tC, "Tell the game  v") & return after tLog
+   get T114.F("Mk.StartFrom", "Game over")
+   put ck("High scores: its page is found", T114.F("Mk.DoesText", 5), "The High scores screen opens. Its page: GUI/Menus/default_high_scores.txt") & return after tLog
+catch tErr
+   put "FAIL threw: " & line 1 to 6 of tErr & return after tLog
+end try
+if there is a stack "Menu_Screen_Maker" then
+   set the destroyStack of stack "Menu_Screen_Maker" to true
+   close stack "Menu_Screen_Maker"
+end if
+if there is a stack "T114" then delete stack "T114"
+return tLog
+--HANDLERS--
+command T114.Pick pLine
+   global gT114Pick
+   put empty into gT114Pick
+   Screens.PickMenu pLine
+   wait 30 milliseconds with messages
+end T114.Pick
+function T114.F pName, pParam
+   if pName is "Mk.FreshName" then
+      dispatch "Mk.New" to stack "Menu_Screen_Maker"
+      dispatch function "Mk.NewFile" to stack "Menu_Screen_Maker"
+      put the result into pParam
+      set the itemDelimiter to "/"
+      return item -1 of pParam
+   end if
+   dispatch function pName to stack "Menu_Screen_Maker" with pParam
+   return the result
+end T114.F
+function T114.Want pName
+   switch pName
+      case "game_over"
+         return "Score 4200" & cr & cr & "Play again" & cr & "Load a game" & cr & "High scores" & cr & "Exit"
+      case "levels"
+         return "Level 1" & cr & "Level 2"
+      case "characters"
+         return "Probe" & cr & "Cone"
+      case "difficulty"
+         return "Easy" & cr & "Normal" & cr & "Hard"
+      case "load_game"
+         return "No saved games"
+      case "save_game"
+         return "New: ..." & cr & "No saved games"
+      case "high_scores"
+         return "No high scores"
+      case "how_to_play"
+         return "Say here what the player has to do" & cr & "and what ends the game" & cr & cr & "Jump:   Space"
+      case "credits"
+         return "The name of your game" & cr & cr & "Made by" & cr & "Your name" & cr & cr & "Music" & cr & "Another name" & cr & cr & "Thank you for playing"
+   end switch
+end T114.Want

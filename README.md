@@ -52,6 +52,9 @@ the item's line, id, action and the name. Kinds and the Maker's made-up names: t
 item's id (`easy`). An item whose need is not there is grey: the arrows and the mouse skip it. The Game Player answers with `Player.MenuDo` and
 `Player.MenuHas`, and passes on what it doesn't know to the game (`<Prefix>.MenuPick id, action`, `<Prefix>.MenuHas(need)`).
 
+**Ready-made screens** (s1-18): **File > Start from** in the Maker: game over, levels, characters, difficulty, load / save, high scores, how to
+play, credits. A menu item opens one with `do: levels` and so on. What a game answers: `Data/GUI/Menus/MANIFEST.md`. A line with `text: yes` is only words.
+
 **Effects opens the Entity Editor** (18 Dec 2026; `LIB_EDITOR/entity_editor`): a window beside the game for glow, shadow, overlay and see-through, for all objects, a kind of object or one object, seen at once and kept per game. `do: entity editor`. Grey in xRay.
 
 **Screen, Sound and Controls open a page**, every setting of the kind together, from a file in `Data/GUI/Screen_Options`, `Sound_Options` or `Keybind_Editor`
@@ -60,6 +63,6 @@ item's id (`easy`). An item whose need is not there is grey: the arrows and the 
 Tabs: Game | Menu | Overlay, and in Menu Font | Vector. A new menu has **vector letters** (lines our script draws, the same on every computer; see
 `VECTOR_TEXT_PLAN.md`); Font uses a font of this computer, and falls back to vector letters when it is missing.
 
-Tests: `tests/t99_lists_fill_themselves.txt`, `tests/t98_long_lists_scroll.txt`, `tests/t96_actions_grey.txt`, `tests/t97_player_menu_actions.txt`, `tests/t95_fade.txt`, `tests/t94_vector_letters.txt`, `tests/t90_menu_maker_library.txt`, `tests/t91_menu_maker.txt`, `tests/t92_maker_keeps_layout.py`, `tests/t93_game_under_menu.txt` (about 90 s an engine).
+Tests: `tests/t114_ready_screens.txt`, `tests/t99_lists_fill_themselves.txt`, `tests/t98_long_lists_scroll.txt`, `tests/t96_actions_grey.txt`, `tests/t97_player_menu_actions.txt`, `tests/t95_fade.txt`, `tests/t94_vector_letters.txt`, `tests/t90_menu_maker_library.txt`, `tests/t91_menu_maker.txt`, `tests/t92_maker_keeps_layout.py`, `tests/t93_game_under_menu.txt` (about 90 s an engine).
 
 License: GPL-3.0 (see LICENSE).
