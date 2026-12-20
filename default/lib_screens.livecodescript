@@ -3378,13 +3378,217 @@ end Screens.MenuWord
 
 -------------------------------------------------------------------- vector letters (s1-22)
 -- Letters made of lines, as on the games' own screens: each is a few strokes on a grid 4 wide and 6 high ("06 20 46|03 43" = two
--- strokes, each point a digit across and a digit down). The shapes are the Vibecode3D engine's, with the Sequencer's signs
--- (LIB_GAMES) and "&". Capitals only. Everything here is sums, no engine needed: a game or another engine can draw the same lines.
+-- strokes, each point a digit across and a digit down). The shapes are the one table of all
+-- our programs, LIB_FONT/Data/Scripts/GUI/Text/letters.txt; a copy is built in below. Capitals only. Everything here is sums, no engine needed: a game or another engine can draw the same lines.
 -- pStyle is a comma list: one of Screens.VectorStyles() and any of bold, italic, underline, 3d
 
+--
+-- The styles: a folder each in LIB_FONT/Data/Scripts/GUI/Text (Wide/wide_001.txt), a small script with Text.Width (how wide a letter
+-- is, 1 = as drawn) and / or Text.Strokes pPoints, pUnit, pLine (the same lines drawn another way). Ours are built in below, made
+-- from those files. A folder of the user's own, Documents/Vibecode3D/Data/Scripts/GUI/Text/<Style>/<any>_001.txt, is a new style in
+-- the Maker's list, or another way to draw one of ours; the highest number is used. A style that fails draws as ours, else plain.
+
 local sVector
+local sTextFolders                             -- set by a test: folders, a line each (empty: LIB_FONT's and the user's)
+local sStyles, sStyleId, sStyleWide, sStyleFaults   -- the list; by style: the button with its script, its width; what went wrong
+
+-- where letters.txt and the styles are, ours first, the user's last (it wins)
+function Screens.TextFolders
+   local tOurs
+   if sTextFolders is not empty then return sTextFolders
+   put the effective filename of me into tOurs
+   set the itemDelimiter to "/"
+   put item 1 to -4 of tOurs & "/LIB_FONT/Data/Scripts/GUI/Text" into tOurs
+   return tOurs & return & specialFolderPath("documents") & "/Vibecode3D/Data/Scripts/GUI/Text"
+end Screens.TextFolders
+
+-- read them again (after a change); pFolders: other folders, for a test
+command Screens.UseTextFolders pFolders
+   put pFolders into sTextFolders
+   put empty into sVector
+   put empty into sStyles
+   if there is a stack "ScreensTextStyles" then delete stack "ScreensTextStyles"
+end Screens.UseTextFolders
+
+function Screens.TextRead pFile
+   local tText
+   if there is not a file pFile then return empty
+   put textDecode(url ("binfile:" & pFile), "UTF-8") into tText
+   replace numToChar(13) & numToChar(10) with return in tText
+   replace numToChar(13) with return in tText
+   return tText
+end Screens.TextRead
+
+-- the styles with a script of their own in a folder: the user's, and any of LIB_FONT's that is not built in yet
+command Screens.FindStyles
+   local tFolder, tOurs, tName, tFile, tBest, tText, tNew, tWhy, tErr
+   put kVectorStyles into sStyles
+   put empty into sStyleId
+   put empty into sStyleWide
+   put empty into sStyleFaults
+   put line 1 of Screens.TextFolders() into tOurs
+   repeat for each line tFolder in Screens.TextFolders()
+      if there is not a folder tFolder then next repeat
+      put folders(tFolder) into tNew
+      sort lines of tNew
+      repeat for each line tName in tNew
+         if not matchText(tName, "^[A-Za-z0-9][A-Za-z0-9_-]*$") then next repeat
+         if tName is among the items of "bold,italic,underline,3d" then next repeat
+         if tFolder is tOurs and sTextFolders is empty and tName is among the items of kVectorStyles then next repeat
+         put empty into tBest
+         put files(tFolder & "/" & tName) into tText
+         sort lines of tText
+         repeat for each line tFile in tText
+            if matchText(tFile, "(?i)_[0-9]+[.]txt$") then put tFile into tBest
+         end repeat
+         if tBest is empty then next repeat
+         put Screens.TextRead(tFolder & "/" & tName & "/" & tBest) into tText
+         put Screens.ScriptMistake(tText) into tWhy
+         if tWhy is empty and not matchText(tText, "(?im)^\s*function\s+Text[.](Width|Strokes)\b") then put "no function Text.Width or Text.Strokes" into tWhy
+         if tWhy is not empty then
+            put tName & ":" && tWhy & return after sStyleFaults
+            next repeat
+         end if
+         put Screens.StyleButton(tName) into sStyleId[tName]
+         set the script of sStyleId[tName] to tText
+         if tName is not among the items of sStyles then put comma & tName after sStyles
+      end repeat
+   end repeat
+end Screens.FindStyles
+
+function Screens.StyleButton pName
+   local tWas
+   put the defaultStack into tWas
+   if there is not a stack "ScreensTextStyles" then
+      create invisible stack "ScreensTextStyles"
+      set the destroyStack of stack "ScreensTextStyles" to true
+   end if
+   if there is not a button pName of card 1 of stack "ScreensTextStyles" then
+      set the defaultStack to "ScreensTextStyles"
+      create invisible button pName
+   end if
+   set the defaultStack to tWas
+   return the long id of button pName of card 1 of stack "ScreensTextStyles"
+end Screens.StyleButton
+
+-- what went wrong with a style's script, a line each
+function Screens.StyleFaults
+   return sStyleFaults
+end Screens.StyleFaults
+
+-- the style among the words of pStyle ("Wide,bold" -> Wide)
+function Screens.StyleOf pStyle
+   local tItem
+   if sStyles is empty then Screens.FindStyles
+   repeat for each item tItem in pStyle
+      if tItem is among the items of sStyles then return tItem
+   end repeat
+   return "Plain"
+end Screens.StyleOf
+
+-- one of a style's two functions, "Width" or "Strokes": its own script's, else the one built in; empty: it has none, or it failed
+function Screens.StyleAsk pName, pWhat, pPoints, pUnit, pLine
+   local tGot, tErr
+   if sStyleId[pName] is not empty then
+      try
+         dispatch function ("Text." & pWhat) to sStyleId[pName] with pPoints, pUnit, pLine
+         if it is "handled" then
+            put the result into tGot
+            if pWhat is "Width" and tGot is a number and tGot >= 0.2 and tGot <= 5 then return tGot
+            if pWhat is "Strokes" and matchText(tGot, "^([-0-9.]+,[-0-9.]+|\n)+$") then return tGot
+            put pName & ": Text." & pWhat && "gave back something that cannot be used" & return after sStyleFaults
+         else if pName is not among the items of kVectorStyles then
+            return empty
+         end if
+      catch tErr
+         put pName & ": Text." & pWhat && "stopped in line" && item 2 of line 1 of tErr & return after sStyleFaults
+      end try
+   end if
+   dispatch function ("Screens.Built" & pWhat & pName) to me with pPoints, pUnit, pLine
+   if it is "handled" then return the result
+   return empty
+end Screens.StyleAsk
+
+-- STYLES BEGIN (made by LIB_FONT/tools/sync_letters.py from its style scripts: do not edit here)
+-- Broken
+-- a gap in the middle of every long line, as a stencil has
+-- pPoints: "x,y" lines, an empty line starts a new stroke. pUnit: one step of the letter grid in pixels. pLine: the line's thickness
+function Screens.BuiltStrokesBroken pPoints, pUnit, pLine
+   local tOut, tP, tX, tY, tOX, tOY, tFar, tGap, tAt
+   put max(pLine + 2, pUnit * 1.1) into tGap
+   repeat for each line tP in pPoints
+      if tP is empty then
+         put empty into tOX
+         next repeat
+      end if
+      put item 1 of tP into tX
+      put item 2 of tP into tY
+      if tOX is not empty then
+         put sqrt((tX - tOX) ^ 2 + (tY - tOY) ^ 2) into tFar
+         if tFar < pUnit * 2.5 then
+            put return & tOX & comma & tOY & return & tP & return after tOut
+         else
+            put (1 - tGap / tFar) / 2 into tAt
+            put return & tOX & comma & tOY & return & (tOX + (tX - tOX) * tAt) & comma & (tOY + (tY - tOY) * tAt) & return & \
+                  return & (tX - (tX - tOX) * tAt) & comma & (tY - (tY - tOY) * tAt) & return & tP & return after tOut
+         end if
+      end if
+      put tX into tOX
+      put tY into tOY
+   end repeat
+   return tOut
+end Screens.BuiltStrokesBroken
+
+-- Dotted
+-- dots along every line instead of the line
+-- pPoints: "x,y" lines, an empty line starts a new stroke. pUnit: one step of the letter grid in pixels. pLine: the line's thickness
+function Screens.BuiltStrokesDotted pPoints, pUnit, pLine
+   local tOut, tP, tX, tY, tOX, tOY, tFar, tStep, tAt, tN, i
+   put max(pLine * 2 + 1, pUnit) into tStep
+   repeat for each line tP in pPoints
+      if tP is empty then
+         put empty into tOX
+         next repeat
+      end if
+      put item 1 of tP into tX
+      put item 2 of tP into tY
+      if tOX is not empty then
+         put sqrt((tX - tOX) ^ 2 + (tY - tOY) ^ 2) into tFar
+         put max(1, round(tFar / tStep)) into tN
+         repeat with i = 0 to tN
+            put i / tN into tAt
+            put return & round(tOX + (tX - tOX) * tAt) & comma & round(tOY + (tY - tOY) * tAt) & return & \
+                  (round(tOX + (tX - tOX) * tAt) + 1) & comma & round(tOY + (tY - tOY) * tAt) & return after tOut
+         end repeat
+      end if
+      put tX into tOX
+      put tY into tOY
+   end repeat
+   return tOut
+end Screens.BuiltStrokesDotted
+
+-- Plain
+-- the letters as they are in letters.txt
+function Screens.BuiltWidthPlain
+   return 1
+end Screens.BuiltWidthPlain
+
+-- Tall
+-- narrow letters, so they look tall
+function Screens.BuiltWidthTall
+   return 0.6
+end Screens.BuiltWidthTall
+
+-- Wide
+-- every letter 1.7 times as wide
+function Screens.BuiltWidthWide
+   return 1.7
+end Screens.BuiltWidthWide
+-- STYLES END
 
 command Screens.VectorTable
+   local tFolder, tLine
+   -- LETTERS BEGIN (made by LIB_FONT/tools/sync_letters.py from its letters.txt: do not edit here)
    put "00 40 46 06 00|06 40" into sVector["0"]
    put "10 20 26|16 36" into sVector["1"]
    put "00 40 43 03 06 46" into sVector["2"]
@@ -3446,10 +3650,19 @@ command Screens.VectorTable
    put "10 31 35 16" into sVector[")"]
    put "00 46" into sVector["\"]
    put "46 11 20 31 04 05 16 26 44" into sVector["&"]
+   -- LETTERS END
+   repeat for each line tFolder in Screens.TextFolders()
+      repeat for each line tLine in Screens.TextRead(tFolder & "/letters.txt")
+         set the itemDelimiter to tab
+         if char 1 of tLine is "#" or item 1 of tLine is not an integer then next repeat
+         if matchText(item 2 of tLine, "^[0-9]{2}([ |][0-9]{2})+$") then put item 2 of tLine into sVector[numToCodepoint(item 1 of tLine)]
+      end repeat
+   end repeat
 end Screens.VectorTable
 
 function Screens.VectorStyles
-   return kVectorStyles
+   if sStyles is empty then Screens.FindStyles
+   return sStyles
 end Screens.VectorStyles
 
 -- the characters of pText nobody has drawn yet, each once
@@ -3470,9 +3683,13 @@ end Screens.VectorDepth
 
 -- a letter's width on the grid, in steps of one size
 function Screens.VectorWide pStyle
-   if "Wide" is among the items of pStyle then return 1.7
-   if "Tall" is among the items of pStyle then return 0.6
-   return 1
+   local tName
+   put Screens.StyleOf(pStyle) into tName
+   if sStyleWide[tName] is empty then
+      put Screens.StyleAsk(tName, "Width") into sStyleWide[tName]
+      if sStyleWide[tName] is empty then put 1 into sStyleWide[tName]
+   end if
+   return sStyleWide[tName]
 end Screens.VectorWide
 
 -- the lines' real thickness
@@ -3539,40 +3756,11 @@ function Screens.VectorWord pText, pSize, pStyle, pLine, pSpace
    return tA
 end Screens.VectorWord
 
--- the styles that draw the same strokes another way: Dotted (dots along them) and Broken (a gap in each long one)
+-- the strokes as the style draws them (Dotted, Broken: dots along them, a gap in each long one); most styles leave them alone
 function Screens.VectorCut pPoints, pStyle, pK, pLine
-   local tKind, tOut, tP, tX, tY, tOX, tOY, tFar, tStep, tGap, tAt, i
-   if "Dotted" is among the items of pStyle then put "dots" into tKind
-   if "Broken" is among the items of pStyle then put "gaps" into tKind
-   if tKind is empty then return pPoints
-   put max(pLine * 2 + 1, pK) into tStep
-   put max(pLine + 2, pK * 1.1) into tGap
-   repeat for each line tP in pPoints
-      if tP is empty then
-         put empty into tOX
-         next repeat
-      end if
-      put item 1 of tP into tX
-      put item 2 of tP into tY
-      if tOX is not empty then
-         put sqrt((tX - tOX) ^ 2 + (tY - tOY) ^ 2) into tFar
-         if tKind is "dots" then
-            repeat with i = 0 to max(1, round(tFar / tStep))
-               put i / max(1, round(tFar / tStep)) into tAt
-               put return & round(tOX + (tX - tOX) * tAt) & comma & round(tOY + (tY - tOY) * tAt) & return & \
-                     (round(tOX + (tX - tOX) * tAt) + 1) & comma & round(tOY + (tY - tOY) * tAt) & return after tOut
-            end repeat
-         else if tFar < pK * 2.5 then
-            put return & tOX & comma & tOY & return & tP & return after tOut
-         else
-            put (1 - tGap / tFar) / 2 into tAt
-            put return & tOX & comma & tOY & return & (tOX + (tX - tOX) * tAt) & comma & (tOY + (tY - tOY) * tAt) & return & \
-                  return & (tX - (tX - tOX) * tAt) & comma & (tY - (tY - tOY) * tAt) & return & tP & return after tOut
-         end if
-      end if
-      put tX into tOX
-      put tY into tOY
-   end repeat
+   local tOut
+   put Screens.StyleAsk(Screens.StyleOf(pStyle), "Strokes", pPoints, pK, pLine) into tOut
+   if tOut is empty then return pPoints
    return tOut
 end Screens.VectorCut
 
@@ -3943,7 +4131,7 @@ function Screens.MenuCheck pKey, pValue
          if pValue is among the items of "vector,font" then return toLower(pValue)
          return empty
       case "vector style"
-         repeat for each item tItem in kVectorStyles
+         repeat for each item tItem in Screens.VectorStyles()
             if pValue is tItem then return tItem
          end repeat
          return empty
