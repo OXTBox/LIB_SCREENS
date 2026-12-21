@@ -306,6 +306,8 @@ function Under.MenuShot pX, pY, pId
    try
       dispatch "Game.OnMenuShot" to card 1 of me with pX, pY, pId
       put it is "handled" into tDone
+      -- the game took the mouse for it, also when it had none (the console is open): the next step gives it back
+      if tDone then put true into sAims
    catch tErr
       Under.Say "error", Under.Why(tErr)
    end try

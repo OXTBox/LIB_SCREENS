@@ -89,6 +89,15 @@ try
    dispatch "Mk.GameClick" to stack tS with item 1 of tPic + 20, item 4 of tPic - 20, 1
    wait 150 milliseconds with messages
    put ck("a click beside them fires at the rocks", T119.G("sShotN"), tN + 1) & return after tLog
+   ---------------------------------------------------------------- the console open: the word is shot, the ship is not kept
+   dispatch "Mk.Console" to stack tS with true
+   wait 150 milliseconds with messages
+   put ck("the console open: the player's", T119.G("sAimAt"), empty) & return after tLog
+   put ck("a word is shot all the same", T119.F("Mk.Shoot", "menu", 1), true) & return after tLog
+   wait 200 milliseconds with messages
+   put ck("and the ship is the player's again", T119.G("sAimAt"), empty) & return after tLog
+   dispatch "Mk.Console" to stack tS with false
+   wait 700 milliseconds with messages
    ---------------------------------------------------------------- standing still, and off
    dispatch "Under.Pause" to stack "MkGame" with true
    put ck("a game that stands still: picked at once", T119.F("Mk.Shoot", "menu", 1), false) & return after tLog
