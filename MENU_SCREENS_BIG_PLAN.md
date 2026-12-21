@@ -289,7 +289,7 @@ The click rule by screen parts: LIB_GUI/NEXT.md. Overlay console lines may run i
   game's: Screens.FxStep, Mk.FxStep, Under.Draw); and mouseEnter waits when a game fills its 33 ms (now the lit line also follows the
   mouse at every step of the game: Mk.HoverAt). Test: tests/t118_snow_and_sparkles.txt, 56 checks, both engines.
 
-**s1-30, the ship shoots the clicked words, built 21 Dec on `ship-shoots`, not merged yet (the owner: "Looks great, better than I expected. Timing is fine"):**
+**s1-30, the ship shoots the clicked words, built and merged 21 Dec (the owner: "Looks great, better than I expected. Timing is fine"):**
 - A line of a menu file, `shots  on` (written only when on); the Maker: Effects > The ship shoots the words; a console line, `Screens.Effect "shots"`.
 - Rock Field is the first game. The mouse on the picture has the ship: it turns to the mouse, the recording's keys and clicks are left out, rocks
   do not hurt it. A click on a word of the menu or the overlay: a shot flies there (0.1 to 0.3 s), the word bursts into its own lines (0.48 s), then
@@ -297,4 +297,11 @@ The click rule by screen parts: LIB_GUI/NEXT.md. Overlay console lines may run i
 - The click stays the menu's (s1-27). The Maker asks the game (Mk.Shoot, Under.MenuShot, `Game.OnMenuShot`), the game answers `Menu.ShotLands`; after
   0.9 s it is picked anyway. A game without the handlers, or standing still: picked at once.
 - lib_screens: Screens.ShotsOn, Screens.WordRect, Screens.BurstWord. The messages: LIB_ig3d/ENGINE_CONTRACT.md. Test: t119, both engines.
-- Next, s1-31: overlays in the Game Player. s1-34: City Shield, Bat Duel and Squad Buggy shoot the words too (the owner's yes, 21 Dec).
+- Next, s1-31: overlays in the Game Player.
+
+**s1-34, three more games shoot the words, built 21 Dec on `ship-shoots-2`, waits for the owner's look:** same line in the file, same timing.
+- City Shield: the cross is at the mouse; a shot goes up from the nearest block. Beside the words: a burst, free. No streak takes a block.
+- Bat Duel: the bat follows the mouse and throws a ball. Beside the words: it serves (by itself after a second). A ball past the bat costs nothing.
+- Squad Buggy: the gun. The recorded play's keys go on driving, only its clicks are left out; holding the button beside the words keeps firing;
+  no soldier falls. The shot flies over the screen, not the course, so it meets the word while the buggy drives.
+- Test: t120, both engines (T120_GAMES=<game>: one game, they can run side by side).

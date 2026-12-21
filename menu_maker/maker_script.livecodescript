@@ -36,7 +36,7 @@
 ## EFFECTS under Frame (s1-28): snow, sparkles, over the game and under the words; saved with the menu, so an overlay made here
 ##        brings its own. In a console line (F4, an overlay's item): Screens.Effect "snow" (on / off), also "on", "off", 120 (how many)
 ##        "The ship shoots the words" (s1-30, "shots on" in the file): the game's ship aims at the mouse, a clicked word is shot, bursts and
-##        is then picked (Mk.Shoot). A game must be able to (Game.OnMenuShot, LIB_ig3d/ENGINE_CONTRACT.md): Rock Field is the first
+##        is then picked (Mk.Shoot). A game must be able to (Game.OnMenuShot, LIB_ig3d/ENGINE_CONTRACT.md): Rock Field, City Shield, Bat Duel, Squad Buggy
 ## SCRIPT the fourth tab (s1-14): the menu's script, written over the picture. Handlers are message.id, as a giant popup's items
 ##        would hear: menuPick.sound (picked; Does > My script), mouseEnter / mouseLeave.sound (lit / no longer), arrowKey.sound
 ##        (Left / Right while lit). The items on the left go to their handlers; Add a handler makes any of the four. Checked as it is typed (Check selects the mistake); saved beside
@@ -3722,9 +3722,9 @@ end Mk.ShotsOn
 
 -- why there would be no shot, for the status line; empty: there will be
 function Mk.ShotsWhy
-   if sGame is empty then return "The ship shoots the words over a game with a ship that can: pick RockField in the Game tab's list"
+   if sGame is empty then return "The ship shoots the words over a game that can: pick RockField, CityShield, BatDuel or SquadBuggy in the Game tab's list"
    if there is a stack "MkGame" and the uShoots of stack "MkGame" is true then return empty
-   return sGame && "has no ship for that yet; RockField has"
+   return sGame && "has no ship for that yet; RockField, CityShield, BatDuel and SquadBuggy have"
 end Mk.ShotsWhy
 
 -- the menu's or the overlay's copy of the library answers

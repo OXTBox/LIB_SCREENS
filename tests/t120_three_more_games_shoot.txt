@@ -1,0 +1,202 @@
+-- LIB_SCREENS (21 Dec 2026, s1-34): City Shield, Bat Duel and Squad Buggy shoot the clicked words of a menu with "shots on", as Rock Field
+-- does (t119): each aims at the mouse, the shot ends in the word, the word is picked when it is there; nothing is lost meanwhile.
+-- Run: python3 -I ~/projects/OXT-BEYOND/tests/oxt_headless.py --engine both ~/projects/LIB_SCREENS/tests/t120_three_more_games_shoot.txt
+-- One game only (they can run side by side): T120_GAMES=BatDuel before that line.
+local tP, tS, tC, tErr, tPic, tA, tB, tG, tN, tStart, tWord, i, tGames
+put $HOME & "/projects/LIB_SCREENS/" into tP
+put $T120_GAMES into tGames
+if tGames is empty then put "CityShield BatDuel SquadBuggy" into tGames
+try
+   go invisible stack (tP & "menu_maker/Menu_Screen_Maker.livecode")
+   put "Menu_Screen_Maker" into tS
+   set the defaultStack to tS
+   put the long id of card "Maker" of stack tS into tC
+   put the rect of graphic "Picture" of tC into tPic
+   create invisible stack "T120Spy"
+   create button "Spy" in card 1 of stack "T120Spy"
+   set the script of button "Spy" of card 1 of stack "T120Spy" to T120.Spy()
+   insert script of button "Spy" of card 1 of stack "T120Spy" into front
+   set the defaultStack to tS
+   dispatch "Mk.EffectsPick" to stack tS with "The ship shoots the words"
+   put ck("no game: the games are named", field "Status" of tC contains "BatDuel", true) & return after tLog
+   repeat for each word tG in tGames
+      put ck(tG && "loads", T120.F("Mk.LoadGame", tG), empty) & return after tLog
+      put T120.Asks(tG) into tA
+      put ck(tG && "compiles with the questions", tA, empty) & return after tLog
+      wait 400 milliseconds with messages
+      put ck(tG && "off the picture: the player's", T120.G("sAimAt"), empty) & return after tLog
+      ------------------------------------------------------------- it aims
+      repeat for each line tA in "60,150" & return & "840,180" & return & "830,440" & return & "70,420"
+         T120.Mouse tA, tPic, false
+         wait 700 milliseconds with messages
+         put ck(tG && "aims at the mouse at" && tA && "off by" && T120.G("T120.Off(" & tA & ")"), T120.G("T120.Off(" & tA & ")") < 4, true) & return after tLog
+      end repeat
+      ------------------------------------------------------------- the clicked words
+      repeat with i = 1 to 6
+         put Screens.WordRect(i) into tWord
+         if tWord is empty then next repeat
+         dispatch "T120.Clear" to button "Spy" of card 1 of stack "T120Spy"
+         dispatch "Mk.PictureClick" to stack tS with i
+         put ck(tG && "word" && i & ": not picked yet", T120.V("Picks"), 0) & return after tLog
+         put the milliseconds into tStart
+         put empty into tB
+         repeat while T120.V("Picks") is 0 and the milliseconds - tStart < 2000
+            put T120.G("T120.Target()") into tA
+            if tA is not empty then put tA into tB
+            wait 5 milliseconds with messages
+         end repeat
+         put the milliseconds - tStart into tN
+         put ck(tG && "picked once the shot was there, before the 0.9 s", tN < 850 and T120.V("Lands") is 1, true) & return after tLog
+         put "INFO ms:" && tN && "at" && tB & return after tLog
+         put ck(tG && "in the word", tB is within T120.Local(tWord, tPic), true) & return after tLog
+         put ck(tG && "the game got no click of its own", T120.V("Clicks"), 0) & return after tLog
+         wait 600 milliseconds with messages
+         put ck(tG && "picked once only", T120.V("Picks"), 1) & return after tLog
+      end repeat
+      ------------------------------------------------------------- beside the words: the game's own; and nothing is lost
+      switch tG
+         case "CityShield"
+            put T120.G("sBurstN & comma & sBursts") into tN
+            T120.Beside tS, tPic
+            put ck("CityShield a click beside them: a burst, free", T120.G("sBurstN & comma & sBursts"), (item 1 of tN + 1) & comma & item 2 of tN) & return after tLog
+            put T120.G("sStreakN") into tN
+            T120.Do "put 70 into sStreak[999][`x`]" & cr & "put 260 into sStreak[999][`y`]" & cr & "put 0 into sStreak[999][`vx`]" & cr & "put 2 into sStreak[999][`vy`]" & cr & \
+                  "put 4 into sStreak[999][`to`]" & cr & "put Entity.Spawn(`City.Streak`, 70, 260, kZ, `red`) into sStreak[999][`key`]"
+            wait 200 milliseconds with messages
+            put ck("CityShield a streak that lands takes no block", T120.G("sCity[4][`up`]") & T120.G("sStreak[999][`key`]"), "true") & return after tLog
+            break
+         case "BatDuel"
+            T120.Do "Duel.Serve -1"
+            T120.Beside tS, tPic
+            put ck("BatDuel a click beside them serves", T120.G("sServe"), false) & return after tLog
+            T120.Do "Duel.Serve 1"
+            wait 1500 milliseconds with messages
+            put ck("BatDuel and it serves by itself after a second", T120.G("sServe"), false) & return after tLog
+            put T120.G("sCpu") into tN
+            T120.Do "put kLeft - 19 into sBX" & cr & "put -5 into sDX"
+            wait 150 milliseconds with messages
+            put ck("BatDuel a ball past the bat costs nothing, a new one waits", T120.G("sCpu") & T120.G("sServe"), tN & "true") & return after tLog
+            break
+         case "SquadBuggy"
+            T120.Do "put false into sFired"
+            T120.Beside tS, tPic
+            put ck("SquadBuggy a quick click beside them fires the gun", T120.G("sFired"), true) & return after tLog
+            -- the button held for two steps, then the click that comes when it goes up: one press, no shot more
+            wait 300 milliseconds with messages
+            T120.Mouse "20,520", tPic, true
+            wait 120 milliseconds with messages
+            put ck("SquadBuggy the button held fires", T120.G("sHeld"), true) & return after tLog
+            T120.Mouse "20,520", tPic, false
+            T120.Beside tS, tPic, 0
+            put ck("SquadBuggy its going up does not fire again", T120.G("sClickFire & sHeld"), "falsefalse") & return after tLog
+            T120.Do "Squad.ThrowOff true"
+            put ck("SquadBuggy nobody falls", T120.G("sMan[1][`state`] & sMan[2][`state`] & sMan[3][`state`]"), "ononon") & return after tLog
+            put T120.G("sX") into tN
+            wait 6500 milliseconds with messages
+            put ck("SquadBuggy the play goes on driving", T120.G("sX") is not tN, true) & return after tLog
+            break
+      end switch
+      ------------------------------------------------------------- a level begins while a shot flies
+      dispatch "T120.Clear" to button "Spy" of card 1 of stack "T120Spy"
+      dispatch "Mk.PictureClick" to stack tS with 1
+      T120.Do T120.Prefix(tG) & ".StartLevel 2"
+      wait 30 milliseconds with messages
+      put ck(tG && "a level begins: the shot is there now", T120.V("Lands") & T120.G("the number of elements of sWordShot"), "10") & return after tLog
+      wait 700 milliseconds with messages
+      ------------------------------------------------------------- the game is over
+      T120.Do "put true into sOver"
+      dispatch "T120.Clear" to button "Spy" of card 1 of stack "T120Spy"
+      dispatch "Mk.PictureClick" to stack tS with 1
+      wait 550 milliseconds with messages
+      put ck(tG && "over: words are shot all the same", T120.V("Lands") & T120.V("Picks"), "11") & return after tLog
+      ------------------------------------------------------------- off the picture again
+      dispatch "Mk.TestMouse" to stack tS with "1,1,false,false"
+      wait 200 milliseconds with messages
+      put ck(tG && "off the picture: the player's again", T120.G("sAimAt"), empty) & return after tLog
+      put ck(tG && "still loaded, no mistake said", field "Status" of tC contains "error", false) & return after tLog
+      dispatch "Mk.NoGame" to stack tS
+   end repeat
+   remove script of button "Spy" of card 1 of stack "T120Spy" from front
+   dispatch "closeStackRequest" to stack tS
+catch tErr
+   put "FAIL threw: " & line 1 to 6 of tErr & return after tLog
+end try
+return tLog
+--HANDLERS--
+function T120.F pName, pA, pB
+   dispatch function pName to stack "Menu_Screen_Maker" with pA, pB
+   return the result
+end T120.F
+function T120.V pWhat
+   dispatch function "T120.Get" to button "Spy" of card 1 of stack "T120Spy" with pWhat
+   return the result
+end T120.V
+function T120.Prefix pGame
+   if pGame is "CityShield" then return "City"
+   if pGame is "BatDuel" then return "Duel"
+   return "Squad"
+end T120.Prefix
+-- a value of the game's own, by its script locals (` for a quote)
+function T120.G pWhat
+   if there is not a stack "MkGame" then return "no game"
+   replace "`" with quote in pWhat
+   dispatch function "T120.Ask" to card 1 of stack "MkGame" with pWhat
+   return the result
+end T120.G
+command T120.Do pWhat
+   local tWas
+   replace "`" with quote in pWhat
+   put the defaultStack into tWas
+   set the defaultStack to "MkGame"
+   dispatch "T120.Run" to card 1 of stack "MkGame" with pWhat
+   set the defaultStack to tWas
+end T120.Do
+command T120.Mouse pAt, pPic, pDown
+   dispatch "Mk.TestMouse" to stack "Menu_Screen_Maker" with (item 1 of pPic + item 1 of pAt) & comma & (item 2 of pPic + item 2 of pAt) & comma & pDown & ",false"
+end T120.Mouse
+command T120.Beside pS, pPic, pWait
+   dispatch "Mk.GameClick" to stack pS with item 1 of pPic + 20, item 4 of pPic - 80, 1
+   if pWait is empty then wait 120 milliseconds with messages
+end T120.Beside
+function T120.Local pR, pPic
+   return (item 1 of pR - item 1 of pPic) & comma & (item 2 of pR - item 2 of pPic) & comma & (item 3 of pR - item 1 of pPic) & comma & (item 4 of pR - item 2 of pPic)
+end T120.Local
+-- hears everything first: the picks, the shots, the game's clicks
+function T120.Spy
+   local tOut
+   put "local sN" & cr & "on T120.Clear" & cr & "put empty into sN" & cr & "end T120.Clear" & cr into tOut
+   put "function T120.Get pWhat" & cr & "return sN[pWhat] + 0" & cr & "end T120.Get" & cr after tOut
+   put "on Mk.PicturePicked" & cr & "add 1 to sN[`Picks`]" & cr & "pass Mk.PicturePicked" & cr & "end Mk.PicturePicked" & cr after tOut
+   put "on Menu.ShotLands" & cr & "add 1 to sN[`Lands`]" & cr & "pass Menu.ShotLands" & cr & "end Menu.ShotLands" & cr after tOut
+   put "on Game.OnClick" & cr & "add 1 to sN[`Clicks`]" & cr & "pass Game.OnClick" & cr & "end Game.OnClick" & cr after tOut
+   replace "`" with quote in tOut
+   return tOut
+end T120.Spy
+-- questions added to the game's script, then it starts anew. Off: pixels between where the game aims and the mouse, by the engine's own
+-- projection of what is on the screen (the cross, the bat's height as far as it can go, the sight)
+function T120.Asks pGame
+   local tAsk, tWhy
+   put cr & "function T120.Ask pWhat" & cr & "return value(pWhat)" & cr & "end T120.Ask" & cr & "on T120.Run pWhat" & cr & "do pWhat" & cr & "end T120.Run" into tAsk
+   put cr & "function T120.Target" & cr & "local k, a" & cr & "put line 1 of the keys of sWordShot into k" & cr & "if k is empty then return empty" & cr & \
+      "put sWordShot[k] into a" & cr & "put Camera.WorldToScreen(a[`x`] + a[`steps`] * a[`vx`], a[`y`] + a[`steps`] * a[`vy`], kZ) into a" & cr & \
+      "return round(item 1 of a) & comma & round(item 2 of a)" & cr & "end T120.Target" after tAsk
+   put cr & "function T120.Off pX, pY" & cr & "local a, b" & cr after tAsk
+   switch pGame
+      case "CityShield"
+         put "put Entity.GetPosition(sCross) into b" & cr & "put Camera.WorldToScreen(item 1 of b, item 2 of b, item 3 of b) into a" & cr after tAsk
+         break
+      case "BatDuel"
+         put "put Entity.GetPosition(sBatL) into b" & cr & "put Camera.WorldToScreen(item 1 of b, item 2 of b, item 3 of b) into a" & cr & "put pX into item 1 of a" & cr & \
+            "if abs(item 2 of b) >= kBottom - sBatH / 2 - 1 and (pY - item 2 of a) * item 2 of b >= 0 then return 0" & cr after tAsk
+         break
+      default
+         put "put Entity.GetPosition(sRet) into b" & cr & "put Camera.WorldToScreen(item 1 of b, item 2 of b, item 3 of b) into a" & cr after tAsk
+   end switch
+   put "return round(sqrt((item 1 of a - pX) ^ 2 + (item 2 of a - pY) ^ 2))" & cr & "end T120.Off" after tAsk
+   replace "`" with quote in tAsk
+   dispatch "Under.Halt" to stack "MkGame"
+   set the script of card 1 of stack "MkGame" to the script of card 1 of stack "MkGame" & tAsk
+   put the result into tWhy
+   dispatch "Under.Begin" to stack "MkGame"
+   return tWhy
+end T120.Asks
