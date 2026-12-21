@@ -10,6 +10,8 @@
 ##                          second. The result: empty, or why not
 ##   Under.Pause pOn        stands still, stays in the picture
 ##   Under.Stop             ends it and takes its group away; the Maker then deletes this stack
+##   Under.Click pX, pY, pButton   a real click on the picture: the game's (s1-21, the owner: the game first)
+##   Under.DoHere(pGlobals, pCode, pIsValue)   a console line runs in the game (s1-21: F4, an overlay item)
 ##   Under.ReadKeys(pFile)  a Sequential Runner recording (LIB_GIF/RUNNER_LOGS/<when>/NN_<Game>_NN.txt) as lines
 ##                          "from,to,key" and "at,click,x,y,button" (ms from its first press; the last line "end,ms")
 ## THE KEYS  a script can't press keys, so in this copy of the game's script `the keysDown` is the function Under.Keys().
@@ -246,6 +248,38 @@ command Under.Clicks
       dispatch "Game.OnClick" to card 1 of me with item 3 of tLine, item 4 of tLine, item 5 of tLine
    end repeat
 end Under.Clicks
+
+-- s1-21, the owner: the game first. A real click on the Maker's picture, in the game's own place (0,0 its corner)
+command Under.Click pX, pY, pButton
+   local tWas, tErr
+   if sRunning is not true or sHold is true then exit Under.Click
+   put the defaultStack into tWas
+   set the defaultStack to the short name of me
+   try
+      dispatch "Game.OnClick" to card 1 of me with pX, pY, pButton
+   catch tErr
+      Under.Say "error", Under.Why(tErr)
+   end try
+   if tWas is not empty and there is a stack tWas then set the defaultStack to tWas
+end Under.Click
+
+-- s1-21: a console line (the Maker's F4, or an overlay item's) runs here: "this card" is the game's, the engine's calls work.
+-- No try: an error goes up to lib_console, which says it (as in the Game Player)
+function Under.DoHere pGlobals, pCode, pIsValue
+   local tAnswer, tWas
+   put the defaultStack into tWas
+   set the defaultStack to the short name of me
+   if pIsValue then
+      do pGlobals & cr & "put (" & pCode & ") into tAnswer"
+   else
+      do pGlobals & cr & pCode
+      put the result into tAnswer
+   end if
+   -- standing still: drawn once, so what the line changed shows
+   if sRunning is true and sHold is true then Under.Draw
+   if tWas is not empty and there is a stack tWas then set the defaultStack to tWas
+   return tAnswer
+end Under.DoHere
 
 -- A held key repeats in the log: an arrow says "down, up" a few ms apart each time (that up is not real), a letter only
 -- downs. So a key is held from its first down to its first real up; one whose up was lost, while its repeats last

@@ -15,8 +15,9 @@ try
    put the long id of card "Maker" of stack tS into tC
    put the customKeys of stack tS into tV
    put ck("File > Load... as asked", line 2 to 5 of T93.F("Mk.FileMenu"), "Load..." & return & tab & "Game" & return & tab & "Menu" & return & tab & "Overlay") & return after tLog
-   dispatch "Mk.Picked" to stack tS with "file", "Load...|Overlay"
-   put ck("Overlay: said", field "Status" of tC contains "later step", true) & return after tLog
+   -- s1-21: Load... > Overlay asks for a file (a dialog: tests/t115_overlays.txt loads one without it)
+   dispatch "Mk.Tab" to stack tS with "Overlay"
+   put ck("Overlay: its tab", field "OverlayNote" of tC begins with "No overlay", true) & return after tLog
    dispatch "Mk.Picked" to stack tS with "file", "Load...|Game"
    put ck("the list of games", (the visible of field "GameList" of tC) & (the number of lines of field "GameList" of tC > 50) & line 1 of field "GameList" of tC, "truetrue(no game)") & return after tLog
    put ck("and no complaint", field "Status" of tC contains "No games", false) & return after tLog

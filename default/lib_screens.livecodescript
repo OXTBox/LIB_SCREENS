@@ -232,6 +232,28 @@ constant kItemH = 52
 constant kGap = 6
 
 local sCard, sTarget, sMsg, sItems, sOn, sPicked, sRect
+local sLayer, sHome      -- s1-21: the group's name ("ScreensMenu"), and this script's file (a copy made by a host has none)
+
+-- s1-21 overlays: a host may run a second copy of this script in a stack of its own (the Menu Screen Maker's "MkOverlay").
+-- That copy draws in a group of another name, and finds its folders from the file it was read from
+command Screens.SetLayer pName
+   put pName into sLayer
+end Screens.SetLayer
+
+function Screens.LayerName
+   if sLayer is empty then return "ScreensMenu"
+   return sLayer
+end Screens.LayerName
+
+command Screens.SetHome pFile
+   put pFile into sHome
+end Screens.SetHome
+
+function Screens.Home
+   if sHome is not empty then return sHome
+   return the effective filename of me
+end Screens.Home
+
 
 command Screens.Host pCard, pTarget, pMessage, pRect
    put pCard into sCard
@@ -1137,11 +1159,11 @@ command Screens.DropMenu pCard
    put empty into sMenuPlayMsg
    put 0 into sMenuPlaying
    if pCard is empty or not exists(pCard) then exit Screens.DropMenu
-   if there is a group "ScreensMenu" of pCard then
+   if there is a group (Screens.LayerName()) of pCard then
       -- "unlock messages" would also undo the caller's lock (then the IDE hears of every button made: 30 times slower)
       put the lockMessages into tWas
       set the lockMessages to true
-      delete group "ScreensMenu" of pCard
+      delete group (Screens.LayerName()) of pCard
       set the lockMessages to tWas
    end if
 end Screens.DropMenu
@@ -1266,8 +1288,9 @@ command Screens.BuildMenu pMenu, pCard, pRect, pBack
    put empty into sMenuGeo
    -- the group is the whole place, so a glow is never cut off at the words; placed before anything is in it
    reset the templateGroup
-   create group "ScreensMenu" in pCard
+   create group (Screens.LayerName()) in pCard
    put it into tG
+   set the uScreensLayer of tG to Screens.LayerName()
    set the margins of tG to 0
    set the rect of tG to pRect
    set the lockLoc of tG to true
@@ -1976,7 +1999,7 @@ end Screens.MenuBehind
 -- itself, so there it is plain ink (the owner, 14 Dec)
 command Screens.MenuVeil
    local tG, tV, tBack, tPixel, tSum, tWas, tLayers
-   put the long id of group "ScreensMenu" of sMenuCard into tG
+   put the long id of group (Screens.LayerName()) of sMenuCard into tG
    put the lockMessages into tWas
    lock screen
    set the lockMessages to true
@@ -2204,7 +2227,7 @@ function Screens.DataRoots
    end try
    if tRoot is empty then put specialFolderPath("documents") & "/Data" into tRoot
    if tRoot is not empty and there is a folder tRoot then put tRoot & return into tOut
-   put the effective filename of me into tRoot
+   put Screens.Home() into tRoot
    set the itemDelimiter to "/"
    put item 1 to -3 of tRoot & "/Data" into tRoot
    if there is a folder tRoot then put tRoot after tOut
@@ -2302,7 +2325,7 @@ end Screens.Greyed
 
 function Screens.MenuShown
    if sMenuCard is empty or not exists(sMenuCard) then return false
-   return there is a group "ScreensMenu" of sMenuCard
+   return there is a group (Screens.LayerName()) of sMenuCard
 end Screens.MenuShown
 
 function Screens.MenuLit
@@ -2320,7 +2343,17 @@ end Screens.MenuLineOf
 
 -- the line the mouse points at through pControl: a picture counts only with "picture mouseover on" (15 Dec)
 function Screens.MenuMouseLine pControl
+   local tOwner
    if pControl is empty or not exists(pControl) then return 0
+   -- s1-21: a control of another copy of this library (the Maker's overlay) is not ours, though its name is
+   put the long owner of pControl into tOwner
+   repeat while word 1 of tOwner is "group"
+      if the uScreensLayer of tOwner is not empty then
+         if the uScreensLayer of tOwner is not Screens.LayerName() then return 0
+         exit repeat
+      end if
+      put the long owner of tOwner into tOwner
+   end repeat
    if the short name of pControl begins with "ScreensMenuPic_" and sMenuNow["picture mouseover"] is not "on" then return 0
    return Screens.MenuLineOf(pControl)
 end Screens.MenuMouseLine
@@ -2339,7 +2372,7 @@ end Screens.MenuHover
 
 command Screens.MenuPainted pOn
    put pOn is true into sMenuPainted
-   if Screens.MenuShown() then set the visible of group "ScreensMenu" of sMenuCard to not sMenuPainted
+   if Screens.MenuShown() then set the visible of group (Screens.LayerName()) of sMenuCard to not sMenuPainted
 end Screens.MenuPainted
 
 function Screens.MenuIsPainted
@@ -2355,7 +2388,7 @@ end Screens.MenuIsPainted
 function Screens.MenuScene
    local tG, tC, tName, tRow, tOut, tFx, tPts, tPt, tA, tR, tFile, i
    if not Screens.MenuShown() then return empty
-   put the long id of group "ScreensMenu" of sMenuCard into tG
+   put the long id of group (Screens.LayerName()) of sMenuCard into tG
    repeat with i = 1 to the number of controls of tG
       put the long id of control i of tG into tC
       if not the visible of tC then next repeat
@@ -2468,7 +2501,7 @@ end Screens.RGB
 function Screens.MenuControlAt pX, pY
    local tG, tC, tName, i
    if not Screens.MenuShown() then return empty
-   put the long id of group "ScreensMenu" of sMenuCard into tG
+   put the long id of group (Screens.LayerName()) of sMenuCard into tG
    repeat with i = the number of controls of tG down to 1
       put the long id of control i of tG into tC
       if not the visible of tC or not ((pX, pY) is within the rect of tC) then next repeat
@@ -3361,7 +3394,7 @@ end Screens.TellPaged
 -- control that lies deepest: on a 3D menu a glow on the words themselves would cover the dark copies
 command Screens.MenuDress pLine, pLit
    local tG, tLook, tBase, tName, tColor, tShadow, tGlow, d
-   put the long id of group "ScreensMenu" of sMenuCard into tG
+   put the long id of group (Screens.LayerName()) of sMenuCard into tG
    put "ScreensMenu_" & pLine into tBase
    if there is not a button tBase of tG then exit Screens.MenuDress
    if sMenuGrey[pLine] is true then
@@ -3473,7 +3506,7 @@ local sStyles, sStyleId, sStyleWide, sStyleFaults   -- the list; by style: the b
 function Screens.TextFolders
    local tOurs
    if sTextFolders is not empty then return sTextFolders
-   put the effective filename of me into tOurs
+   put Screens.Home() into tOurs
    set the itemDelimiter to "/"
    put item 1 to -4 of tOurs & "/LIB_FONT/Data/Scripts/GUI/Text" into tOurs
    return tOurs & return & specialFolderPath("documents") & "/Vibecode3D/Data/Scripts/GUI/Text"
@@ -4413,7 +4446,7 @@ function Screens.ScriptWords pCode
          put the scriptParsingErrors into sScriptErrs
       end try
       if sScriptErrs is empty then
-         put the effective filename of me into tFile
+         put Screens.Home() into tFile
          set the itemDelimiter to "/"
          put item 1 to -2 of tFile & "/script_errors.txt" into tFile
          if there is a file tFile then put textDecode(url ("binfile:" & tFile), "UTF-8") into sScriptErrs
@@ -4798,7 +4831,7 @@ function Screens.PageGroup pFile
       set the lockMessages to tWas
       return false
    end if
-   if there is a group "ScreensMenu" of sMenuCard then hide group "ScreensMenu" of sMenuCard
+   if there is a group (Screens.LayerName()) of sMenuCard then hide group (Screens.LayerName()) of sMenuCard
    set the lockMessages to tWas
    put tG into sPageGroup
    dispatch "Page.Open" to tG with sMenuRect, sMenuTarget
@@ -4808,8 +4841,8 @@ end Screens.PageGroup
 -- the group page goes, the menu shows again (a group page calls it when it is done; Escape does)
 command Screens.ClosePage
    Screens.DropPageGroup
-   if sMenuCard is not empty and exists(sMenuCard) and there is a group "ScreensMenu" of sMenuCard then
-      show group "ScreensMenu" of sMenuCard
+   if sMenuCard is not empty and exists(sMenuCard) and there is a group (Screens.LayerName()) of sMenuCard then
+      show group (Screens.LayerName()) of sMenuCard
    end if
    Screens.TellPaged
 end Screens.ClosePage

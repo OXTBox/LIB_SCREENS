@@ -30,6 +30,8 @@
 ## ITEM   under the list (s1-06): what the item in the cursor's line does when it is picked, and what it needs. The choices are the
 ##        lines of menu_actions.txt beside this file. Nothing chosen: the game is told the item's name. Preview Init / Active: how the
 ##        picture shows the items that need something (the Maker answers for the game here). Nothing ever happens in the picture
+## OVERLAY (s1-21, decided with the owner 20 Dec) a menu file over the game, under the menu (Mk.LoadOverlay). Does > Console line
+##        runs a line in the console; F4 shows the console (lines run in the game under it). The mouse: the game first
 ## SCRIPT the fourth tab (s1-14): the menu's script, written over the picture. Handlers are message.id, as a giant popup's items
 ##        would hear: menuPick.sound (picked; Does > My script), mouseEnter / mouseLeave.sound (lit / no longer), arrowKey.sound
 ##        (Left / Right while lit). The items on the left go to their handlers; Add a handler makes any of the four. Checked as it is typed (Check selects the mistake); saved beside
@@ -44,7 +46,7 @@
 ## ENGINE plain xTalk controls on a card: NOT Vibecode3D (Engine 1), NOT xRay (Engine 2)
 ##
 ## Every control's work is one Mk. command that takes its values (Mk.Set, Mk.ListTyped, Mk.MoveLine, Mk.LoadFile,
-## Mk.SaveFile...); the dialogs are only in Mk.FilePick and Mk.MayLeave, so tests call the rest without a window.
+## Mk.SaveFile...); the dialogs are only in Mk.FilePick, Mk.MayLeave and Mk.AskRuns, so tests call the rest without a window.
 ######################################################################################
 
 constant kW = 1320
@@ -105,11 +107,18 @@ on preOpenStack
    Mk.AddNew
    put the long id of card "Maker" of me into sC
    go card "Maker"
+   -- s1-21: the console waits for F4, whatever the window was saved with
+   if there is a field "MkConIn" of sC then
+      hide field "MkConOut" of sC
+      hide field "MkConIn" of sC
+      hide button "MkConClose" of sC
+   end if
    Mk.Tab "Menu"
    Mk.New
 end preOpenStack
 
 on closeStack
+   Mk.DropOverlay
    Mk.NoGame
    -- the library as a game wants it: scripts run, no hidden script stack left (s1-14)
    try
@@ -342,6 +351,8 @@ command Mk.AddNew
    if "script" is not among the items of the uMakerParts of me then Mk.AddScript
    if "scriptadd" is not among the items of the uMakerParts of me then Mk.AddScriptAdd
    if "frame" is not among the items of the uMakerParts of me then Mk.AddFrame
+   if "overlay" is not among the items of the uMakerParts of me then Mk.AddOverlay
+   if "console" is not among the items of the uMakerParts of me then Mk.AddConsole
    -- the About words are the script's, not the layout: always this script's own
    if there is a field "AboutText" of card "About" of me then
       if the text of field "AboutText" of card "About" of me is not Mk.AboutWords() then set the text of field "AboutText" of card "About" of me to Mk.AboutWords()
@@ -639,6 +650,91 @@ command Mk.AddScrollBar
 end Mk.AddScrollBar
 
 -- s1-16: the frame (title, hint, boxes), on the free row under Scroll bar
+-- s1-21: the Overlay tab's buttons (under the note) and how it works, below them
+command Mk.AddOverlay
+   local tWas, tG
+   put the long id of card "Maker" of me into tG
+   if there is a group "Overlay_Properties_Group" of tG then
+      set the defaultStack to the short name of me
+      lock screen
+      put the lockMessages into tWas
+      set the lockMessages to true
+      put the long id of group "Overlay_Properties_Group" of tG into tG
+      Mk.Template "button"
+      create button "OverlayLoad" in tG
+      set the rect of button "OverlayLoad" of tG to 14, 150, 200, 176
+      set the label of button "OverlayLoad" of tG to "Load overlay..."
+      set the toolTip of button "OverlayLoad" of tG to "A menu file, shown over the game and under the menu (File > Load... > Overlay)"
+      Mk.Template "button"
+      create button "OverlayNone" in tG
+      set the rect of button "OverlayNone" of tG to 210, 150, 397, 176
+      set the label of button "OverlayNone" of tG to "No overlay"
+      set the toolTip of button "OverlayNone" of tG to "Takes the overlay away"
+      Mk.Template "button"
+      create button "OverlayConsole" in tG
+      set the rect of button "OverlayConsole" of tG to 14, 186, 200, 212
+      set the label of button "OverlayConsole" of tG to "Console  (F4)"
+      set the toolTip of button "OverlayConsole" of tG to "The developer console over the picture: its lines run in the game under the menu"
+      reset the templateButton
+      set the lockMessages to tWas
+      unlock screen
+   end if
+   Mk.PartDone "overlay"
+end Mk.AddOverlay
+
+-- s1-21: the console, over the picture's lower left, hidden until F4 (the Game Player's colours, on the templates first)
+command Mk.AddConsole
+   local tWas, tC, tR
+   put the long id of card "Maker" of me into tC
+   set the defaultStack to the short name of me
+   lock screen
+   put the lockMessages into tWas
+   set the lockMessages to true
+   put kPictL + 8 into tR
+   reset the templateField
+   set the opaque of the templateField to true
+   set the backgroundColor of the templateField to "8,20,12"
+   set the foregroundColor of the templateField to "124,255,124"
+   set the textColor of the templateField to "124,255,124"
+   set the borderColor of the templateField to "40,90,55"
+   set the showBorder of the templateField to true
+   set the threeD of the templateField to false
+   set the showFocusBorder of the templateField to false
+   set the textFont of the templateField to "Courier New"
+   set the textSize of the templateField to 11
+   set the visible of the templateField to false
+   create field "MkConOut" in tC
+   set the rect of field "MkConOut" of tC to tR, kPictT + kPictH - 162, tR + 520, kPictT + kPictH - 32
+   set the lockText of field "MkConOut" of tC to true
+   set the traversalOn of field "MkConOut" of tC to false
+   set the vScrollbar of field "MkConOut" of tC to true
+   set the backgroundColor of the templateField to "10,26,14"
+   set the textSize of the templateField to 12
+   create field "MkConIn" in tC
+   set the rect of field "MkConIn" of tC to tR, kPictT + kPictH - 30, tR + 520, kPictT + kPictH - 8
+   set the dontWrap of field "MkConIn" of tC to true
+   reset the templateField
+   reset the templateButton
+   set the style of the templateButton to "rectangle"
+   set the opaque of the templateButton to true
+   set the showBorder of the templateButton to false
+   set the backgroundColor of the templateButton to "40,90,55"
+   set the foregroundColor of the templateButton to "200,255,200"
+   set the textColor of the templateButton to "200,255,200"
+   set the traversalOn of the templateButton to false
+   set the visible of the templateButton to false
+   create button "MkConClose" in tC
+   set the rect of button "MkConClose" of tC to tR + 500, kPictT + kPictH - 181, tR + 520, kPictT + kPictH - 163
+   set the label of button "MkConClose" of tC to "X"
+   set the textStyle of button "MkConClose" of tC to "bold"
+   set the textSize of button "MkConClose" of tC to 11
+   set the toolTip of button "MkConClose" of tC to "Close the console (F4)"
+   reset the templateButton
+   set the lockMessages to tWas
+   unlock screen
+   Mk.PartDone "console"
+end Mk.AddConsole
+
 command Mk.AddFrame
    local tWas, tG
    put the long id of card "Maker" of me into tG
@@ -1243,6 +1339,7 @@ command Mk.Tab pTab
       Mk.ScriptList
       Mk.ScriptSays
    end if
+   if pTab is "Overlay" then Mk.ShowOverlayTab
    set the lockMessages to tWas
    unlock screen
 end Mk.Tab
@@ -1713,6 +1810,8 @@ command Mk.Show
    Mk.ShowFade
    Mk.ShowLine
    Mk.ShowStatus
+   Mk.OverlayLayer
+   Mk.ConsoleOnTop
    unlock screen
 end Mk.Show
 
@@ -2031,6 +2130,9 @@ function Mk.DoesText pLine
    if Mk.PartOf(pLine, "each") is not empty and Mk.Choice("page", tDo) is not empty then return "The game is told" && quote & tDo & quote && "and the name"
    if Mk.Choice("page", tDo) is not empty then return item 5 of tChoice & "." && Mk.PageSays(pLine)
    switch item 4 of tChoice
+      case "console"
+         if Mk.PartOf(pLine, "runs") is empty then return "A console line, but none is written yet: pick Does > Console line again"
+         return "Runs" && quote & Mk.PartOf(pLine, "runs") & quote && "in the console (F4), in the game under it"
       case "player"
          return item 5 of tChoice & Mk.AskNote(pLine, tDo)
       case "game"
@@ -2301,7 +2403,17 @@ command Mk.PartPicked pPart, pItem
       end repeat
    end if
    Mk.SetPart pPart, tValue
+   -- s1-21: a console line is written at once (a dialog: Mk.AskRuns)
+   if pPart is "do" and tValue is "console line" then send "Mk.AskRuns" to me in 0 milliseconds
 end Mk.PartPicked
+
+-- the one dialog of a console line: what it runs
+command Mk.AskRuns
+   if not Mk.IsItem(sLine) then exit Mk.AskRuns
+   ask "The console line this item runs (as typed after F4):" with Mk.PartOf(sLine, "runs")
+   if the result is "Cancel" then exit Mk.AskRuns
+   Mk.SetPart "runs", it
+end Mk.AskRuns
 
 -------------------------------------------------------------------- the page of Screen, Sound, Controls (the owner, 14 Dec)
 
@@ -2616,6 +2728,8 @@ on mouseUp pButton
    put 1 into tBy
    if the shiftKey is down then put 10 into tBy
    if sC is empty then pass mouseUp
+   -- s1-21, the owner: the game first, then the overlay or the menu (none while the console shows)
+   if the short name of this card of me is "Maker" then Mk.GameClick the mouseH, the mouseV, pButton
    if the visible of field "FontList" of sC and tName is not "FontList" then
       Mk.ShowFonts false
       if tName is "FontMore" then exit mouseUp
@@ -2723,8 +2837,22 @@ on mouseUp pButton
       case "AboutBack"
          go card "Maker"
          break
+      case "OverlayLoad"
+         Mk.FilePick "Load...|Overlay"
+         break
+      case "OverlayNone"
+         Mk.DropOverlay
+         break
+      case "OverlayConsole"
+      case "MkConClose"
+         Mk.Console
+         break
       default
-         if Screens.MenuMouseLine(the long id of the target) > 0 then
+         if Mk.OverlayLine(Mk.OverlayTarget(the long id of the target)) > 0 then
+            send "Mk.OverlayClick" && Mk.OverlayLine(Mk.OverlayTarget(the long id of the target)) to me in 0 milliseconds
+         else if Mk.InOverlay(the long id of the target) then
+            focus on nothing
+         else if Screens.MenuMouseLine(the long id of the target) > 0 then
             -- the arrow keys go to the picture from here on. A moment later: leaving a box can make the picture anew, and
             -- this click's own button with it (a picture counts with "picture mouseover on")
             send "Mk.PictureClick" && Screens.MenuMouseLine(the long id of the target) to me in 0 milliseconds
@@ -2774,7 +2902,9 @@ on mouseDown pButton
 end mouseDown
 
 on mouseEnter
-   if sC is not empty and the short name of the target begins with "ScreensMenu" then
+   if sC is not empty and Mk.InOverlay(the long id of the target) then
+      dispatch "Screens.MenuHover" to stack "MkOverlay" with the long id of the target
+   else if sC is not empty and the short name of the target begins with "ScreensMenu" then
       Screens.MenuHover the long id of the target
    end if
    pass mouseEnter
@@ -2938,6 +3068,14 @@ end escapeKey
 
 -- with a game loaded the engine is in the message path: its Escape would end the game, its Caps Lock turn its view with the mouse
 on rawKeyDown pKey
+   -- s1-21: the console line has the keys; Escape gives them back
+   if Mk.ConsoleTyping() then
+      if pKey is 65307 then
+         focus on nothing
+         exit rawKeyDown
+      end if
+      pass rawKeyDown
+   end if
    -- s1-15: a name is typed in the picture: every key is the name's (also while a box of the Maker has the keyboard)
    if Screens.MenuTyping() > 0 and sC is not empty and the short name of this card of me is "Maker" and Mk.TabNow() is not "Script" then
       get Screens.MenuKey(pKey)
@@ -3164,10 +3302,14 @@ command Mk.NoGame pLeft
    Mk.DropGame
    if pLeft is true and there is a card "Maker" of me then
       if there is a group "MkGame" of card "Maker" of me then delete group "MkGame" of card "Maker" of me
+      -- s1-21: an overlay saved with this window goes too (its copy of the library is gone)
+      if there is a group "ScreensOverlay" of card "Maker" of me then delete group "ScreensOverlay" of card "Maker" of me
    end if
    if sLibsBefore is empty then exit Mk.NoGame
    repeat for each line tLib in the stacksInUse
       if tLib is among the lines of sLibsBefore then next repeat
+      -- s1-21: the console's (F4), even when started after a game
+      if tLib is among the items of "LibConsole,LibSuggest" then next repeat
       try
          stop using stack tLib
       catch tErr
@@ -3207,6 +3349,337 @@ command Mk.GameSays pWhat, pValue, pMore
    end switch
    Mk.ShowStatus
 end Mk.GameSays
+
+-------------------------------------------------------------------- overlays (s1-21; decided with the owner, 20 Dec)
+-- An overlay is a menu file, drawn see-through over the game and under the menu. A second copy of lib_screens draws it,
+-- in the hidden stack "MkOverlay" (its group "ScreensOverlay"), so it has everything a menu has: fonts, glows, pictures,
+-- the lit line. An item whose Does is "Console line" ("do: console line" and "runs: <the line>" in the file) runs that line in
+-- the developer console, as if typed there: in the game under it (game_under's Under.DoHere), else in this window.
+-- THE MOUSE (the owner): the game first. A click on the picture is the game's (its Game.OnClick) and then also the
+-- overlay's or the menu's under it. While the console shows, the game gets no click.
+-- F4 (as in the Game Player): the console, in the picture's lower left. Escape there gives the keys back.
+
+local sOver, sOverFile                  -- the overlay (a menu, as lib_screens reads it) and its file
+local sConLoaded, sConWhy               -- lib_console started; why there is none
+local sConAttached                      -- the console line is lib_console's in this session (its properties are saved with the window)
+
+-- the second copy of the library. Empty, or why not
+function Mk.OverlayLib
+   local tLib, tText, tWas, tWhy
+   if there is a stack "MkOverlay" then return empty
+   put Mk.Folder() into tLib
+   set the itemDelimiter to "/"
+   put item 1 to -2 of tLib & "/default/lib_screens.livecodescript" into tLib
+   put Mk.ReadText(tLib) into tText
+   if tText is empty then return "Not found:" && tLib
+   if word 1 of line 1 of tText is "script" then delete line 1 of tText
+   put the lockMessages into tWas
+   set the lockMessages to true
+   create invisible stack "MkOverlay"
+   set the destroyStack of stack "MkOverlay" to true
+   set the lockMessages to tWas
+   set the defaultStack to the short name of me
+   set the script of stack "MkOverlay" to tText
+   put the result into tWhy
+   if tWhy is not empty then
+      Mk.DropOverlayLib
+      return "the overlay's copy of lib_screens has a mistake:" && line 1 of tWhy
+   end if
+   dispatch "Screens.SetHome" to stack "MkOverlay" with tLib
+   dispatch "Screens.SetLayer" to stack "MkOverlay" with "ScreensOverlay"
+   dispatch "Screens.MenuScriptsRun" to stack "MkOverlay" with false
+   dispatch "Screens.SettingsLive" to stack "MkOverlay" with false
+   return empty
+end Mk.OverlayLib
+
+command Mk.DropOverlayLib
+   local tWas
+   if there is not a stack "MkOverlay" then exit Mk.DropOverlayLib
+   put the lockMessages into tWas
+   set the lockMessages to true
+   delete stack "MkOverlay"
+   set the lockMessages to tWas
+end Mk.DropOverlayLib
+
+-- a menu file as the overlay. Empty, or why not
+function Mk.LoadOverlay pFile
+   local tMenu, tWhy, tName
+   put Screens.LoadMenu(pFile) into tMenu
+   if tMenu["error"] is not empty then return tMenu["error"]
+   delete variable tMenu["notes"]
+   put Mk.OverlayLib() into tWhy
+   if tWhy is not empty then return tWhy
+   set the itemDelimiter to "/"
+   put item -1 of pFile into tName
+   set the itemDelimiter to "."
+   if the number of items of tName > 1 then delete the last item of tName
+   put tName into tMenu["name"]
+   -- see-through: an overlay never veils the game (the menu's Fade does that)
+   put 0 into tMenu["fade"]
+   put tMenu into sOver
+   put pFile into sOverFile
+   Mk.ShowOverlay
+   put "Overlay:" && tName & "." && Mk.OverlaySays() into sSay
+   Mk.ShowOverlayTab
+   Mk.ShowStatus
+   return empty
+end Mk.LoadOverlay
+
+command Mk.DropOverlay
+   if there is a stack "MkOverlay" and sC is not empty and exists(sC) then
+      dispatch "Screens.ClearMenu" to stack "MkOverlay" with sC
+   end if
+   Mk.DropOverlayLib
+   if sOverFile is not empty then put "No overlay" into sSay
+   put empty into sOver
+   put empty into sOverFile
+   if sC is not empty and exists(sC) then
+      Mk.ShowOverlayTab
+      Mk.ShowStatus
+   end if
+end Mk.DropOverlay
+
+function Mk.OverlayFile
+   return sOverFile
+end Mk.OverlayFile
+
+-- how many of its items run a console line, in words
+function Mk.OverlaySays
+   local tN, i
+   put 0 into tN
+   repeat with i = 1 to the number of elements of sOver["items"]
+      if Screens.ItemPart(sOver["items"][i], "do") is "console line" and Screens.ItemPart(sOver["items"][i], "runs") is not empty then add 1 to tN
+   end repeat
+   if tN is 0 then return "No item runs a console line: it only shows"
+   if tN is 1 then return "1 item runs a console line"
+   return tN && "items run a console line"
+end Mk.OverlaySays
+
+-- drawn again (a new picture size, a game's new background); always under the menu
+command Mk.ShowOverlay
+   if sOver is empty or there is not a stack "MkOverlay" or sC is empty then exit Mk.ShowOverlay
+   lock screen
+   dispatch "Screens.MenuHost" to stack "MkOverlay" with the long id of me, "Mk.OverlayPicked", "Mk.Has", "Mk.ListOf"
+   dispatch "Screens.MenuPictures" to stack "MkOverlay" with Mk.PictureFolder()
+   dispatch "Screens.BuildMenu" to stack "MkOverlay" with sOver, sC, the rect of graphic "Picture" of sC, Mk.Back()
+   Mk.OverlayLayer
+   unlock screen
+end Mk.ShowOverlay
+
+command Mk.OverlayLayer
+   if sC is empty or there is not a group "ScreensOverlay" of sC then exit Mk.OverlayLayer
+   if there is not a group "ScreensMenu" of sC then exit Mk.OverlayLayer
+   if the layer of group "ScreensOverlay" of sC > the layer of group "ScreensMenu" of sC then
+      set the layer of group "ScreensOverlay" of sC to the layer of group "ScreensMenu" of sC
+   end if
+end Mk.OverlayLayer
+
+-- a control of the overlay's group
+function Mk.InOverlay pControl
+   local tG
+   if sC is empty or there is not a group "ScreensOverlay" of sC or pControl is empty then return false
+   put the long id of group "ScreensOverlay" of sC into tG
+   return pControl is tG or (" of " & tG) is in pControl
+end Mk.InOverlay
+
+-- the control clicked, or, when it is the menu's veil (Fade) or the picture, the overlay's control under the mouse there
+function Mk.OverlayTarget pControl, pX, pY
+   local tName
+   if there is not a stack "MkOverlay" or Mk.InOverlay(pControl) then return pControl
+   put the short name of pControl into tName
+   if tName is among the items of "Picture,ScreensVeil" or tName begins with "UG_" then
+      if pX is empty then put the mouseH into pX
+      if pY is empty then put the mouseV into pY
+      dispatch function "Screens.MenuControlAt" to stack "MkOverlay" with pX, pY
+      if the result is not empty then return the result
+   end if
+   return pControl
+end Mk.OverlayTarget
+
+-- the overlay's line under that control, 0: none
+function Mk.OverlayLine pControl
+   if not Mk.InOverlay(pControl) then return 0
+   dispatch function "Screens.MenuMouseLine" to stack "MkOverlay" with pControl
+   if the result is an integer then return the result
+   return 0
+end Mk.OverlayLine
+
+command Mk.OverlayClick pLine
+   if there is not a stack "MkOverlay" then exit Mk.OverlayClick
+   dispatch "Screens.PickMenu" to stack "MkOverlay" with pLine
+end Mk.OverlayClick
+
+-- the overlay's copy of the library tells us of a pick (as Mk.PicturePicked for the menu)
+command Mk.OverlayPicked pLine, pId, pDo, pName
+   local tRuns, tAnswer
+   put Screens.ItemPart(sOver["items"][pLine], "runs") into tRuns
+   if pDo is "console line" and tRuns is not empty then
+      put Mk.ConsoleRun(tRuns) into tAnswer
+      put "Overlay" && quote & sOver["items"][pLine]["label"] & quote & ":" && tRuns && "->" && line 1 of tAnswer into sSay
+   else
+      put "Overlay" && quote & sOver["items"][pLine]["label"] & quote && "picked: only a console line does something here" into sSay
+   end if
+   Mk.ShowStatus
+end Mk.OverlayPicked
+
+-- the game first (the owner): a click on the picture, in the picture's own place (as the game's window, 0,0 its corner)
+command Mk.GameClick pX, pY, pButton
+   if sGame is empty or there is not a stack "MkGame" or Mk.ConsoleShown() then exit Mk.GameClick
+   if not ((pX & comma & pY) is within the rect of graphic "Picture" of sC) then exit Mk.GameClick
+   dispatch "Under.Click" to stack "MkGame" with pX - item 1 of the rect of graphic "Picture" of sC, pY - item 2 of the rect of graphic "Picture" of sC, pButton
+end Mk.GameClick
+
+-- the Overlay tab: what is loaded, and what to do
+command Mk.ShowOverlayTab
+   local tText
+   if sC is empty or there is not a field "OverlayNote" of sC then exit Mk.ShowOverlayTab
+   if sOverFile is empty then
+      put "No overlay. An overlay is a menu file, shown over the game and under the menu. An item whose Does is Console line runs its line (F4)." into tText
+   else
+      set the itemDelimiter to "/"
+      put "Overlay:" && item -1 of sOverFile & return & Mk.OverlaySays() & "." into tText
+   end if
+   set the text of field "OverlayNote" of sC to tText
+   set the toolTip of field "OverlayNote" of sC to "The mouse: the game first, then the overlay or the menu. While the console shows (F4) the game gets no click."
+   if there is a button "OverlayNone" of sC then set the enabled of button "OverlayNone" of sC to sOverFile is not empty
+end Mk.ShowOverlayTab
+
+-------------------------------------------------------------------- the console (F4, s1-21)
+
+-- lib_console from LIB_ig3d. Empty, or why not
+function Mk.ConsoleLoad
+   local tLib, tErr
+   if sConLoaded is true and "LibConsole" is among the lines of the stacksInUse and "LibSuggest" is among the lines of the stacksInUse then return sConWhy
+   put true into sConLoaded
+   put empty into sConWhy
+   if not ("LibConsole" is among the lines of the stacksInUse) then
+      put Mk.Projects() & "/LIB_ig3d/livecode/lib_console.livecodescript" into tLib
+      if there is not a file tLib then
+         put "No console here:" && tLib && "is not there" into sConWhy
+         return sConWhy
+      end if
+      try
+         start using stack tLib
+      catch tErr
+         put "No console:" && line 1 of tErr into sConWhy
+         return sConWhy
+      end try
+   end if
+   try
+      -- its word list: Con.Load starts it only the first time
+      if not ("LibSuggest" is among the lines of the stacksInUse) and there is a file (Con.Folder() & "/lib_suggest.livecodescript") then start using stack (Con.Folder() & "/lib_suggest.livecodescript")
+      Con.Load
+      if the result is not empty then put "Console:" && the result into sConWhy
+   catch tErr
+      put "No console:" && line 1 of tErr into sConWhy
+   end try
+   return sConWhy
+end Mk.ConsoleLoad
+
+-- over the menu, which is made anew at every change
+command Mk.ConsoleOnTop
+   local tName
+   if not Mk.ConsoleShown() then exit Mk.ConsoleOnTop
+   repeat for each item tName in "MkConOut,MkConIn"
+      set the layer of field tName of sC to top
+   end repeat
+   set the layer of button "MkConClose" of sC to top
+end Mk.ConsoleOnTop
+
+function Mk.ConsoleShown
+   if sC is empty or there is not a field "MkConIn" of sC then return false
+   return the visible of field "MkConIn" of sC
+end Mk.ConsoleShown
+
+function Mk.ConsoleTyping
+   local tErr
+   if sConLoaded is not true or sConWhy is not empty then return false
+   try
+      return Con.Typing()
+   catch tErr
+      return false
+   end try
+end Mk.ConsoleTyping
+
+-- pShow empty: shown / hidden
+command Mk.Console pShow
+   local tWhy, tErr
+   if sC is empty or there is not a field "MkConIn" of sC then exit Mk.Console
+   if pShow is empty then put not Mk.ConsoleShown() into pShow
+   if pShow then Mk.ConsoleAttach
+   lock screen
+   set the visible of field "MkConOut" of sC to pShow
+   set the visible of field "MkConIn" of sC to pShow
+   set the visible of button "MkConClose" of sC to pShow
+   Mk.ConsoleOnTop
+   unlock screen
+   try
+      if pShow then
+         focus on field "MkConIn" of sC
+         select after char (the number of chars of the text of field "MkConIn" of sC) of field "MkConIn" of sC
+      else
+         focus on nothing
+      end if
+   catch tErr
+   end try
+end Mk.Console
+
+command Mk.ConsoleAttach
+   if Mk.ConsoleLoad() is not empty then
+      set the text of field "MkConOut" of sC to sConWhy
+      set the lockText of field "MkConIn" of sC to true
+      exit Mk.ConsoleAttach
+   end if
+   if sConAttached is not true then
+      put true into sConAttached
+      Con.Attach the long id of field "MkConIn" of sC, the long id of field "MkConOut" of sC, the long id of me
+      set the cConHint of field "MkConIn" of sC to "the engine's calls work while a game is loaded (File > Load... > Game)"
+      set the text of field "MkConOut" of sC to "Console (F4 hides it). Type Entity. and press Tab; Return runs the line; help lists the groups." & return & \
+            "With a game loaded the lines run in it. Escape gives the keys back."
+   end if
+end Mk.ConsoleAttach
+
+-- one line, as if typed (an overlay item's): it shows in the console's answers. The answer
+function Mk.ConsoleRun pLine
+   local tIn, tAnswer
+   if sC is empty or there is not a field "MkConIn" of sC then return "no console in this window"
+   Mk.ConsoleAttach
+   if sConWhy is not empty then return sConWhy
+   put the long id of field "MkConIn" of sC into tIn
+   Con.Say tIn, "> " & pLine
+   put Con.Do(tIn, pLine) into tAnswer
+   if tAnswer is not empty then Con.Say tIn, tAnswer
+   return tAnswer
+end Mk.ConsoleRun
+
+-- a console line runs here: with a game loaded, in its hidden stack (its card, its engine); else in this window
+on Con.DoHere pGlobals, pCode, pIsValue
+   local tAnswer
+   if sGame is not empty and there is a stack "MkGame" then
+      -- a line with a mistake leaves the game's stack the default (no catch: lib_console says the mistake): set back soon
+      send "Mk.DefaultBack" to me in 0 milliseconds
+      dispatch function "Under.DoHere" to stack "MkGame" with pGlobals, pCode, pIsValue
+      return the result
+   end if
+   if pIsValue then
+      do pGlobals & cr & "put (" & pCode & ") into tAnswer"
+      return tAnswer
+   end if
+   do pGlobals & cr & pCode
+   return the result
+end Con.DoHere
+
+command Mk.DefaultBack
+   set the defaultStack to the short name of me
+end Mk.DefaultBack
+
+on functionKey pKey
+   if pKey is 4 and sC is not empty and the short name of this card of me is "Maker" then
+      Mk.Console
+      exit functionKey
+   end if
+   pass functionKey
+end functionKey
 
 -------------------------------------------------------------------- menus and dialogs
 
@@ -3383,8 +3856,9 @@ command Mk.FilePick pItem
          break
       case "Load...|Overlay"
          Mk.Tab "Overlay"
-         put "Overlays come in a later step" into sSay
-         Mk.ShowStatus
+         answer file "Load a menu file as the overlay:" with Mk.StartFolder()
+         if it is empty then break
+         put Mk.LoadOverlay(it) into tWhy
          break
       case "Load...|Menu"
          if not Mk.MayLeave() then break

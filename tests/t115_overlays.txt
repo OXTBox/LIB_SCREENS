@@ -1,0 +1,164 @@
+-- LIB_SCREENS (20 Dec 2026, s1-21): overlays in the Menu Screen Maker. Decided with the owner: an overlay is a menu file, shown
+-- over the game and under the menu; its items can run console lines (F4); the mouse: the game first, unless the console shows.
+-- Run: python3 -I ~/projects/OXT-BEYOND/tests/oxt_headless.py --engine both ~/projects/LIB_SCREENS/tests/t115_overlays.txt
+local tP, tS, tC, tOut, tErr, tG, tV, tOv, tMn, tLine, tR, tN, i
+global gNoMouse
+put $HOME & "/projects/LIB_SCREENS/" into tP
+put tP & "tests/_out_t115" into tOut
+if there is not a folder tOut then create folder tOut
+try
+   go invisible stack (tP & "menu_maker/Menu_Screen_Maker.livecode")
+   put "Menu_Screen_Maker" into tS
+   set the defaultStack to tS
+   put the long id of card "Maker" of stack tS into tC
+   ---------------------------------------------------------------- the window's new parts
+   put ck("the Overlay tab's buttons", (there is a button "OverlayLoad" of tC) & (there is a button "OverlayNone" of tC) & (there is a button "OverlayConsole" of tC), "truetruetrue") & return after tLog
+   put ck("the console, hidden", (there is a field "MkConIn" of tC) & (the visible of field "MkConIn" of tC) & (the visible of field "MkConOut" of tC), "truefalsefalse") & return after tLog
+   put T115.F2("Mk.Choice", "action", "console line") into tR
+   put ck("Console line among the actions", tR contains "Console line", true) & return after tLog
+   put "INFO choice: " & tR & return after tLog
+   dispatch "Mk.Tab" to stack tS with "Overlay"
+   put ck("the Overlay tab says there is none", field "OverlayNote" of tC begins with "No overlay", true) & return after tLog
+   put ck("the mouse rule in its tip", the toolTip of field "OverlayNote" of tC contains "the game first", true) & return after tLog
+   ---------------------------------------------------------------- an overlay, no game
+   put ck("a menu file loads as the overlay", T115.F("Mk.LoadOverlay", tP & "tests/fixtures/Overlay_example.txt"), empty) & return after tLog
+   put ck("its own copy of the library", there is a stack "MkOverlay", true) & return after tLog
+   put ck("its group", there is a group "ScreensOverlay" of tC, true) & return after tLog
+   put the long id of group "ScreensOverlay" of tC into tOv
+   put the long id of group "ScreensMenu" of tC into tMn
+   put ck("over the picture, under the menu", the layer of graphic "Picture" of tC < the layer of tOv and the layer of tOv < the layer of tMn, true) & return after tLog
+   put ck("inside the picture", (item 1 of the rect of tOv >= item 1 of the rect of graphic "Picture" of tC) and (item 2 of the rect of tOv >= item 2 of the rect of graphic "Picture" of tC), true) & return after tLog
+   put ck("the Overlay tab names it", field "OverlayNote" of tC contains "Overlay_example.txt" and field "OverlayNote" of tC contains "2 items run a console line", true) & return after tLog
+   put ck("the status line too", field "Status" of tC contains "Overlay: Overlay_example", true) & return after tLog
+   -- a change to the menu draws the menu anew: the overlay stays under it
+   send "mouseUp 1" to button "On_Glow" of tC
+   put ck("the menu made anew is still on top", the layer of group "ScreensOverlay" of tC < the layer of group "ScreensMenu" of tC, true) & return after tLog
+   send "mouseUp 1" to button "On_Glow" of tC
+   ---------------------------------------------------------------- an item runs its line
+   dispatch "Mk.OverlayPicked" to stack tS with 1, "score", "console line", empty
+   put ck("its line ran: the answer in the status line", field "Status" of tC contains "put 6 * 7 -> 42", true) & return after tLog
+   put ck("and in the console's answers", field "MkConOut" of tC contains "> put 6 * 7" and field "MkConOut" of tC contains "42", true) & return after tLog
+   dispatch "Mk.OverlayPicked" to stack tS with 3, "words", empty, empty
+   put ck("an item that runs nothing: said", field "Status" of tC contains "only a console line does something", true) & return after tLog
+   -- the real way: a click on its words
+   put 0 into tN
+   repeat with i = 1 to the number of controls of tOv
+      dispatch function "Screens.MenuMouseLine" to stack "MkOverlay" with the long id of control i of tOv
+      if the result is 2 then
+         put the long id of control i of tOv into tV
+         exit repeat
+      end if
+   end repeat
+   put ck("its second line has a control", tV is not empty, true) & return after tLog
+   put ck("the Maker finds the overlay's line from it", T115.F("Mk.OverlayLine", tV), 2) & return after tLog
+   put ck("and the menu does not take it", Screens.MenuMouseLine(tV), 0) & return after tLog
+   send "mouseUp 1" to tV
+   wait 200 milliseconds with messages
+   put ck("a click on it: its line ran here (no game)", field "Status" of tC contains "WHERE AM I" and field "Status" of tC contains "-> Maker", true) & return after tLog
+   put "INFO " & field "Status" of tC & return after tLog
+   ---------------------------------------------------------------- F4
+   send "functionKey 4" to tC
+   put ck("F4 shows the console", (the visible of field "MkConIn" of tC) & (the visible of field "MkConOut" of tC), "truetrue") & return after tLog
+   put ck("over the menu", the layer of field "MkConIn" of tC > the layer of group "ScreensMenu" of tC, true) & return after tLog
+   put "put 1 + 1" into field "MkConIn" of tC
+   send "returnInField" to field "MkConIn" of tC
+   put ck("a line typed runs", line -1 of field "MkConOut" of tC, "2") & return after tLog
+   send "functionKey 4" to tC
+   put ck("F4 again hides it", the visible of field "MkConIn" of tC, false) & return after tLog
+   ---------------------------------------------------------------- with a game: the lines run in it, the clicks are its first
+   put ck("DotMaze loads under them", T115.F2("Mk.LoadGame", "DotMaze", empty), empty) & return after tLog
+   wait 1500 milliseconds with messages
+   put ck("the game under the overlay", the layer of group "MkGame" of tC < the layer of group "ScreensOverlay" of tC, true) & return after tLog
+   dispatch "Mk.OverlayPicked" to stack tS with 2, "where", "console line", empty
+   put ck("the line ran in the game's card", field "Status" of tC contains "-> Play.DotMaze", true) & return after tLog
+   put "INFO " & field "Status" of tC & return after tLog
+   -- a spy in front counts the game's clicks (its own handler still runs)
+   create invisible stack "T115Spy"
+   create button "Spy" in card 1 of stack "T115Spy"
+   set the script of button "Spy" of card 1 of stack "T115Spy" to "on Game.OnClick pX, pY, pB" & cr & "global gT115Clicks, gT115At" & cr & \
+         "add 1 to gT115Clicks" & cr & "put pX & comma & pY into gT115At" & cr & "pass Game.OnClick" & cr & "end Game.OnClick"
+   set the defaultStack to tS
+   insert script of button "Spy" of card 1 of stack "T115Spy" into front
+   dispatch "Mk.GameClick" to stack tS with item 1 of the loc of graphic "Picture" of tC, item 2 of the loc of graphic "Picture" of tC, 1
+   put ck("a click on the picture: the game hears it first", T115.Clicks(), "1 at 450,300") & return after tLog
+   dispatch "Mk.GameClick" to stack tS with 5, 5, 1
+   put ck("a click outside the picture: not the game's", T115.Clicks(), "1 at 450,300") & return after tLog
+   dispatch "Mk.Console" to stack tS with true
+   dispatch "Mk.GameClick" to stack tS with item 1 of the loc of graphic "Picture" of tC, item 2 of the loc of graphic "Picture" of tC, 1
+   put ck("while the console shows: no click for the game", T115.Clicks(), "1 at 450,300") & return after tLog
+   put "put the short name of this card" into field "MkConIn" of tC
+   send "returnInField" to field "MkConIn" of tC
+   put ck("a typed line runs in the game", line -1 of field "MkConOut" of tC, "Play.DotMaze") & return after tLog
+   -- a line with a mistake: said, and this window is the default stack again
+   put "Entity.Nope 1" into field "MkConIn" of tC
+   send "returnInField" to field "MkConIn" of tC
+   wait 100 milliseconds with messages
+   put ck("a line with a mistake: said", line -1 of field "MkConOut" of tC is not empty and line -1 of field "MkConOut" of tC is not "ok", true) & return after tLog
+   put "INFO mistake: " & line -1 of field "MkConOut" of tC & return after tLog
+   put ck("and the default stack is the Maker's again", the short name of stack (the defaultStack), tS) & return after tLog
+   dispatch "Mk.Console" to stack tS with false
+   remove script of button "Spy" of card 1 of stack "T115Spy" from front
+   delete stack "T115Spy"
+   dispatch "Mk.PickGame" to stack tS with "(no game)"
+   put ck("no game: the console's libraries stay", ("LibConsole" is among the lines of the stacksInUse) & ("LibSuggest" is among the lines of the stacksInUse), "truetrue") & return after tLog
+   ---------------------------------------------------------------- a game first, the console after it
+   stop using stack "LibSuggest"
+   stop using stack "LibConsole"
+   put ck("another game", T115.F2("Mk.LoadGame", "DotMaze", empty), empty) & return after tLog
+   wait 500 milliseconds with messages
+   dispatch "Mk.Console" to stack tS with true
+   put "put 2 + 3" into field "MkConIn" of tC
+   send "returnInField" to field "MkConIn" of tC
+   put ck("the console started after the game works", line -1 of field "MkConOut" of tC, "5") & return after tLog
+   dispatch "Mk.Console" to stack tS with false
+   dispatch "Mk.PickGame" to stack tS with "(no game)"
+   put ck("and stays when the game goes", ("LibConsole" is among the lines of the stacksInUse) & ("LibSuggest" is among the lines of the stacksInUse), "truetrue") & return after tLog
+   ---------------------------------------------------------------- Fade: the menu's veil lies over the overlay, its clicks still reach it
+   dispatch "Mk.Fade" to stack tS with 50
+   put ck("the veil is there", there is a graphic "ScreensVeil" of group "ScreensMenu" of tC, true) & return after tLog
+   put the long id of graphic "ScreensVeil" of group "ScreensMenu" of tC into tR
+   put T115.F3("Mk.OverlayTarget", tR, item 1 of the loc of tV, item 2 of the loc of tV) into tN
+   put ck("a click on the veil over an overlay item is the item's", T115.F("Mk.OverlayLine", tN), 2) & return after tLog
+   put ck("the overlay has no veil of its own", there is a graphic "ScreensVeil" of group "ScreensOverlay" of tC, false) & return after tLog
+   dispatch "Mk.Fade" to stack tS with 0
+   ---------------------------------------------------------------- the item's Does
+   put ck("the overlay's file loads as a menu too", T115.F("Mk.LoadFile", tP & "tests/fixtures/Overlay_example.txt"), empty) & return after tLog
+   dispatch "Mk.GoLine" to stack tS with 1
+   put ck("Does says what it runs", T115.F("Mk.DoesText", 1), "Runs " & quote & "put 6 * 7" & quote & " in the console (F4), in the game under it") & return after tLog
+   dispatch "Mk.SetPart" to stack tS with "runs", "Entity.Count()"
+   put ck("a new line for it", T115.F2("Mk.PartOf", 1, "runs"), "Entity.Count()") & return after tLog
+   -- two spaces part a menu file's columns: in a line they become one (the file's rule, not ours to change)
+   dispatch "Mk.SetPart" to stack tS with "runs", "put " & quote & "a b" & quote & " & 1"
+   put ck("kept as written, quotes too", T115.F2("Mk.PartOf", 1, "runs"), "put " & quote & "a b" & quote & " & 1") & return after tLog
+   dispatch function "Mk.SaveFile" to stack tS with tOut & "/saved_overlay.txt"
+   put Screens.LoadMenu(tOut & "/saved_overlay.txt") into tR
+   put ck("saved and read again", Screens.ItemPart(tR["items"][1], "runs"), "put " & quote & "a b" & quote & " & 1") & return after tLog
+   ---------------------------------------------------------------- away again
+   dispatch "Mk.DropOverlay" to stack tS
+   put ck("No overlay: its group and its copy go", (there is a group "ScreensOverlay" of tC) & (there is a stack "MkOverlay"), "falsefalse") & return after tLog
+   put ck("the menu stays", there is a group "ScreensMenu" of tC, true) & return after tLog
+   dispatch function "Mk.LoadOverlay" to stack tS with tP & "tests/fixtures/Overlay_example.txt"
+   dispatch "closeStackRequest" to stack tS
+   wait 100 milliseconds with messages
+   put ck("closed: the overlay went too", there is a stack "MkOverlay", false) & return after tLog
+catch tErr
+   put "FAIL threw: " & line 1 to 6 of tErr & return after tLog
+end try
+return tLog
+--HANDLERS--
+function T115.F pName, pParam
+   dispatch function pName to stack "Menu_Screen_Maker" with pParam
+   return the result
+end T115.F
+function T115.F2 pName, pParam, pMore
+   dispatch function pName to stack "Menu_Screen_Maker" with pParam, pMore
+   return the result
+end T115.F2
+function T115.F3 pName, pA, pB, pC
+   dispatch function pName to stack "Menu_Screen_Maker" with pA, pB, pC
+   return the result
+end T115.F3
+function T115.Clicks
+   global gT115Clicks, gT115At
+   return gT115Clicks && "at" && gT115At
+end T115.Clicks

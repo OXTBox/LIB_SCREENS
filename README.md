@@ -28,6 +28,12 @@ The picture is drawn by the library, with the call a game will use:
 
     put Screens.LoadMenu("<path>/Example.txt") into tMenu
     Screens.BuildMenu tMenu, the long id of this card      -- group "ScreensMenu"; Screens.ClearMenu takes it away
+
+Overlays (s1-21, 20 Dec): File > Load... > Overlay, or the Overlay tab, loads a menu file that shows over the game and under the
+menu. A second copy of the library draws it (hidden stack "MkOverlay", `Screens.SetLayer "ScreensOverlay"`, `Screens.SetHome`). An
+item with Does > Console line (`do: console line  runs: <a line>`) runs its line in the developer console. F4 shows the console;
+with a game loaded its lines run in the game. The mouse: the game first (its Game.OnClick), then the overlay or the menu; while the
+console shows, the game gets no click.
     Screens.MenuHost the long id of me, "MyGame.Picked", "MyGame.Has"     -- hears the item's line, id and action; is asked what is there
     get Screens.MenuKey("down")                            -- true: the key was for the menu
 
@@ -63,6 +69,6 @@ play, credits. A menu item opens one with `do: levels` and so on. What a game an
 Tabs: Game | Menu | Overlay, and in Menu Font | Vector. A new menu has **vector letters** (lines our script draws, the same on every computer; see
 `VECTOR_TEXT_PLAN.md`); Font uses a font of this computer, and falls back to vector letters when it is missing.
 
-Tests: `tests/t114_ready_screens.txt`, `tests/t99_lists_fill_themselves.txt`, `tests/t98_long_lists_scroll.txt`, `tests/t96_actions_grey.txt`, `tests/t97_player_menu_actions.txt`, `tests/t95_fade.txt`, `tests/t94_vector_letters.txt`, `tests/t90_menu_maker_library.txt`, `tests/t91_menu_maker.txt`, `tests/t92_maker_keeps_layout.py`, `tests/t93_game_under_menu.txt` (about 90 s an engine).
+Tests: `tests/t114_ready_screens.txt`, `tests/t99_lists_fill_themselves.txt`, `tests/t98_long_lists_scroll.txt`, `tests/t96_actions_grey.txt`, `tests/t97_player_menu_actions.txt`, `tests/t95_fade.txt`, `tests/t94_vector_letters.txt`, `tests/t90_menu_maker_library.txt`, `tests/t91_menu_maker.txt`, `tests/t92_maker_keeps_layout.py`, `tests/t93_game_under_menu.txt` (about 90 s an engine), `tests/t115_overlays.txt` (s1-21).
 
 License: GPL-3.0 (see LICENSE).
