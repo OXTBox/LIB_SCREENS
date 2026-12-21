@@ -273,7 +273,7 @@ The click rule by screen parts: LIB_GUI/NEXT.md. Overlay console lines may run i
 - The Maker's character list says "Character / Names Are / Managed By / Game Script / This Is A / Template" (the owner's words, 21 Dec).
 
 
-**s1-28, sparkles and snow, built 21 Dec on `overlay-effects` (waits for the owner's look):**
+**s1-28, sparkles and snow, built, MERGED + PUSHED 21 Dec:**
 - Two more lines of a menu file, so a menu and an overlay can both have them: `snow  235,245,255  amount 60  size 4` and
   `sparkles  255,240,160  amount 24  size 9  on words` ("on words": they twinkle on the words only). Over the game, under the words.
 - The Maker: Effects, under Frame: Snow, Sparkles, A few / Some / Many, Sparkles on the words only, the two colours, None.
