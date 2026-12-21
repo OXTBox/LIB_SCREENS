@@ -288,4 +288,13 @@ The click rule by screen parts: LIB_GUI/NEXT.md. Overlay console lines may run i
 - Two more things that slowed the mouse: the snow had a repaint of its own, up to 25 a second beside the game's 30 (now it moves inside the
   game's: Screens.FxStep, Mk.FxStep, Under.Draw); and mouseEnter waits when a game fills its 33 ms (now the lit line also follows the
   mouse at every step of the game: Mk.HoverAt). Test: tests/t118_snow_and_sparkles.txt, 56 checks, both engines.
-- Next, s1-30: the ship that aims at the mouse and shoots the clicked words. s1-31: overlays in the Game Player.
+
+**s1-30, the ship shoots the clicked words, built 21 Dec on `ship-shoots`, waits for the owner's look:**
+- A line of a menu file, `shots  on` (written only when on); the Maker: Effects > The ship shoots the words; a console line, `Screens.Effect "shots"`.
+- Rock Field is the first game. The mouse on the picture has the ship: it turns to the mouse, the recording's keys and clicks are left out, rocks
+  do not hurt it. A click on a word of the menu or the overlay: a shot flies there (0.1 to 0.3 s), the word bursts into its own lines (0.48 s), then
+  it is picked. A click beside the words: the game's ordinary shot.
+- The click stays the menu's (s1-27). The Maker asks the game (Mk.Shoot, Under.MenuShot, `Game.OnMenuShot`), the game answers `Menu.ShotLands`; after
+  0.9 s it is picked anyway. A game without the handlers, or standing still: picked at once.
+- lib_screens: Screens.ShotsOn, Screens.WordRect, Screens.BurstWord. The messages: LIB_ig3d/ENGINE_CONTRACT.md. Test: t119, both engines.
+- Next, s1-31: overlays in the Game Player.

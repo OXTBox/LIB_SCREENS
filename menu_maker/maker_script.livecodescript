@@ -35,6 +35,8 @@
 ##        else the overlay's, else the game (Mk.MouseGoesTo)
 ## EFFECTS under Frame (s1-28): snow, sparkles, over the game and under the words; saved with the menu, so an overlay made here
 ##        brings its own. In a console line (F4, an overlay's item): Screens.Effect "snow" (on / off), also "on", "off", 120 (how many)
+##        "The ship shoots the words" (s1-30, "shots on" in the file): the game's ship aims at the mouse, a clicked word is shot, bursts and
+##        is then picked (Mk.Shoot). A game must be able to (Game.OnMenuShot, LIB_ig3d/ENGINE_CONTRACT.md): Rock Field is the first
 ## SCRIPT the fourth tab (s1-14): the menu's script, written over the picture. Handlers are message.id, as a giant popup's items
 ##        would hear: menuPick.sound (picked; Does > My script), mouseEnter / mouseLeave.sound (lit / no longer), arrowKey.sound
 ##        (Left / Right while lit). The items on the left go to their handlers; Add a handler makes any of the four. Checked as it is typed (Check selects the mistake); saved beside
@@ -801,7 +803,7 @@ command Mk.AddEffects
       create button "Effects" in tG
       set the rect of button "Effects" of tG to 100, 570, 250, 594
       set the label of button "Effects" of tG to "None  v"
-      set the toolTip of button "Effects" of tG to "Snow or sparkles over the game, under the words. Saved with the menu; a menu shown as an overlay brings its own"
+      set the toolTip of button "Effects" of tG to "Snow or sparkles over the game, under the words; the game's ship shoots the clicked words. Saved with the menu; a menu shown as an overlay brings its own"
       reset the templateField
       reset the templateButton
       set the lockMessages to tWas
@@ -1619,6 +1621,7 @@ function Mk.EffectsMenu
       set the itemDelimiter to comma
    end repeat
    put return & "-" & return & Mk.Tick(Screens.FxPart(sMenu["sparkles"], "words")) & "Sparkles on the words only" after tOut
+   put return & Mk.Tick(sMenu["shots"] is "on") & "The ship shoots the words" after tOut
    put return & "-" & return & "Color of the snow..." & return & "Color of the sparkles..." & return & "-" & return & "None" after tOut
    return tOut
 end Mk.EffectsMenu
@@ -1655,6 +1658,14 @@ command Mk.EffectsPick pItem
          Mk.EffectPart "sparkles", "words", not Screens.FxPart(sMenu["sparkles"], "words")
          if not Mk.FxOn("sparkles") then Mk.EffectPart "sparkles", "on", true
          break
+      case "The ship shoots the words"
+         if sMenu["shots"] is "on" then
+            put "off" into sMenu["shots"]
+         else
+            put "on" into sMenu["shots"]
+            put Mk.ShotsWhy() into sSay
+         end if
+         break
       case "Color of the snow..."
       case "Color of the sparkles..."
          put char 1 to -4 of word -1 of pItem into tKind
@@ -1665,6 +1676,7 @@ command Mk.EffectsPick pItem
       case "None"
          Mk.EffectPart "snow", "on", false
          Mk.EffectPart "sparkles", "on", false
+         put "off" into sMenu["shots"]
          break
       default
          repeat for each item tRow in kFxHowMany
@@ -1694,10 +1706,13 @@ command Mk.EffectPart pKind, pPart, pValue
 end Mk.EffectPart
 
 function Mk.EffectsLabel
-   if Mk.FxOn("snow") and Mk.FxOn("sparkles") then return "Snow, sparkles  v"
-   if Mk.FxOn("snow") then return "Snow  v"
-   if Mk.FxOn("sparkles") then return "Sparkles  v"
-   return "None  v"
+   local tOut
+   if Mk.FxOn("snow") then put ", snow" after tOut
+   if Mk.FxOn("sparkles") then put ", sparkles" after tOut
+   if sMenu["shots"] is "on" then put ", shots" after tOut
+   if tOut is empty then return "None  v"
+   delete char 1 to 2 of tOut
+   return toUpper(char 1 of tOut) & char 2 to -1 of tOut & "  v"
 end Mk.EffectsLabel
 
 command Mk.Use pMenu, pFile
@@ -3036,7 +3051,7 @@ command Mk.PictureClick pLine
       end if
       Mk.ShowStatus
    end if
-   Screens.PickMenu pLine
+   if not Mk.Shoot("menu", pLine) then Screens.PickMenu pLine
 end Mk.PictureClick
 
 -- the menu's thin bar (s1-07): click or drag, that part of the list shows
@@ -3425,6 +3440,8 @@ function Mk.LoadGame pName, pKeysFile
       set the uGame of stack "MkGame" to pName
       -- a game that holds the pointer in the middle to look round can't have a live mouse here
       set the uGrabs of stack "MkGame" to ("Under.NoPointer globalLoc" is in tScript)
+      -- s1-30: a ship that aims at the mouse and shoots the clicked words
+      set the uShoots of stack "MkGame" to ("on Game.OnMenuShot" is in tScript)
       if pKeysFile is empty then put Mk.BestRun(pName) into pKeysFile
       if pKeysFile is not empty then
          dispatch function "Under.ReadKeys" to stack "MkGame" with pKeysFile
@@ -3527,6 +3544,7 @@ end Mk.GameSays
 -- also reads where the mouse is (Mk.GameMouse, s1-29).
 -- F4 (as in the Game Player): the console, in the picture's lower left. Escape there gives the keys back.
 
+local sShots, sShotN                    -- [id] "menu / overlay, line, its words": shots on their way (s1-30)
 local sHoverAt                          -- where the mouse was at the last look (Mk.HoverAt)
 local sMouseFor, sTestMouse             -- who the button now held was pressed on; a test's mouse
 local sOver, sOverFile                  -- the overlay (a menu, as lib_screens reads it) and its file
@@ -3685,8 +3703,90 @@ end Mk.OverlayLine
 
 command Mk.OverlayClick pLine
    if there is not a stack "MkOverlay" then exit Mk.OverlayClick
-   dispatch "Screens.PickMenu" to stack "MkOverlay" with pLine
+   if not Mk.Shoot("overlay", pLine) then dispatch "Screens.PickMenu" to stack "MkOverlay" with pLine
 end Mk.OverlayClick
+
+-------------------------------------------------------------------- the ship shoots the clicked words (s1-30; the owner, 20 Dec)
+-- A menu or overlay with "shots on", over a game that can: the game shoots at the word (its Game.OnMenuShot, through game_under), the
+-- word bursts when the shot is there, and only then it is picked. No game, another game, one standing still: picked at once.
+
+constant kShotWait = 900        -- no word from the game for so long (it ended, it stands still): picked anyway
+
+-- does the menu or the overlay ask for it (game_under asks before every step)
+function Mk.ShotsOn
+   if Screens.ShotsOn() then return true
+   if there is not a stack "MkOverlay" then return false
+   dispatch function "Screens.ShotsOn" to stack "MkOverlay"
+   return the result is true
+end Mk.ShotsOn
+
+-- why there would be no shot, for the status line; empty: there will be
+function Mk.ShotsWhy
+   if sGame is empty then return "The ship shoots the words over a game with a ship that can: pick RockField in the Game tab's list"
+   if there is a stack "MkGame" and the uShoots of stack "MkGame" is true then return empty
+   return sGame && "has no ship for that yet; RockField has"
+end Mk.ShotsWhy
+
+-- the menu's or the overlay's copy of the library answers
+function Mk.AskLayer pWhose, pFunction, pLine
+   if pWhose is "overlay" then
+      if there is not a stack "MkOverlay" then return empty
+      dispatch function pFunction to stack "MkOverlay" with pLine
+   else
+      dispatch function pFunction to me with pLine
+   end if
+   return the result
+end Mk.AskLayer
+
+function Mk.LineWords pWhose, pLine
+   local tG
+   put "ScreensMenu" into tG
+   if pWhose is "overlay" then put "ScreensOverlay" into tG
+   if there is not a group tG of sC or there is not a button ("ScreensMenu_" & pLine) of group tG of sC then return empty
+   return the label of button ("ScreensMenu_" & pLine) of group tG of sC
+end Mk.LineWords
+
+-- true: a shot is on its way to that line's word, the pick comes when it is there
+function Mk.Shoot pWhose, pLine
+   local tR, tPic, tId
+   if sGame is empty or there is not a stack "MkGame" or not Mk.ShotsOn() then return false
+   if Mk.AskLayer(pWhose, "Screens.MenuCanLight", pLine) is not true then return false
+   put Mk.AskLayer(pWhose, "Screens.WordRect", pLine) into tR
+   if the number of items of tR is not 4 then return false
+   put the rect of graphic "Picture" of sC into tPic
+   add 1 to sShotN
+   put sShotN into tId
+   put pWhose & tab & pLine & tab & Mk.LineWords(pWhose, pLine) into sShots[tId]
+   dispatch function "Under.MenuShot" to stack "MkGame" with (item 1 of tR + item 3 of tR) div 2 - item 1 of tPic, (item 2 of tR + item 4 of tR) div 2 - item 2 of tPic, tId
+   if the result is not true then
+      delete variable sShots[tId]
+      return false
+   end if
+   send "Mk.ShotLands tId" to me in kShotWait milliseconds
+   return true
+end Mk.Shoot
+
+-- the shot is there (or never will be): the word bursts and is picked, once
+command Mk.ShotLands pId
+   local tLayer, tLine, tWords
+   if sShots[pId] is empty then exit Mk.ShotLands
+   set the itemDelimiter to tab
+   put item 1 of sShots[pId] into tLayer
+   put item 2 of sShots[pId] into tLine
+   put item 3 of sShots[pId] into tWords
+   set the itemDelimiter to comma
+   delete variable sShots[pId]
+   if sC is empty or not exists(sC) then exit Mk.ShotLands
+   -- the menu changed meanwhile: that line is another word now
+   if Mk.LineWords(tLayer, tLine) is not tWords then exit Mk.ShotLands
+   if tLayer is "overlay" then
+      dispatch "Screens.BurstWord" to stack "MkOverlay" with tLine
+      dispatch "Screens.PickMenu" to stack "MkOverlay" with tLine
+   else
+      Screens.BurstWord tLine
+      Screens.PickMenu tLine
+   end if
+end Mk.ShotLands
 
 -- the overlay's copy of the library tells us of a pick (as Mk.PicturePicked for the menu)
 command Mk.OverlayPicked pLine, pId, pDo, pName

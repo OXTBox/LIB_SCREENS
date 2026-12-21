@@ -188,6 +188,11 @@ script "LIB_SCREENS"
 ##   a host that paints the menu itself draw no markers: there it is lines. Screens.EffectDraw "lines" / "markers": to compare
 ##   Screens.FxStep                          a host that repaints anyway (a game) calls this inside its own lock screen, each frame: the
 ##                                           snow costs no repaint of its own. Not called for a while: our own clock goes on
+##   ["shots"] "on"                          (s1-30) the game's ship aims at the mouse and shoots the words that are clicked. The library
+##                                           only keeps the line; the host asks Screens.ShotsOn() and passes the place on to the game
+##                                           (LIB_ig3d/ENGINE_CONTRACT.md, Game.OnMenuShot). Console: Screens.Effect "shots"
+##   Screens.WordRect(pLine)                 the letters of a line that shows, on the card (its button is as wide as the widest line)
+##   Screens.BurstWord pLine                 its letters fly apart and are back after kFxBurstMS
 ##   It takes clicks on its lines, as any graphic: a host that passes clicks on lets them through by that name, as it does for "ScreensVeil".
 ##   Screens.MenuFile(pName, pGame [, pRoots])   a menu file by name: GUI/Menus/<pGame>_<pName>.txt, else default_<pName>.txt,
 ##                                           in a Data folder, the player's own first; empty: none
@@ -1034,7 +1039,7 @@ end Screens.GlowStep
 
 -------------------------------------------------------------------- menu screens from a file (s1-03 step 1)
 
-constant kMenuKeys = "screen,letters,anchor,font,vector style,size,style,align,line height,line width,letter spacing,color,shadow,glow,lit color,lit shadow,lit glow,fade,lines,scrollbar,picture,picture mouseover,title,hint,box,line back,lit back,snow,sparkles,item,gap"
+constant kMenuKeys = "screen,letters,anchor,font,vector style,size,style,align,line height,line width,letter spacing,color,shadow,glow,lit color,lit shadow,lit glow,fade,lines,scrollbar,picture,picture mouseover,title,hint,box,line back,lit back,snow,sparkles,shots,item,gap"
 constant kMenuEffectMax = 40
 constant kMenuAnchors = "Top Left,Top Center,Top Right,Center Left,Center,Center Right,Bottom Left,Bottom Center,Bottom Right"
 constant kMenuStyles = "bold,italic,underline,3d"
@@ -1047,6 +1052,9 @@ constant kMenuSpaceMax = 60       -- and how far apart its letters
 constant kMenuLinesMax = 99       -- "lines": how many show at once (s1-07)
 
 constant kFxKinds = "snow,sparkles"
+constant kFxAll = "snow,sparkles,shots"       -- shots has no graphic: a word of the file, for the host (s1-30)
+constant kFxBurstMS = 480       -- a word that was shot is in pieces this long
+constant kFxPieces = 90         -- at most so many pieces
 constant kFxMS = 40             -- a new drawing this often
 constant kFxAmountMax = 200
 constant kFxSizeMax = 24
@@ -1055,6 +1063,7 @@ constant kFxFall = 70           -- the nearest flakes fall this many pixels a se
 local sFx                       -- [kind] ["n"], then [i] its numbers; [kind]["for"]: what they were made for
 local sFxSet, sFxOf             -- [kind] what Screens.Effect asked; [kind] the menu's own line then
 local sFxLines, sFxMarks, sFxHostAt   -- "lines" asked for; true: markers are drawn; when a host last called Screens.FxStep
+local sFxBurst                  -- [line] a word in pieces: ["label"], ["from"], ["color"], ["wide"], ["p"][i] its pieces
 local sFxWait, sFxAt, sFxClock, sFxStack, sFxSeed, sFxTo
 
 local sFonts, sMenuNotes
@@ -1126,6 +1135,7 @@ function Screens.NewMenu
    -- s1-28: snow falling, sparkles twinkling, over the game and under the words
    put "235,245,255  amount 60  size 4  off" into tA["snow"]
    put "255,240,160  amount 24  size 9  off" into tA["sparkles"]
+   put "off" into tA["shots"]
    repeat for each item tLabel in "Continue,Screen,Sound,Controls,Restart,Exit"
       add 1 to i
       put tLabel into tA["items"][i]["label"]
@@ -1160,6 +1170,7 @@ command Screens.ClearMenu pCard
    put empty into sFxSet
    put empty into sFxOf
    put empty into sFx
+   put empty into sFxBurst
    Screens.DropMenu pCard
    put empty into sMenuCard
    put empty into sMenuRows
@@ -1662,12 +1673,15 @@ command Screens.MenuFillSlot pSlot
    set the uScreensLine of tB to tRow
    set the label of tB to tLabel
    set the visible of tB to tOn
+   -- s1-30: the slot's last word may have been in pieces
+   if sMenuGeo["vector"] is not true and the showName of tB is false then set the showName of tB to true
    repeat for each key d in sMenuSlots[pSlot]["back"]
       put sMenuSlots[pSlot]["back"][d] into tB
       set the name of tB to "ScreensMenuBack_" & tRow & "_" & d
       set the uScreensLine of tB to tRow
       set the label of tB to tLabel
       set the visible of tB to tOn
+      if the showName of tB is false then set the showName of tB to true
    end repeat
    Screens.MenuFillPic pSlot, tRow, tOn
    if not sMenuGeo["vector"] then exit Screens.MenuFillSlot
@@ -2089,7 +2103,12 @@ end Screens.MenuVeil
 function Screens.FxText pKind, pValue
    local tStart, tColor, tAmount, tSize, tOn, tWords, tItem, tNext
    put word 1 to -1 of Screens.OneSpace(pValue) into pValue
-   if pValue is empty or pKind is not among the items of kFxKinds then return empty
+   if pValue is empty or pKind is not among the items of kFxAll then return empty
+   if pKind is "shots" then
+      put toLower(pValue) into pValue
+      if pValue is among the items of "on,off" then return pValue
+      return empty
+   end if
    repeat while pValue contains (comma & space) or pValue contains (space & comma)
       replace (comma & space) with comma in pValue
       replace (space & comma) with comma in pValue
@@ -2148,7 +2167,7 @@ function Screens.FxPart pValue, pPart
 end Screens.FxPart
 
 function Screens.EffectNow pKind
-   if pKind is not among the items of kFxKinds then return empty
+   if pKind is not among the items of kFxAll then return empty
    if sFxSet[pKind] is not empty then return sFxSet[pKind]
    return Screens.FxText(pKind, sMenuNow[pKind])
 end Screens.EffectNow
@@ -2162,13 +2181,24 @@ command Screens.Effect pKind, pValue
    local tNow, tNew
    put toLower(word 1 to -1 of pKind) into pKind
    if pKind is "sparkle" then put "sparkles" into pKind
-   if pKind is not among the items of kFxKinds then return "there is no effect" && quote & pKind & quote & ": snow, sparkles"
+   if pKind is not among the items of kFxAll then return "there is no effect" && quote & pKind & quote & ": snow, sparkles, shots"
    if sFxTo is not empty and there is a stack sFxTo then
       dispatch "Screens.Effect" to stack sFxTo with pKind, pValue
       return the result
    end if
    if not Screens.MenuShown() then return "no menu or overlay shows"
    put Screens.EffectNow(pKind) into tNow
+   if pKind is "shots" then
+      put word 1 to -1 of pValue into pValue
+      if pValue is empty then
+         put "on" into pValue
+         if tNow is "on" then put "off" into pValue
+      end if
+      put Screens.FxText("shots", pValue) into tNew
+      if tNew is empty then return "shots: on or off?"
+      put tNew into sFxSet["shots"]
+      return "shots" && tNew
+   end if
    put tNow into tNew
    if word -1 of tNew is "off" then put word 1 to -2 of tNew into tNew
    put word 1 to -1 of pValue into pValue
@@ -2240,12 +2270,13 @@ end Screens.FxShape
 command Screens.FxMake pG
    local tKind, tLine, tC
    put Screens.FxCanMark() into sFxMarks
-   repeat for each item tKind in kFxKinds
+   repeat for each item tKind in kFxAll
       -- the menu's own line changed (not by a page opening over it): what was asked for the one before is over
       if sPageOwn is not true then
          if sFxOf[tKind] is not (sMenuNow["name"] & tab & sMenuNow[tKind]) then delete variable sFxSet[tKind]
          put sMenuNow["name"] & tab & sMenuNow[tKind] into sFxOf[tKind]
       end if
+      if tKind is "shots" then next repeat
       put Screens.EffectNow(tKind) into tLine
       if not Screens.FxPart(tLine, "on") then
          delete variable sFx[tKind]
@@ -2271,6 +2302,8 @@ command Screens.FxMake pG
       end if
       reset the templateGraphic
    end repeat
+   -- s1-30: a word still in pieces when the menu is made anew
+   if the number of elements of sFxBurst > 0 then Screens.FxBurstGraphic pG
 end Screens.FxMake
 
 command Screens.FxStop
@@ -2280,7 +2313,7 @@ end Screens.FxStop
 
 command Screens.FxStart
    Screens.FxStop
-   if the number of elements of sFx is 0 and not Screens.FxAny() then exit Screens.FxStart
+   if the number of elements of sFx is 0 and not Screens.FxAny() and the number of elements of sFxBurst is 0 then exit Screens.FxStart
    -- the window by name: asking "exists" of a card of a closed stack would read that stack in again from its file
    put the short name of the owner of sMenuCard into sFxStack
    put 0 into sFxAt
@@ -2321,6 +2354,8 @@ command Screens.FxStep
    if sFxWait is empty then exit Screens.FxStep
    put the milliseconds into sFxHostAt
    Screens.FxDraw
+   -- nothing left to move (the last piece of a word that was shot)
+   if the result is not true then Screens.FxStop
 end Screens.FxStep
 
 -- one step and one drawing of each kind that is on. The result false: nothing on, or the menu gone
@@ -2347,6 +2382,10 @@ command Screens.FxDraw
          set the points of tC to Screens.FxSparkles(Screens.EffectNow("sparkles"), the rect of tG)
       end if
    end repeat
+   if the number of elements of sFxBurst > 0 then
+      Screens.FxBurstDraw tG
+      if the result is true then put true into tAny
+   end if
    set the lockMessages to tWas
    unlock screen
    return tAny
@@ -2504,6 +2543,183 @@ function Screens.FxPlace pRect, pOnWords
    end if
    return round(item 1 of pRect + Screens.FxChance() * (item 3 of pRect - item 1 of pRect)) & comma & round(item 2 of pRect + Screens.FxChance() * (item 4 of pRect - item 2 of pRect))
 end Screens.FxPlace
+
+-------------------------------------------------------------------- a word that is shot (s1-30)
+
+-- shall the game's ship shoot the clicked words? The host asks (and the game must be able to: Game.OnMenuShot)
+function Screens.ShotsOn
+   return Screens.MenuShown() and Screens.EffectNow("shots") is "on"
+end Screens.ShotsOn
+
+-- the letters of pLine, on the card; empty: it does not show
+function Screens.WordRect pLine
+   local tG, tC, tWide, tL
+   if not Screens.MenuInView(pLine) then return empty
+   put the long id of group (Screens.LayerName()) of sMenuCard into tG
+   if there is not a button ("ScreensMenu_" & pLine) of tG then return empty
+   put the long id of button ("ScreensMenu_" & pLine) of tG into tC
+   if the label of tC is empty then return empty
+   if there is a graphic ("ScreensMenuLines_" & pLine) of tG then return the rect of graphic ("ScreensMenuLines_" & pLine) of tG
+   put min(the width of tC, the formattedWidth of tC) into tWide
+   switch the textAlign of tC
+      case "left"
+         put the left of tC into tL
+         break
+      case "right"
+         put the right of tC - tWide into tL
+         break
+      default
+         put item 1 of the loc of tC - tWide div 2 into tL
+   end switch
+   return tL & comma & the top of tC & comma & (tL + tWide) & comma & the bottom of tC
+end Screens.WordRect
+
+-- its letters fly apart: a vector word in its own lines, a font's word in short strokes as many as it has room for
+command Screens.BurstWord pLine
+   local tG, tR, tA, tPts, tWas, tPt, tN, tStep, tCX, tCY, tX, tY, tD, i
+   put Screens.WordRect(pLine) into tR
+   if tR is empty then exit Screens.BurstWord
+   put the long id of group (Screens.LayerName()) of sMenuCard into tG
+   Screens.FxBurstHide tG, pLine, false
+   delete variable sFxBurst[pLine]
+   put the label of button ("ScreensMenu_" & pLine) of tG into tA["label"]
+   put Screens.RGB(the foregroundColor of button ("ScreensMenu_" & pLine) of tG) into tA["color"]
+   put 2 into tA["wide"]
+   put sFxClock + 0 into tA["from"]
+   put (item 1 of tR + item 3 of tR) / 2 into tCX
+   put (item 2 of tR + item 4 of tR) / 2 into tCY
+   if there is a graphic ("ScreensMenuLines_" & pLine) of tG then
+      put the lineSize of graphic ("ScreensMenuLines_" & pLine) of tG into tA["wide"]
+      repeat for each line tPt in the points of graphic ("ScreensMenuLines_" & pLine) of tG
+         if tPt is not empty and tWas is not empty and tPt is not tWas then put tWas & comma & tPt & return after tPts
+         put tPt into tWas
+      end repeat
+   else
+      repeat with i = 1 to min(60, 6 * the number of chars of tA["label"])
+         put item 1 of tR + Screens.FxChance() * (item 3 of tR - item 1 of tR) into tX
+         put item 2 of tR + Screens.FxChance() * (item 4 of tR - item 2 of tR) into tY
+         put Screens.FxChance() * 6.283 into tD
+         put tX & comma & tY & comma & (tX + 8 * cos(tD)) & comma & (tY + 8 * sin(tD)) & return after tPts
+      end repeat
+   end if
+   put the number of lines of tPts into tN
+   if tN is 0 then exit Screens.BurstWord
+   -- a long word: every second, third... of its lines
+   put max(1, -trunc(- tN / kFxPieces - 0.999)) into tStep
+   put 0 into tN
+   put 0 into i
+   repeat for each line tPt in tPts
+      add 1 to i
+      if i mod tStep is not 0 then next repeat
+      add 1 to tN
+      put (item 1 of tPt + item 3 of tPt) / 2 into tX
+      put (item 2 of tPt + item 4 of tPt) / 2 into tY
+      put tX into tA["p"][tN]["x"]
+      put tY into tA["p"][tN]["y"]
+      put item 3 of tPt - tX into tA["p"][tN]["dx"]
+      put item 4 of tPt - tY into tA["p"][tN]["dy"]
+      -- away from the middle, where the shot went in: pixels a second
+      put (tX - tCX) * 1.5 + (Screens.FxChance() - 0.5) * 260 into tA["p"][tN]["vx"]
+      put (tY - tCY) * 5 + (Screens.FxChance() - 0.5) * 260 into tA["p"][tN]["vy"]
+      put (Screens.FxChance() - 0.5) * 14 into tA["p"][tN]["turn"]
+   end repeat
+   put tA into sFxBurst[pLine]
+   put the lockMessages into tWas
+   lock screen
+   set the lockMessages to true
+   Screens.FxBurstGraphic tG
+   Screens.FxBurstDraw tG
+   set the lockMessages to tWas
+   unlock screen
+   -- our clock, when no snow keeps it going
+   if sFxWait is empty then
+      put the short name of the owner of sMenuCard into sFxStack
+      put the milliseconds into sFxAt
+      Screens.FxLater kFxMS
+   end if
+end Screens.BurstWord
+
+-- one graphic for all pieces, under the words as the snow is, so it takes no word's click
+command Screens.FxBurstGraphic pG
+   local tC, tAt, tWas, i
+   if there is a graphic "ScreensFx_burst" of pG then exit Screens.FxBurstGraphic
+   reset the templateGraphic
+   set the style of the templateGraphic to "polygon"
+   set the filled of the templateGraphic to false
+   set the opaque of the templateGraphic to false
+   set the traversalOn of the templateGraphic to false
+   set the capStyle of the templateGraphic to "round"
+   create graphic "ScreensFx_burst" in pG
+   put the long id of graphic "ScreensFx_burst" of pG into tC
+   reset the templateGraphic
+   repeat with i = 1 to the number of controls of pG
+      if the short name of control i of pG begins with "ScreensMenu" then
+         put the layer of control i of pG into tAt
+         exit repeat
+      end if
+   end repeat
+   if tAt is empty or tAt > the layer of tC then exit Screens.FxBurstGraphic
+   put the relayerGroupedControls into tWas
+   set the relayerGroupedControls to true
+   set the layer of tC to tAt
+   set the relayerGroupedControls to tWas
+end Screens.FxBurstGraphic
+
+-- the word itself is away while its pieces fly (its button stays: it keeps the mouse)
+command Screens.FxBurstHide pG, pLine, pAway
+   local tName, tB
+   if there is a graphic ("ScreensMenuLines_" & pLine) of pG then
+      repeat for each item tName in "ScreensMenuLines_,ScreensMenuBack_"
+         if there is a graphic (tName & pLine) of pG and the visible of graphic (tName & pLine) of pG is pAway then set the visible of graphic (tName & pLine) of pG to not pAway
+      end repeat
+   else if there is a button ("ScreensMenu_" & pLine) of pG then
+      repeat for each item tName in ",1,2,3,4,5"
+         put "ScreensMenuBack_" & pLine & "_" & tName into tB
+         if tName is empty then put "ScreensMenu_" & pLine into tB
+         if there is a button tB of pG and the showName of button tB of pG is pAway then set the showName of button tB of pG to not pAway
+      end repeat
+   end if
+end Screens.FxBurstHide
+
+-- the pieces now. The result false: all words are whole again
+command Screens.FxBurstDraw pG
+   local tLine, tA, tP, tK, tS, tOut, tC, tC2, tX, tY, tDX, tDY, tSame, tKeys
+   put the keys of sFxBurst into tKeys
+   repeat for each line tLine in tKeys
+      put sFxBurst[tLine] into tA
+      put (sFxClock - tA["from"]) / 1000 into tS
+      -- another page, or the list scrolled: that line is another word now, and shows (Screens.MenuFillSlot)
+      put false into tSame
+      if there is a button ("ScreensMenu_" & tLine) of pG then put (the label of button ("ScreensMenu_" & tLine) of pG) is tA["label"] into tSame
+      if tS * 1000 >= kFxBurstMS then
+         if tSame then Screens.FxBurstHide pG, tLine, false
+         delete variable sFxBurst[tLine]
+         next repeat
+      end if
+      if tSame then Screens.FxBurstHide pG, tLine, true
+      put 1 - tS * 1000 / kFxBurstMS into tK
+      if there is a graphic "ScreensFx_burst" of pG then
+         put the long id of graphic "ScreensFx_burst" of pG into tC
+         set the foregroundColor of tC to tA["color"]
+         set the lineSize of tC to max(1, round(tA["wide"] * tK))
+      end if
+      repeat for each element tP in tA["p"]
+         put cos(tP["turn"] * tS) into tC2
+         put sin(tP["turn"] * tS) into tY
+         put (tP["dx"] * tC2 - tP["dy"] * tY) * tK into tDX
+         put (tP["dx"] * tY + tP["dy"] * tC2) * tK into tDY
+         put tP["x"] + tP["vx"] * tS into tX
+         put tP["y"] + tP["vy"] * tS into tY
+         put round(tX - tDX) & comma & round(tY - tDY) & return & round(tX + tDX) & comma & round(tY + tDY) & return & return after tOut
+      end repeat
+   end repeat
+   if the number of elements of sFxBurst is 0 then
+      if there is a graphic "ScreensFx_burst" of pG then delete graphic "ScreensFx_burst" of pG
+      return false
+   end if
+   if tC is not empty then set the points of tC to char 1 to -3 of tOut
+   return true
+end Screens.FxBurstDraw
 
 -------------------------------------------------------------------- the lit item, keys and picks (s1-05)
 
@@ -4540,6 +4756,7 @@ function Screens.MenuText pMenu
          case "lit back"
          case "snow"
          case "sparkles"
+         case "shots"
             -- s1-16: written only when there is one (a file from before stays as it was)
             put pMenu[tKey] into tValue
             if tValue is empty or word -1 of tValue is "off" then
@@ -4805,6 +5022,7 @@ function Screens.MenuCheck pKey, pValue
          return Screens.BoxText(pKey, Screens.BoxParts(pValue, pKey))
       case "snow"
       case "sparkles"
+      case "shots"
          return Screens.FxText(pKey, pValue)
       case "color"
       case "lit color"

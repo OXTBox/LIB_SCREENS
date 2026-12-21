@@ -19,6 +19,9 @@
 ## THE MOUSE (s1-29) is live while it is on the picture: the Maker says where (Mk.GameMouse), before every step. The copy reads
 ##           Under.Mouse(), Under.MouseLoc(), MouseH(), MouseV(), Button(n) (Mk.GameScript) and can't hold, hide or move the pointer.
 ##           Elsewhere, and in a game that looks round by holding the pointer (Hunter, uDead), there is no mouse: gNoMouse is true.
+## THE SHIP (s1-30)  a game with the handlers Game.OnMenuAim and Game.OnMenuShot (LIB_ig3d/ENGINE_CONTRACT.md) aims at the mouse while
+##           the Maker's menu or overlay has "shots on"; Under.MenuShot asks it to shoot a word, its Menu.ShotLands tells the Maker.
+##           Meanwhile the usual play's own clicks are left out: the person has the ship.
 ## LEFT OUT  sound, the loading screen, LIB_INPUT, and controls a game makes on its own card (they are on this hidden one)
 ## ENGINE 1 (Vibecode3D, plain xTalk)
 ######################################################################################
@@ -33,6 +36,7 @@ local sTickMsg, sRunning, sHold, sEnded, sUsed
 local sKeys, sClicks, sEndMS            -- the recording
 local sPlayMS, sLastMS, sDone           -- how far the play is, and the last click given
 local sFrames, sSince, sBusyMS
+local sAims                             -- true: the game's ship aims at the mouse now (s1-30)
 local sMouse                            -- "x,y,left,right" in the game's place; empty: no mouse
 
 -------------------------------------------------------------------- start and stop
@@ -44,6 +48,7 @@ command Under.Play pFile, pCard, pRect, pKeys, pTell
    put pRect into sRect
    put pTell into sTell
    put empty into sMouse
+   put false into sAims
    put empty into sKeys
    put empty into sClicks
    put 0 into sEndMS
@@ -80,6 +85,7 @@ command Under.Begin
    put false into sEnded
    put 0 into sPlayMS
    put 0 into sDone
+   put false into sAims
    try
       -- the game's window is as big as the picture, its corner at 0,0 as in the Game Player
       Vibe.Begin (0, 0, the width of me, the height of me)
@@ -167,6 +173,7 @@ on Under.Tick
       -- only for this step: the global is everyone's
       put (sMouse is empty) into gNoMouse
       try
+         Under.Aim
          Under.Clicks
          Vibe.Step
          if Vibe.Playing() then
@@ -248,14 +255,14 @@ command Under.Clicks
    if sEndMS is 0 then
       if sPlayMS div 2000 > sDone then
          put sPlayMS div 2000 into sDone
-         dispatch "Game.OnClick" to card 1 of me with the width of me div 2, the height of me div 2, 1
+         if sAims is not true then dispatch "Game.OnClick" to card 1 of me with the width of me div 2, the height of me div 2, 1
       end if
       exit Under.Clicks
    end if
    repeat while line (sDone + 1) of sClicks is not empty and item 1 of line (sDone + 1) of sClicks <= sPlayMS
       add 1 to sDone
       put line sDone of sClicks into tLine
-      dispatch "Game.OnClick" to card 1 of me with item 3 of tLine, item 4 of tLine, item 5 of tLine
+      if sAims is not true then dispatch "Game.OnClick" to card 1 of me with item 3 of tLine, item 4 of tLine, item 5 of tLine
    end repeat
 end Under.Clicks
 
@@ -272,6 +279,44 @@ command Under.AskMouse
       put empty into sMouse
    end try
 end Under.AskMouse
+
+-- s1-30: the game's ship aims at the mouse, or (empty) is the game's own again: that is said once
+command Under.Aim
+   local tOn
+   put false into tOn
+   if the uShoots of me is true and sMouse is not empty then
+      dispatch function "Mk.ShotsOn" to sTell
+      put the result is true into tOn
+   end if
+   if tOn then
+      dispatch "Game.OnMenuAim" to card 1 of me with item 1 of sMouse, item 2 of sMouse
+   else if sAims is true then
+      dispatch "Game.OnMenuAim" to card 1 of me
+   end if
+   put tOn into sAims
+end Under.Aim
+
+-- the ship shoots the word at pX, pY (the game's place). True: a shot is on its way, Menu.ShotLands comes
+function Under.MenuShot pX, pY, pId
+   local tWas, tErr, tDone
+   if sRunning is not true or sHold is true or the uShoots of me is not true or not Under.Seen() then return false
+   put the defaultStack into tWas
+   set the defaultStack to the short name of me
+   put false into tDone
+   try
+      dispatch "Game.OnMenuShot" to card 1 of me with pX, pY, pId
+      put it is "handled" into tDone
+   catch tErr
+      Under.Say "error", Under.Why(tErr)
+   end try
+   if tWas is not empty and there is a stack tWas then set the defaultStack to tWas
+   return tDone
+end Under.MenuShot
+
+-- from the game: the shot is there. A moment later, outside the game's step
+on Menu.ShotLands pId
+   if sTell is not empty and exists(sTell) then send "Mk.ShotLands pId" to sTell in 0 milliseconds
+end Menu.ShotLands
 
 -- as Engine.Mouse(): "x,y,true / false", or empty
 function Under.Mouse

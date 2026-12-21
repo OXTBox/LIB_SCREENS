@@ -1,0 +1,209 @@
+-- LIB_SCREENS (21 Dec 2026, s1-30): the game's ship aims at the mouse and shoots the clicked words: "shots on" in a menu file, the
+-- Maker's Effects button, a console line; the word bursts and is picked when the shot is there. Rock Field is the game that can.
+-- Run: python3 -I ~/projects/OXT-BEYOND/tests/oxt_headless.py --engine both ~/projects/LIB_SCREENS/tests/t119_ship_shoots_the_words.txt
+local tP, tS, tC, tOut, tErr, tMenu, tR, tPic, tA, tB, tX, tY, tG, tN, tStart, tWord, tShip, i
+put $HOME & "/projects/LIB_SCREENS/" into tP
+put tP & "tests/_out_t119" into tOut
+if there is not a folder tOut then create folder tOut
+try
+   go invisible stack (tP & "menu_maker/Menu_Screen_Maker.livecode")
+   put "Menu_Screen_Maker" into tS
+   set the defaultStack to tS
+   put the long id of card "Maker" of stack tS into tC
+   put the rect of graphic "Picture" of tC into tPic
+   ---------------------------------------------------------------- the line in the file
+   put Screens.NewMenu() into tMenu
+   put ck("a new menu: off, not in its file", tMenu["shots"] & (Screens.MenuText(tMenu) contains "shots"), "offfalse") & return after tLog
+   put "on" into tMenu["shots"]
+   put Screens.ReadMenu(Screens.MenuText(tMenu)) into tR
+   put ck("written and read again", tR["shots"] & "|" & tR["notes"], "on|") & return after tLog
+   put ck("no sense: empty", Screens.FxText("shots", "blue"), empty) & return after tLog
+   ---------------------------------------------------------------- the Maker's button, no game
+   put ck("off", Screens.ShotsOn(), false) & return after tLog
+   dispatch "Mk.EffectsPick" to stack tS with "The ship shoots the words"
+   put ck("on, the button says so", Screens.ShotsOn() & the label of button "Effects" of tC, "trueShots  v") & return after tLog
+   put ck("ticked", T119.F("Mk.EffectsMenu") contains "!cThe ship shoots the words", true) & return after tLog
+   put ck("no game: said", field "Status" of tC contains "RockField", true) & return after tLog
+   put ck("no game: no shot", T119.F("Mk.Shoot", "menu", 1), false) & return after tLog
+   dispatch function "Mk.SaveFile" to stack tS with tOut & "/saved_shots.txt"
+   put Screens.LoadMenu(tOut & "/saved_shots.txt") into tR
+   put ck("saved with the menu", tR["shots"], "on") & return after tLog
+   ---------------------------------------------------------------- a game that can't
+   put ck("DotMaze loads", T119.F("Mk.LoadGame", "DotMaze"), empty) & return after tLog
+   wait 300 milliseconds with messages
+   put ck("it can't: no shot, said", T119.F("Mk.Shoot", "menu", 1) & (T119.F("Mk.ShotsWhy") contains "has no ship"), "falsetrue") & return after tLog
+   -- the spy first: a window made while a game plays ends the game (the engine hears of it)
+   create invisible stack "T119Spy"
+   create button "Spy" in card 1 of stack "T119Spy"
+   set the script of button "Spy" of card 1 of stack "T119Spy" to T119.Spy()
+   insert script of button "Spy" of card 1 of stack "T119Spy" into front
+   set the defaultStack to tS
+   ---------------------------------------------------------------- Rock Field aims
+   put ck("RockField loads", T119.F("Mk.LoadGame", "RockField"), empty) & return after tLog
+   T119.Asks
+   wait 400 milliseconds with messages
+   put ck("off the picture: the player's", T119.G("sAimAt"), empty) & return after tLog
+   repeat for each line tA in "60,60" & return & "840,80" & return & "830,540" & return & "70,520"
+      dispatch "Mk.TestMouse" to stack tS with (item 1 of tPic + item 1 of tA) & comma & (item 2 of tPic + item 2 of tA) & ",false,false"
+      wait 700 milliseconds with messages
+      put ck("the nose looks at the mouse at" && tA, T119.Off(tA) < 4, true) & return after tLog
+      put "INFO degrees off:" && T119.Off(tA) & return after tLog
+   end repeat
+   put ck("the keys of the play do not move or fire it", T119.G("the number of elements of sShot"), 0) & return after tLog
+   ---------------------------------------------------------------- a clicked word
+   repeat with i = 1 to 6
+      put Screens.WordRect(i) into tWord
+      if tWord is empty then next repeat
+      dispatch "T119.Clear" to button "Spy" of card 1 of stack "T119Spy"
+      dispatch "Mk.PictureClick" to stack tS with i
+      put ck("word" && i & ": not picked yet", T119.V("Picks"), 0) & return after tLog
+      put the milliseconds into tStart
+      put empty into tB
+      repeat while T119.V("Picks") is 0 and the milliseconds - tStart < 2000
+         put T119.G("T119.Target()") into tA
+         if tA is not empty then put tA into tB
+         wait 5 milliseconds with messages
+      end repeat
+      put the milliseconds - tStart into tN
+      put ck("picked once the shot was there, before the 0.9 s", tN < 850 and T119.V("Lands") is 1, true) & return after tLog
+      put "INFO ms:" && tN & return after tLog
+      put ck("in the word", tB is within T119.Local(tWord, tPic), true) & return after tLog
+      put ck("the game got no click of its own", T119.V("Clicks"), 0) & return after tLog
+      put ck("the word is in pieces, itself away", (there is a graphic "ScreensFx_burst" of group "ScreensMenu" of tC) & (the visible of graphic ("ScreensMenuLines_" & i) of group "ScreensMenu" of tC), "truefalse") & return after tLog
+      put ck("under the words", the layer of graphic "ScreensFx_burst" of group "ScreensMenu" of tC < the layer of button ("ScreensMenu_" & i) of group "ScreensMenu" of tC, true) & return after tLog
+      wait 800 milliseconds with messages
+      put ck("whole again, no piece left, nothing waits", (there is a graphic "ScreensFx_burst" of tC) & (the visible of graphic ("ScreensMenuLines_" & i) of group "ScreensMenu" of tC) & Screens.FxRunning(), "falsetruefalse") & return after tLog
+      put ck("picked once only", T119.V("Picks"), 1) & return after tLog
+   end repeat
+   ---------------------------------------------------------------- two quick clicks, a redraw in between
+   dispatch "T119.Clear" to button "Spy" of card 1 of stack "T119Spy"
+   dispatch "Mk.PictureClick" to stack tS with 1
+   dispatch "Mk.PictureClick" to stack tS with 3
+   wait 450 milliseconds with messages
+   dispatch "Mk.Show" to stack tS
+   put ck("both picked", T119.V("Picks"), 2) & return after tLog
+   wait 700 milliseconds with messages
+   put ck("both whole after a redraw", (there is a graphic "ScreensFx_burst" of tC) & (the visible of graphic "ScreensMenuLines_1" of group "ScreensMenu" of tC) & (the visible of graphic "ScreensMenuLines_3" of group "ScreensMenu" of tC), "falsetruetrue") & return after tLog
+   ---------------------------------------------------------------- beside the words: the game's own shot
+   put T119.G("sShotN") into tN
+   dispatch "Mk.GameClick" to stack tS with item 1 of tPic + 20, item 4 of tPic - 20, 1
+   wait 150 milliseconds with messages
+   put ck("a click beside them fires at the rocks", T119.G("sShotN"), tN + 1) & return after tLog
+   ---------------------------------------------------------------- standing still, and off
+   dispatch "Under.Pause" to stack "MkGame" with true
+   put ck("a game that stands still: picked at once", T119.F("Mk.Shoot", "menu", 1), false) & return after tLog
+   dispatch "Under.Pause" to stack "MkGame" with false
+   dispatch "Mk.EffectsPick" to stack tS with "The ship shoots the words"
+   wait 200 milliseconds with messages
+   put ck("off: the player's again, no shot", T119.G("sAimAt") & T119.F("Mk.Shoot", "menu", 1), "false") & return after tLog
+   put T119.G("sShotN") into tN
+   dispatch "Mk.GameClick" to stack tS with item 1 of tPic + 20, item 4 of tPic - 20, 1
+   wait 50 milliseconds with messages
+   put ck("and a click is nothing to it, as before", T119.G("sClickFire"), false) & return after tLog
+   ---------------------------------------------------------------- font letters
+   dispatch "Mk.EffectsPick" to stack tS with "The ship shoots the words"
+   put T119.F("Mk.LoadOverlay", tP & "tests/fixtures/Overlay_shots.txt") into tA
+   put ck("the overlay loads", tA, empty) & return after tLog
+   dispatch "Mk.EffectsPick" to stack tS with "The ship shoots the words"
+   put ck("the menu's is off, the overlay's on", Screens.ShotsOn() & T119.F("Mk.ShotsOn"), "falsetrue") & return after tLog
+   dispatch "Mk.OverlayClick" to stack tS with 2
+   wait 500 milliseconds with messages
+   put ck("an overlay word: shot, its line ran", field "Status" of tC contains "HOW MANY THINGS" and word -1 of field "Status" of tC is an integer, true) & return after tLog
+   put "INFO" && field "Status" of tC & return after tLog
+   wait 600 milliseconds with messages
+   put ck("whole again", there is a graphic "ScreensFx_burst" of tC, false) & return after tLog
+   dispatch "Mk.OverlayClick" to stack tS with 1
+   wait 1100 milliseconds with messages
+   put ck("shot off by its own word", T119.F("Mk.ShotsOn"), false) & return after tLog
+   dispatch "Mk.OverlayClick" to stack tS with 1
+   wait 100 milliseconds with messages
+   put ck("and on again, at once", T119.F("Mk.ShotsOn"), true) & return after tLog
+   ---------------------------------------------------------------- the game goes while a shot flies
+   dispatch "T119.Clear" to button "Spy" of card 1 of stack "T119Spy"
+   dispatch "Mk.PictureClick" to stack tS with 1
+   dispatch "Mk.NoGame" to stack tS
+   wait 1200 milliseconds with messages
+   put ck("picked all the same", T119.V("Picks"), 1) & return after tLog
+   remove script of button "Spy" of card 1 of stack "T119Spy" from front
+catch tErr
+   put "FAIL threw: " & line 1 to 6 of tErr & return after tLog
+end try
+try
+   dispatch "Mk.DropOverlay" to stack tS
+   ---------------------------------------------------------------- a font's words, 3D and long lists
+   put Screens.NewMenu() into tMenu
+   put "font" into tMenu["letters"]
+   put line -1 of the fontNames into tMenu["font"]
+   put "bold,3d" into tMenu["style"]
+   Screens.BuildMenu tMenu, tC, tPic
+   Screens.BurstWord 2
+   put ck("a font's word is away, its shadow words too", (the showName of button "ScreensMenu_2" of group "ScreensMenu" of tC) & (the showName of button "ScreensMenuBack_2_1" of group "ScreensMenu" of tC), "falsefalse") & return after tLog
+   put ck("in pieces", the number of lines of the points of graphic "ScreensFx_burst" of group "ScreensMenu" of tC > 60, true) & return after tLog
+   wait 700 milliseconds with messages
+   put ck("and back", (the showName of button "ScreensMenu_2" of group "ScreensMenu" of tC) & (the showName of button "ScreensMenuBack_2_1" of group "ScreensMenu" of tC) & (there is a graphic "ScreensFx_burst" of tC), "truetruefalse") & return after tLog
+   dispatch function "Mk.SaveFile" to stack tS with tOut & "/saved_shots.txt"
+   Screens.BurstWord 1
+   dispatch "closeStackRequest" to stack tS
+   wait 200 milliseconds with messages
+   put ck("closed in the middle of it: nothing waits", the pendingMessages contains "Screens.FxTick" or the pendingMessages contains "Mk.ShotLands", false) & return after tLog
+catch tErr
+   put "FAIL threw: " & line 1 to 6 of tErr & return after tLog
+end try
+return tLog
+--HANDLERS--
+function T119.F pName, pA, pB
+   dispatch function pName to stack "Menu_Screen_Maker" with pA, pB
+   return the result
+end T119.F
+function T119.V pWhat
+   dispatch function "T119.Get" to button "Spy" of card 1 of stack "T119Spy" with pWhat
+   return the result
+end T119.V
+-- a script local of the game's card (an array: its keys)
+function T119.G pWhat
+   local tV
+   if there is not a stack "MkGame" then return "no game"
+   if the script of card 1 of stack "MkGame" contains "T119.Ask" then
+      dispatch function "T119.Ask" to card 1 of stack "MkGame" with pWhat
+      put the result into tV
+      if tV is an array then return the keys of tV
+      return tV
+   end if
+   return "no T119.Ask"
+end T119.G
+function T119.Local pR, pPic
+   return (item 1 of pR - item 1 of pPic) & comma & (item 2 of pR - item 2 of pPic) & comma & (item 3 of pR - item 1 of pPic) & comma & (item 4 of pR - item 2 of pPic)
+end T119.Local
+function T119.Off pAt
+   dispatch function "T119.Degrees" to card 1 of stack "MkGame" with item 1 of pAt, item 2 of pAt
+   return the result
+end T119.Off
+-- hears everything first: the picks, the shots, the game's clicks
+function T119.Spy
+   local tOut
+   put "local sN" & cr & "on T119.Clear" & cr & "put empty into sN" & cr & "end T119.Clear" & cr into tOut
+   put "function T119.Get pWhat" & cr & "return sN[pWhat] + 0" & cr & "end T119.Get" & cr after tOut
+   put "on Mk.PicturePicked" & cr & "add 1 to sN[`Picks`]" & cr & "pass Mk.PicturePicked" & cr & "end Mk.PicturePicked" & cr after tOut
+   put "on Menu.ShotLands" & cr & "add 1 to sN[`Lands`]" & cr & "pass Menu.ShotLands" & cr & "end Menu.ShotLands" & cr after tOut
+   put "on Game.OnClick" & cr & "add 1 to sN[`Clicks`]" & cr & "pass Game.OnClick" & cr & "end Game.OnClick" & cr after tOut
+   replace "`" with quote in tOut
+   return tOut
+end T119.Spy
+-- questions to the game's card, whose script locals nobody else sees: added to its script, then it starts anew
+command T119.Asks
+   local tAsk, tSpot
+   put cr & "function T119.Ask pWhat" & cr & "return value(pWhat)" & cr & "end T119.Ask" into tAsk
+   -- the ship's nose and the mouse on the screen, by the engine's own projection
+   put cr & "function T119.Degrees pX, pY" & cr & "local a, b, c, d" & cr & "put Camera.WorldToScreen(sX, sY, kZ) into a" & cr & \
+      "put Camera.WorldToScreen(sX + 30 * sin(sA), sY - 30 * cos(sA), kZ) into b" & cr & \
+      "put atan2(item 2 of b - item 2 of a, item 1 of b - item 1 of a) - atan2(pY - item 2 of a, pX - item 1 of a) into c" & cr & \
+      "put c - 6.283185 * round(c / 6.283185) into d" & cr & "return round(abs(d) * 57.3)" & cr & "end T119.Degrees" after tAsk
+   -- where the shot at a word goes, on the screen
+   put cr & "function T119.Target" & cr & "local k, a" & cr & "put line 1 of the keys of sWordShot into k" & cr & "if k is empty then return empty" & cr & \
+      "put sWordShot[k] into a" & cr & "put Camera.WorldToScreen(a[`x`] + a[`steps`] * a[`vx`], a[`y`] + a[`steps`] * a[`vy`], kZ) into a" & cr & \
+      "return round(item 1 of a) & comma & round(item 2 of a)" & cr & "end T119.Target" after tAsk
+   replace "`" with quote in tAsk
+   dispatch "Under.Halt" to stack "MkGame"
+   set the script of card 1 of stack "MkGame" to the script of card 1 of stack "MkGame" & tAsk
+   dispatch "Under.Begin" to stack "MkGame"
+end T119.Asks
