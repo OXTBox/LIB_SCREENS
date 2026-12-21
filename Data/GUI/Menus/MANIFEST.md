@@ -38,4 +38,10 @@ Game over's "Load a game" is grey until `<Prefix>.MenuHas("saved game")` says tr
 `text: yes` in an item's line makes it only words: never lit or picked. On a page with such lines the arrows and Page keys scroll.
 
 To show one by itself: `Screens.BuildMenu Screens.ReadyMenu("game_over", "MyGame"), <card>, <rect>`, with `Screens.MenuHost` set. The Game
-Player does not show Game over by itself yet, and no game answers these lists yet (tube s1-25 is the first).
+Player does not show Game over by itself yet.
+
+The first game that answers (s1-25, 20 Dec 2026): **uDead**. Its robot run (`uDead.Run` in the console, or ROBOT RUN on its own
+pause screen `uDead_pause.txt`) plays the 30 maps of 2009 in order and keeps each map won in
+`Documents/My Games/Vibecode3D/uDead/uDead_runs.txt`; then `uDead.MenuList` gives `level` (the maps reached; a pick plays that map),
+`character` (their cast, the 2008 model names; a pick is kept), `high score` (the whole run, then each map's best) and `score`.
+The Game Player now asks the game first for every list, `level` too; only when the game gives none does it list Level 1 to n.

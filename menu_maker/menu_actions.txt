@@ -8,7 +8,7 @@
 #           the grey line when there is none   does a new player have them (Preview Init)   the Maker's made-up names, by commas
 #
 # who:  player  the Game Player, in every game (Player.MenuDo and Player.MenuHas; most are the lines of the three dot menu)
-#       game    each game for itself; no game does it yet
+#       game    each game for itself; uDead answers the lists level, character, high score and score (s1-25), no game does the actions yet
 #       later   comes with a later step of the menu screens
 #       menu    the menu itself (lib_screens): the item's own script (s1-14)
 #       console the developer console (F4): the item's "runs: <a line>" runs there, in the game (s1-21, overlays first)

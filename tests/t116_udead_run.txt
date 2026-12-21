@@ -1,0 +1,123 @@
+-- LIB_SCREENS s1-25 (20 Dec 2026): a real game answers the menus. uDead in the real Game Player (GL.Open, the xt3d engine
+-- library): its robot plays the 30 maps of 2009 in order, LivingInn to ArcadeTwoHard; each map won is a line in the runs file
+-- (a test folder here, never the real Documents); then the Levels, Characters and High scores lists are the game's, a level
+-- picked plays that map, a character picked is kept (LIB_CONFIG, the test folder), and uDead's own pause screen opens them and
+-- starts or stops the robot. The run is stepped by Game.OnUpdate (no clock: a whole run in seconds).
+-- Run: python3 -I ~/projects/OXT-BEYOND/tests/oxt_headless.py --engine both ~/projects/LIB_SCREENS/tests/t116_udead_run.txt
+local tP, tS, tC, tN, tOut, tErr, tRuns, tList, tRow, tLines
+global gNoMouse, bPaused
+put true into gNoMouse
+put "/home/igame3d/projects" into tP
+put tP & "/LIB_SCREENS/tests/_out_t116" into tOut
+try
+   if there is not a folder tOut then create folder tOut
+   delete file (tOut & "/uDead/uDead_runs.txt")
+   delete file (tOut & "/Config/uDead.txt")
+   start using stack (tP & "/LIB_CONFIG/livecode/lib_config.livecodescript")
+   Config.UseFolder tOut & "/Config"
+   start using stack (tP & "/LIB_DEV/livecode/game_launch.livecodescript")
+   put "Play uDead" into tS
+   get GL.Open(tP, "uDead", false)
+   put ck("uDead opens in the Game Player", it, empty) & return after tLog
+   wait 120 milliseconds with messages
+   dispatch "Player.StopTimer" to stack tS
+   put the long id of this card of stack tS into tC
+   put ck("the runs file: in the test folder (beside LIB_CONFIG's)", value("uDead.RunFile()", tC), tOut & "/uDead/uDead_runs.txt") & return after tLog
+   put ck("no run yet: the game has no levels to give, the player's Level 1..5 stand", value("uDead.MenuList(" & quote & "level" & quote & ")", tC) & "/" & \
+         the number of lines of value("Player.MenuList(" & quote & "level" & quote & ")", stack tS) & "/" & line 1 of value("Player.MenuList(" & quote & "level" & quote & ")", stack tS), "/5/Level 1") & return after tLog
+   put ck("no run yet: no high scores", value("Player.MenuList(" & quote & "high score" & quote & ")", stack tS), empty) & return after tLog
+   put ck("a kind uDead does not know: none", value("Player.MenuList(" & quote & "saved game" & quote & ")", stack tS), empty) & return after tLog
+
+   -- the robot run, the whole game
+   dispatch "uDead.Run" to tC
+   put ck("the robot starts", value("uDead.Robot()", tC), true) & return after tLog
+   put 0 into tN
+   repeat until (tN > 5 and not value("uDead.Robot()", tC)) or tN > 20000
+      dispatch "Game.OnUpdate" to tC
+      add 1 to tN
+   end repeat
+   put "INFO steps for the whole run: " & tN & return after tLog
+   put value("uDead.ReadRuns()", tC) into tRuns
+   set the itemDelimiter to "|"
+   put ck("the robot ends by itself, on the last map, won", value("uDead.Robot()", tC) & "/" & item 1 to 2 of line 1 of value("uDead.State()", tC), "false/ArcadeTwoHard|won") & return after tLog
+   set the itemDelimiter to tab
+   put ck("30 maps won, in order: LivingInn first, ArcadeTwoHard last", the number of lines of tRuns & "/" & item 2 of line 1 of tRuns & item 3 of line 1 of tRuns & "/" & item 2 of line -1 of tRuns & item 3 of line -1 of tRuns, "30/1LivingInn/30ArcadeTwoHard") & return after tLog
+   put 0 into tRow
+   repeat for each line tList in tRuns
+      if item 4 of tList is an integer and item 4 of tList >= 0 and item 9 of tList is "ROBOT" and item 1 of tList is item 1 of line 1 of tRuns then add 1 to tRow
+   end repeat
+   put ck("every line: a score, ROBOT, one run", tRow, 30) & return after tLog
+   put 0 into tRow
+   repeat for each line tList in tRuns
+      add item 6 of tList to tRow
+   end repeat
+   put "INFO the living the dead took before the cheat, all maps: " & tRow & "; the run's score " & value("uDead.RunTotal(" & quote & item 1 of line 1 of tRuns & quote & ")", tC) & return after tLog
+   put ck("the rush took some living before the cheat", tRow > 0, true) & return after tLog
+   set the itemDelimiter to comma
+
+   -- the menus' lists are now the game's
+   put value("Player.MenuList(" & quote & "level" & quote & ")", stack tS) into tList
+   put ck("Levels: the 30 maps reached, in play order", the number of lines of tList & "/" & line 1 of tList & "/" & line 8 of tList & "/" & line -1 of tList, "30/LivingInn/Cargo/ArcadeTwoHard") & return after tLog
+   put value("Player.MenuList(" & quote & "character" & quote & ")", stack tS) into tList
+   put "INFO characters: " & the number of lines of tList & ", the first " & line 1 to 3 of tList & return after tLog
+   put ck("Characters: the cast of those maps, the 2008 names, you (the box) left out, each once", (the number of lines of tList > 20) & "/" & ("jackytrueboneszombie" is among the lines of tList) & "/" & ("kiste" is among the lines of tList) & "/" & ("thug fatjack" is among the lines of tList), "true/true/false/true") & return after tLog
+   put value("Player.MenuList(" & quote & "high score" & quote & ")", stack tS) into tList
+   put "INFO high scores: " & line 1 to 3 of tList & return after tLog
+   put ck("High scores: the whole run first, then each map's best", (line 1 of tList begins with "WHOLE GAME  ROBOT  ") & "/" & the number of lines of tList, "true/31") & return after tLog
+   put true into tRow
+   repeat with tN = 3 to the number of lines of tList
+      if word -1 of line tN of tList > word -1 of line tN - 1 of tList then put false into tRow
+   end repeat
+   put ck("High scores: best first", tRow, true) & return after tLog
+   put ck("score: the last map's", value("Player.MenuList(" & quote & "score" & quote & ")", stack tS) is an integer, true) & return after tLog
+
+   -- a level picked: that map of 2009 plays
+   dispatch "Player.MenuDo" to stack tS with empty, "level", "play level", "Cargo"
+   repeat 5 times
+      dispatch "Game.OnUpdate" to tC
+   end repeat
+   set the itemDelimiter to "|"
+   put ck("Levels > Cargo: map 8 of 2009 plays", item 1 to 2 of line 1 of value("uDead.State()", tC), "Cargo|play") & return after tLog
+   set the itemDelimiter to comma
+
+   -- a character picked: kept between runs, the runs name it
+   dispatch "Player.MenuDo" to stack tS with empty, "character", empty, "thug fatjack"
+   put ck("Characters > thug fatjack: kept (LIB_CONFIG), the runs say who", Config.Get("uDead", "character") & "/" & value("uDead.Who()", tC), "thug fatjack/THUG FATJACK") & return after tLog
+
+   -- uDead's own pause screen
+   put ck("uDead's pause screen is its own file", Screens.MenuFile("pause", "uDead") ends with "/Data/GUI/Menus/uDead_pause.txt", true) & return after tLog
+   dispatch "Player.TogglePause" to stack tS with true
+   put Screens.MenuPageLines() into tLines
+   put ck("paused: LEVELS, CHARACTERS, HIGH SCORES, ROBOT RUN on it", line 1 to 5 of tLines, "RESUME" & cr & "LEVELS" & cr & "CHARACTERS" & cr & "HIGH SCORES" & cr & "ROBOT RUN") & return after tLog
+   Screens.PickMenu lineOffset("HIGH SCORES", tLines)
+   wait 30 milliseconds with messages
+   put Screens.MenuPageLines() into tList
+   put ck("HIGH SCORES opens the run's scores", (line 1 of tList begins with "WHOLE GAME  ") & "/" & Screens.PageDepth(), "true/1") & return after tLog
+   get Screens.MenuKey("escape")
+   Screens.PickMenu lineOffset("LEVELS", tLines)
+   wait 30 milliseconds with messages
+   put Screens.MenuPageLines() into tList
+   put ck("LEVELS opens the maps reached", line 1 of tList & "/" & the number of lines of tList, "LivingInn/30") & return after tLog
+   get Screens.MenuKey("escape")
+   Screens.PickMenu lineOffset("CHARACTERS", tLines)
+   wait 30 milliseconds with messages
+   put ck("CHARACTERS opens the cast", line 1 of Screens.MenuPageLines(), "jackytrueboneszombie") & return after tLog
+   get Screens.MenuKey("escape")
+   Screens.PickMenu lineOffset("ROBOT RUN", tLines)
+   wait 30 milliseconds with messages
+   put ck("ROBOT RUN: the robot starts and the game goes on", value("uDead.Robot()", tC) & "/" & bPaused, "true/false") & return after tLog
+   dispatch "uDead.MenuPick" to tC with "robot", empty, "ROBOT RUN"
+   put ck("ROBOT RUN again: the robot stops", value("uDead.Robot()", tC), false) & return after tLog
+   dispatch "uDead.MenuPick" to tC with "nothing", "nothing", empty
+   put ck("an unknown pick is passed on", it, "passed") & return after tLog
+catch tErr
+   put "FAIL threw: " & line 1 to 6 of tErr & return after tLog
+end try
+try
+   Config.UseFolder empty
+   if there is a stack "Play uDead" then
+      dispatch "Player.StopTimer" to stack "Play uDead"
+      delete stack "Play uDead"
+   end if
+end try
+return tLog

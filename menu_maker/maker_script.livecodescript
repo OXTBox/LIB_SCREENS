@@ -2282,7 +2282,7 @@ function Mk.EachSays pLine
    put Mk.Choice("list", tEach) into tChoice
    if tChoice is empty then return "A line for each" && tEach & ": no game knows that list"
    if item 3 of tChoice is "player" then return "A line for each" && tEach && "(the Game Player answers; made-up names here). None:" && quote & Mk.EmptyOf(pLine) & quote
-   return "A line for each" && tEach && "(the game answers, none does yet; made-up names here). None:" && quote & Mk.EmptyOf(pLine) & quote
+   return "A line for each" && tEach && "(the game answers: uDead does, from its robot run; made-up names here). None:" && quote & Mk.EmptyOf(pLine) & quote
 end Mk.EachSays
 
 function Mk.EmptyOf pLine

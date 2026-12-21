@@ -124,6 +124,13 @@ small changes. These are made another way, straight from the originals; s1-09 is
 
 ## Done
 
+- **s1-25, a real game answers** (20 Dec, built on `udead-run`, waits for the owner's look): uDead's robot run (LIB_GAMES) plays
+  the 30 maps of 2009, LivingInn to ArcadeTwoHard (rush 6 s, then the J cheat), a line a map in the runs file; uDead answers the
+  lists level, character, high score, score and hears the picks (a map plays, a character is kept, `robot` starts / stops the
+  robot). Game Player: the game is asked first for every list (LIB_DEV). uDead's own pause screen `Data/GUI/Menus/uDead_pause.txt`.
+  The scores are made up from the run (100 a living taken before the cheat, 10 a dead standing, less 2 a second). Test t116.
+  Not yet: the Maker asking the game under it (it still shows made-up names), Game over shown by the player.
+
 - **s1-18, ready-made screens** (20 Dec, merged 20 Dec; the owner: "the menus look great", no Back line in them): nine menu files in `Data/GUI/Menus` (game over, levels,
   characters, difficulty, load game, save game, high scores, how to play, credits); the Maker's **File > Start from**; the actions `levels`,
   `characters`, `saved games` work now, and `difficulty`, `save as`, `high scores`, `how to play`, `credits` are new. New in a menu file: `text: yes`,
