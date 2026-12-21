@@ -229,7 +229,7 @@ hidden stack already has the game's own engine, so the console (`LIB_ig3d/liveco
   already uses F4).
 - The mouse: **the game first**, unless the command line / LLM comment field is open.
 
-**s1-21 step 1, built 20 Dec (branch `overlays`, waits for the owner's look):**
+**s1-21 step 1, built 20 Dec, MERGED + PUSHED 20 Dec (the owner: "looks great"):**
 - File > Load... > Overlay and the Overlay tab (Load overlay..., No overlay, Console (F4)): a menu file drawn over the game, under
   the menu, by a second copy of lib_screens (hidden stack "MkOverlay", its group "ScreensOverlay"); fonts, glows, pictures and the
   lit line work as in a menu. lib_screens: `Screens.SetLayer`, `Screens.SetHome`; a control of another copy is not its own.
