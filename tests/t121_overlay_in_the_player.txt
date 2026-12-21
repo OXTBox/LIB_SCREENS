@@ -131,6 +131,18 @@ try
    put ck("no such file: said, the old one stays", the result & Screens.OverlayShown(), "no file" && tP & "nowhere.txttrue") & return after tLog
    dispatch "Player.OverlayTry" to tS
    put ck("empty: the game's own again", the label of button "ScreensMenu_1" of group "ScreensOverlay" of tC, "ADD ONE") & return after tLog
+   -- as it is typed in the console
+   dispatch "Player.Console" to tS with true
+   put Con.Do(the long id of field "PlayerConIn" of tC, "Player.OverlayTry " & quote & tP & "LIB_SCREENS/tests/fixtures/Overlay_snow.txt" & quote) into tA
+   dispatch "Player.Console" to tS with false
+   put ck("typed in the console", (tA begins with "overlay:") & Screens.OverlayShown(), "truetrue") & return after tLog
+   dispatch "Player.OverlayTry" to tS
+   ---------------------------------------------------------------- paused without a menu
+   dispatch "Player.TogglePause" to tS
+   put value("T121.Sum()", tC) into tA
+   T121.Click the long id of group "ScreensOverlay" of tC, 1
+   put ck("paused: a click on a line does nothing", value("T121.Sum()", tC) & bPaused, tA & "true") & return after tLog
+   dispatch "Player.TogglePause" to tS
    ---------------------------------------------------------------- the end
    dispatch "Player.Halt" to tS with "done"
    put ck("the game ended: gone", (there is a group "ScreensOverlay" of tC) & (there is a stack "ScreensOverlayLib"), "falsefalse") & return after tLog
