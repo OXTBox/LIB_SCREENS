@@ -176,6 +176,16 @@ script "LIB_SCREENS"
 ##   ["line back"] "0,40,0  edge 128,255,128 1  wide 220  tall 52"  a box behind each line, at least that wide and tall
 ##   ["lit back"]  "128,255,128  edge 128,255,128 1"   the lit line's box (with "lit color" for its words)
 ##   Screens.BoxParts(pValue, pKey) / Screens.BoxText(pKey, pA)   a box line as an array and back
+## SNOW AND SPARKLES (s1-28, 21 Dec 2026). Two more lines, over the game and under the words (written only when on):
+##   ["snow"] "235,245,255  amount 60  size 4"        how many flakes, the biggest one's size; "off" at the end: none
+##   ["sparkles"] "255,240,160  amount 24  size 9  on words"   "on words": they twinkle on the words only, else everywhere
+##   Screens.Effect pKind [, pValue]         while the menu shows (a console line, an overlay's item: runs: Screens.Effect "snow"):
+##                                           no value: on or off; "on", "off", a number (how many), or a whole line as above. It
+##                                           lasts until the menu goes or its own line changes, and is not saved
+##   Screens.EffectNow(pKind)                its line now; Screens.EffectsTo pStack: another copy of this library hears
+##                                           Screens.Effect instead, while that stack is there (the Maker's overlay)
+##   Each kind is one graphic of plain lines, "ScreensFx_snow": no picture, no marker, so every engine draws it. It takes clicks on
+##   its lines, as any graphic: a host that passes clicks on lets them through by that name, as it does for "ScreensVeil".
 ##   Screens.MenuFile(pName, pGame [, pRoots])   a menu file by name: GUI/Menus/<pGame>_<pName>.txt, else default_<pName>.txt,
 ##                                           in a Data folder, the player's own first; empty: none
 ##   Screens.MenuOwnMouse pOn                true: the menu's group takes the mouse itself (a game's card script under it hears no
@@ -1021,7 +1031,7 @@ end Screens.GlowStep
 
 -------------------------------------------------------------------- menu screens from a file (s1-03 step 1)
 
-constant kMenuKeys = "screen,letters,anchor,font,vector style,size,style,align,line height,line width,letter spacing,color,shadow,glow,lit color,lit shadow,lit glow,fade,lines,scrollbar,picture,picture mouseover,title,hint,box,line back,lit back,item,gap"
+constant kMenuKeys = "screen,letters,anchor,font,vector style,size,style,align,line height,line width,letter spacing,color,shadow,glow,lit color,lit shadow,lit glow,fade,lines,scrollbar,picture,picture mouseover,title,hint,box,line back,lit back,snow,sparkles,item,gap"
 constant kMenuEffectMax = 40
 constant kMenuAnchors = "Top Left,Top Center,Top Right,Center Left,Center,Center Right,Bottom Left,Bottom Center,Bottom Right"
 constant kMenuStyles = "bold,italic,underline,3d"
@@ -1032,6 +1042,16 @@ constant kVectorStyles = "Plain,Wide,Tall,Dotted,Broken"
 constant kMenuLineMax = 12        -- how thick a vector letter's lines can be
 constant kMenuSpaceMax = 60       -- and how far apart its letters
 constant kMenuLinesMax = 99       -- "lines": how many show at once (s1-07)
+
+constant kFxKinds = "snow,sparkles"
+constant kFxMS = 40             -- a new drawing this often
+constant kFxAmountMax = 200
+constant kFxSizeMax = 24
+constant kFxFall = 70           -- the nearest flakes fall this many pixels a second
+
+local sFx                       -- [kind] ["n"], then [i] its numbers; [kind]["for"]: what they were made for
+local sFxSet, sFxOf             -- [kind] what Screens.Effect asked; [kind] the menu's own line then
+local sFxWait, sFxAt, sFxClock, sFxStack, sFxSeed, sFxTo
 
 local sFonts, sMenuNotes
 local sMenuNow, sMenuCard, sMenuRows, sMenuFit, sMenuLit      -- the menu on the screen: one at a time
@@ -1099,6 +1119,9 @@ function Screens.NewMenu
    put "0,16,0  edge 128,255,128 2  blend 10  pad 30,14  off" into tA["box"]
    put "0,40,0  edge 128,255,128 1  wide 220  tall 52  off" into tA["line back"]
    put "128,255,128  edge 128,255,128 1  off" into tA["lit back"]
+   -- s1-28: snow falling, sparkles twinkling, over the game and under the words
+   put "235,245,255  amount 60  size 4  off" into tA["snow"]
+   put "255,240,160  amount 24  size 9  off" into tA["sparkles"]
    repeat for each item tLabel in "Continue,Screen,Sound,Controls,Restart,Exit"
       add 1 to i
       put tLabel into tA["items"][i]["label"]
@@ -1130,6 +1153,9 @@ end Screens.MenuNotes
 
 command Screens.ClearMenu pCard
    put 0 into sBindRow
+   put empty into sFxSet
+   put empty into sFxOf
+   put empty into sFx
    Screens.DropMenu pCard
    put empty into sMenuCard
    put empty into sMenuRows
@@ -1158,6 +1184,7 @@ command Screens.DropMenu pCard
    if sMenuPlayMsg is not empty then cancel sMenuPlayMsg
    put empty into sMenuPlayMsg
    put 0 into sMenuPlaying
+   Screens.FxStop
    if pCard is empty or not exists(pCard) then exit Screens.DropMenu
    if there is a group (Screens.LayerName()) of pCard then
       -- "unlock messages" would also undo the caller's lock (then the IDE hears of every button made: 30 times slower)
@@ -1462,6 +1489,7 @@ command Screens.BuildMenu pMenu, pCard, pRect, pBack
    if i > 0 and i > sMenuTop + tShow - 1 then put i - tShow + 1 into sMenuTop
    -- s1-16: the box round it all, then a box behind each line that shows, then the title and the hint
    Screens.FrameMake tG, tLeft, tTop, tWide, tDepth, tShow, tPitch, tRoom, tBoxA, tBackA, tTitle, tHint, tFont, tStyle, pMenu, tVector, tVec, tLine, tSpace
+   Screens.FxMake tG
    -- one set of controls for each line that shows (named after the item it shows, renamed when the list scrolls).
    -- 3D: the same words again behind, darker, a step down and right each (deepest first: all under the items)
    if t3D and not tVector then
@@ -1547,6 +1575,7 @@ command Screens.BuildMenu pMenu, pCard, pRect, pBack
    end if
    Screens.MenuFill
    Screens.MenuVeil
+   Screens.FxStart
    -- a host that paints the menu itself (s1-12, xRay) keeps the controls as its plan: where things are, what is lit
    if sMenuPainted is true then set the visible of tG to false
    -- s1-16: a host whose card has a game's script under the menu: the group keeps the mouse to itself
@@ -2046,6 +2075,349 @@ command Screens.MenuVeil
    unlock screen
 end Screens.MenuVeil
 
+-------------------------------------------------------------------- snow and sparkles (s1-28)
+-- The numbers live in sFx and outlast a redraw of the menu (BuildMenu makes the graphics anew at every change). Moved by the
+-- clock, not by the frame: a slow computer sees the same snow. Chance has its own row of numbers: a game's random numbers
+-- (and a recording that counts on them) stay as they were.
+
+-- a line as we keep it ("235,245,255  amount 60  size 4"), empty when it makes no sense. In any order; what is not there is as a
+-- new menu has it
+function Screens.FxText pKind, pValue
+   local tStart, tColor, tAmount, tSize, tOn, tWords, tItem, tNext
+   put word 1 to -1 of Screens.OneSpace(pValue) into pValue
+   if pValue is empty or pKind is not among the items of kFxKinds then return empty
+   repeat while pValue contains (comma & space) or pValue contains (space & comma)
+      replace (comma & space) with comma in pValue
+      replace (space & comma) with comma in pValue
+   end repeat
+   put Screens.NewMenu() into tStart
+   put word 1 of tStart[pKind] into tColor
+   put word 3 of tStart[pKind] into tAmount
+   put word 5 of tStart[pKind] into tSize
+   put true into tOn
+   put false into tWords
+   repeat for each word tItem in pValue
+      if tNext is "amount" or tNext is "size" then
+         if tItem is not an integer or tItem < 1 then return empty
+         if tNext is "amount" then
+            put min(kFxAmountMax, tItem) into tAmount
+         else
+            put min(kFxSizeMax, tItem) into tSize
+         end if
+         put empty into tNext
+      else if tItem is "amount" or tItem is "size" then
+         put tItem into tNext
+      else if tItem is "on" then
+         put true into tOn
+      else if tItem is "off" then
+         put false into tOn
+      else if tItem is "words" and pKind is "sparkles" then
+         put true into tWords
+      else if tItem is a color and the number of items of tItem is 3 then
+         put tItem into tColor
+      else
+         return empty
+      end if
+   end repeat
+   if tNext is not empty then return empty
+   put tColor & "  amount" && tAmount & "  size" && tSize into tItem
+   if tWords then put "  on words" after tItem
+   if not tOn then put "  off" after tItem
+   return tItem
+end Screens.FxText
+
+-- one part of such a line: color, amount, size, words, on
+function Screens.FxPart pValue, pPart
+   switch pPart
+      case "color"
+         return word 1 of pValue
+      case "amount"
+         return word 3 of pValue
+      case "size"
+         return word 5 of pValue
+      case "words"
+         return "words" is among the words of pValue
+      case "on"
+         return pValue is not empty and word -1 of pValue is not "off"
+   end switch
+   return empty
+end Screens.FxPart
+
+function Screens.EffectNow pKind
+   if pKind is not among the items of kFxKinds then return empty
+   if sFxSet[pKind] is not empty then return sFxSet[pKind]
+   return Screens.FxText(pKind, sMenuNow[pKind])
+end Screens.EffectNow
+
+command Screens.EffectsTo pStack
+   put pStack into sFxTo
+end Screens.EffectsTo
+
+-- the result: what it is now, in words
+command Screens.Effect pKind, pValue
+   local tNow, tNew
+   put toLower(word 1 to -1 of pKind) into pKind
+   if pKind is "sparkle" then put "sparkles" into pKind
+   if pKind is not among the items of kFxKinds then return "there is no effect" && quote & pKind & quote & ": snow, sparkles"
+   if sFxTo is not empty and there is a stack sFxTo then
+      dispatch "Screens.Effect" to stack sFxTo with pKind, pValue
+      return the result
+   end if
+   if not Screens.MenuShown() then return "no menu or overlay shows"
+   put Screens.EffectNow(pKind) into tNow
+   put tNow into tNew
+   if word -1 of tNew is "off" then put word 1 to -2 of tNew into tNew
+   put word 1 to -1 of pValue into pValue
+   switch
+      case pValue is empty
+         if Screens.FxPart(tNow, "on") then put " off" after tNew
+         break
+      case pValue is "on"
+         break
+      case pValue is "off"
+         put " off" after tNew
+         break
+      case pValue is an integer
+         if pValue < 1 then
+            put " off" after tNew
+         else
+            put pValue into word 3 of tNew
+         end if
+         break
+      default
+         put pValue into tNew
+   end switch
+   put Screens.FxText(pKind, tNew) into tNew
+   if tNew is empty then return "not a line for" && pKind & ":" && pValue
+   put tNew into sFxSet[pKind]
+   Screens.MenuRedraw
+   if Screens.FxPart(tNew, "on") then return pKind && "on:" && tNew
+   return pKind && "off"
+end Screens.Effect
+
+-- the graphics, empty: called where the words' controls are about to be made, so the words lie over them and keep the mouse
+command Screens.FxMake pG
+   local tKind, tLine
+   repeat for each item tKind in kFxKinds
+      -- the menu's own line changed (not by a page opening over it): what was asked for the one before is over
+      if sPageOwn is not true then
+         if sFxOf[tKind] is not (sMenuNow["name"] & tab & sMenuNow[tKind]) then delete variable sFxSet[tKind]
+         put sMenuNow["name"] & tab & sMenuNow[tKind] into sFxOf[tKind]
+      end if
+      put Screens.EffectNow(tKind) into tLine
+      if not Screens.FxPart(tLine, "on") then
+         delete variable sFx[tKind]
+         next repeat
+      end if
+      reset the templateGraphic
+      set the style of the templateGraphic to "polygon"
+      set the filled of the templateGraphic to false
+      set the opaque of the templateGraphic to false
+      set the traversalOn of the templateGraphic to false
+      set the foregroundColor of the templateGraphic to Screens.FxPart(tLine, "color")
+      set the lineSize of the templateGraphic to max(1, Screens.FxPart(tLine, "size") div 6)
+      create graphic ("ScreensFx_" & tKind) in pG
+      reset the templateGraphic
+   end repeat
+end Screens.FxMake
+
+command Screens.FxStop
+   if sFxWait is not empty then cancel sFxWait
+   put empty into sFxWait
+end Screens.FxStop
+
+command Screens.FxStart
+   Screens.FxStop
+   if the number of elements of sFx is 0 and not Screens.FxAny() then exit Screens.FxStart
+   -- the window by name: asking "exists" of a card of a closed stack would read that stack in again from its file
+   put the short name of the owner of sMenuCard into sFxStack
+   put 0 into sFxAt
+   Screens.FxTick
+end Screens.FxStart
+
+function Screens.FxAny
+   local tKind
+   repeat for each item tKind in kFxKinds
+      if Screens.FxPart(Screens.EffectNow(tKind), "on") then return true
+   end repeat
+   return false
+end Screens.FxAny
+
+-- one step and one drawing of each kind that is on; nothing on, or the menu gone: it ends by itself
+command Screens.FxTick
+   local tG, tNow, tDt, tKind, tC, tAny, tWas
+   Screens.FxStop
+   if sFxStack is empty or not (sFxStack is among the lines of the openStacks) then exit Screens.FxTick
+   if not Screens.MenuShown() then exit Screens.FxTick
+   put the long id of group (Screens.LayerName()) of sMenuCard into tG
+   put the milliseconds into tNow
+   put 0 into tDt
+   if sFxAt > 0 then put max(0, min(200, tNow - sFxAt)) into tDt
+   put tNow into sFxAt
+   add tDt to sFxClock
+   put false into tAny
+   put the lockMessages into tWas
+   lock screen
+   set the lockMessages to true
+   repeat for each item tKind in kFxKinds
+      if there is not a graphic ("ScreensFx_" & tKind) of tG then next repeat
+      put the long id of graphic ("ScreensFx_" & tKind) of tG into tC
+      put true into tAny
+      if tKind is "snow" then
+         set the points of tC to Screens.FxSnow(Screens.EffectNow("snow"), the rect of tG, tDt / 1000)
+      else
+         set the points of tC to Screens.FxSparkles(Screens.EffectNow("sparkles"), the rect of tG)
+      end if
+   end repeat
+   set the lockMessages to tWas
+   unlock screen
+   if not tAny then exit Screens.FxTick
+   send "Screens.FxTick" to me in max(10, kFxMS - (the milliseconds - tNow)) milliseconds
+   put the result into sFxWait
+end Screens.FxTick
+
+-- is it still going (tests, a host that wants to know)
+function Screens.FxRunning
+   return sFxWait is not empty and sFxWait is among the items of Screens.FxPending()
+end Screens.FxRunning
+
+function Screens.FxPending
+   local tLine, tOut
+   repeat for each line tLine in the pendingMessages
+      put item 1 of tLine & comma after tOut
+   end repeat
+   return tOut
+end Screens.FxPending
+
+-- 0 up to 1
+function Screens.FxChance
+   if sFxSeed is not a number or sFxSeed < 1 then put 20261221 into sFxSeed
+   put (sFxSeed * 16807) mod 2147483647 into sFxSeed
+   return sFxSeed / 2147483647
+end Screens.FxChance
+
+-- pStep seconds later: the points of all flakes. A small flake is far: it falls slower
+function Screens.FxSnow pLine, pRect, pStep
+   local tN, tSize, tW, tH, tL, tT, tFor, i, tF, tX, tY, tR, tA, tB, tOut, tAll
+   put Screens.FxPart(pLine, "amount") into tN
+   put Screens.FxPart(pLine, "size") into tSize
+   put item 1 of pRect into tL
+   put item 2 of pRect into tT
+   put item 3 of pRect - tL into tW
+   put item 4 of pRect - tT into tH
+   put tN && tSize && tW && tH into tFor
+   if sFx["snow"]["for"] is not tFor then
+      put empty into tAll
+      repeat with i = 1 to tN
+         put 0.35 + 0.65 * Screens.FxChance() into tF["near"]
+         put Screens.FxChance() * tW into tF["x"]
+         put Screens.FxChance() * tH into tF["y"]
+         put Screens.FxChance() * 6.283 into tF["sway"]
+         put max(1, tSize * tF["near"]) into tR
+         put tR into tF["r"]
+         -- its arms, turned a little: half of each
+         put Screens.FxChance() * 1.047 into tA
+         put round(tR * cos(tA), 1) into tF["ax"]
+         put round(tR * sin(tA), 1) into tF["ay"]
+         put round(tR * cos(tA + 1.047), 1) into tF["bx"]
+         put round(tR * sin(tA + 1.047), 1) into tF["by"]
+         put round(tR * cos(tA + 2.094), 1) into tF["cx"]
+         put round(tR * sin(tA + 2.094), 1) into tF["cy"]
+         put tF into tAll[i]
+      end repeat
+      put empty into sFx["snow"]
+      put tAll into sFx["snow"]["all"]
+      put tFor into sFx["snow"]["for"]
+   end if
+   repeat with i = 1 to tN
+      put sFx["snow"]["all"][i] into tF
+      put tF["y"] + pStep * kFxFall * tF["near"] into tY
+      if tY > tH + tF["r"] then
+         put - tF["r"] into tY
+         put Screens.FxChance() * tW into sFx["snow"]["all"][i]["x"]
+      end if
+      put tY into sFx["snow"]["all"][i]["y"]
+      put tL + tF["x"] + 14 * tF["near"] * sin(tF["sway"] + sFxClock / 1400) into tX
+      add tT to tY
+      put round(tX - tF["ax"]) & comma & round(tY - tF["ay"]) & return & round(tX + tF["ax"]) & comma & round(tY + tF["ay"]) & return & return after tOut
+      put round(tX - tF["bx"]) & comma & round(tY - tF["by"]) & return & round(tX + tF["bx"]) & comma & round(tY + tF["by"]) & return & return after tOut
+      if tF["r"] >= 2.5 then put round(tX - tF["cx"]) & comma & round(tY - tF["cy"]) & return & round(tX + tF["cx"]) & comma & round(tY + tF["cy"]) & return & return after tOut
+   end repeat
+   return char 1 to -3 of tOut
+end Screens.FxSnow
+
+-- the points of all sparkles now: each opens, closes, and comes again somewhere else
+function Screens.FxSparkles pLine, pRect
+   local tN, tSize, tFor, i, tF, tR, tK, tOut, tX, tY
+   put Screens.FxPart(pLine, "amount") into tN
+   put Screens.FxPart(pLine, "size") into tSize
+   put tN && tSize && pRect && Screens.FxPart(pLine, "words") into tFor
+   if sFx["sparkles"]["for"] is not tFor then
+      put empty into sFx["sparkles"]
+      put tFor into sFx["sparkles"]["for"]
+   end if
+   repeat with i = 1 to tN
+      put sFx["sparkles"]["all"][i] into tF
+      if tF is empty or sFxClock >= tF["end"] then
+         put empty into tK
+         if tF is empty then put Screens.FxChance() * 1200 into tK
+         put Screens.FxPlace(pRect, Screens.FxPart(pLine, "words")) into tR
+         put empty into tF
+         put item 1 of tR into tF["x"]
+         put item 2 of tR into tF["y"]
+         put tSize * (0.4 + 0.6 * Screens.FxChance()) into tF["r"]
+         put sFxClock + tK into tF["from"]
+         put tF["from"] + 500 + 800 * Screens.FxChance() into tF["end"]
+         put tF into sFx["sparkles"]["all"][i]
+      end if
+      put (sFxClock - tF["from"]) / (tF["end"] - tF["from"]) into tK
+      if tK <= 0 then next repeat
+      put tF["r"] * sin(3.1416 * tK) into tR
+      if tR < 0.8 then next repeat
+      put tF["x"] into tX
+      put tF["y"] into tY
+      put tX & comma & round(tY - tR) & return & tX & comma & round(tY + tR) & return & return after tOut
+      put round(tX - tR * 0.7) & comma & tY & return & round(tX + tR * 0.7) & comma & tY & return & return after tOut
+      if tR >= 5 then
+         put round(tR * 0.3) into tR
+         put (tX - tR) & comma & (tY - tR) & return & (tX + tR) & comma & (tY + tR) & return & return after tOut
+         put (tX - tR) & comma & (tY + tR) & return & (tX + tR) & comma & (tY - tR) & return & return after tOut
+      end if
+   end repeat
+   return char 1 to -3 of tOut
+end Screens.FxSparkles
+
+-- where the next sparkle opens: anywhere, or on the words that show (a corner of a vector letter, any place on a font's word)
+function Screens.FxPlace pRect, pOnWords
+   local tTry, tS, tC, tPts, tAt, tWide, tL
+   if pOnWords and sMenuShow > 0 then
+      repeat with tTry = 1 to 6
+         put 1 + trunc(Screens.FxChance() * sMenuShow) into tS
+         put sMenuSlots[tS]["front"] into tC
+         if tC is empty or not exists(tC) or the label of tC is empty then next repeat
+         if sMenuSlots[tS]["lines"] is not empty then
+            put the points of sMenuSlots[tS]["lines"] into tPts
+            put line (1 + trunc(Screens.FxChance() * the number of lines of tPts)) of tPts into tAt
+            if the number of items of tAt is 2 then return round(item 1 of tAt) & comma & round(item 2 of tAt)
+            next repeat
+         end if
+         put min(the width of tC, the formattedWidth of tC) into tWide
+         switch the textAlign of tC
+            case "left"
+               put the left of tC into tL
+               break
+            case "right"
+               put the right of tC - tWide into tL
+               break
+            default
+               put item 1 of the loc of tC - tWide div 2 into tL
+         end switch
+         return round(tL + Screens.FxChance() * tWide) & comma & round(the top of tC + Screens.FxChance() * the height of tC)
+      end repeat
+   end if
+   return round(item 1 of pRect + Screens.FxChance() * (item 3 of pRect - item 1 of pRect)) & comma & round(item 2 of pRect + Screens.FxChance() * (item 4 of pRect - item 2 of pRect))
+end Screens.FxPlace
+
 -------------------------------------------------------------------- the lit item, keys and picks (s1-05)
 
 command Screens.MenuHost pTarget, pMessage, pAsk, pList
@@ -2417,6 +2789,18 @@ function Screens.MenuScene
          case tName is "ScreensVeil"
             put round((100 - the blendLevel of tC) * 255 / 100) into tA
             put "rect" & tab & tR & tab & Screens.RGB(the backgroundColor of tC) & comma & tA & return after tOut
+            break
+         case tName begins with "ScreensFx_"
+            -- s1-28: snow or sparkles, as they are now
+            put empty into tPts
+            repeat for each line tPt in the points of tC
+               if tPt is empty then
+                  put "- " after tPts
+               else
+                  put tPt & space after tPts
+               end if
+            end repeat
+            if tPts is not empty then put "lines" & tab & the lineSize of tC & tab & Screens.RGB(the foregroundColor of tC) & ",255" & tab & tab & tab & word 1 to -1 of tPts & return after tOut
             break
          case tName begins with "ScreensBar"
             put "rect" & tab & tR & tab & Screens.RGB(the backgroundColor of tC) & ",255" & return after tOut
@@ -4067,6 +4451,8 @@ function Screens.MenuText pMenu
          case "box"
          case "line back"
          case "lit back"
+         case "snow"
+         case "sparkles"
             -- s1-16: written only when there is one (a file from before stays as it was)
             put pMenu[tKey] into tValue
             if tValue is empty or word -1 of tValue is "off" then
@@ -4330,6 +4716,9 @@ function Screens.MenuCheck pKey, pValue
       case "line back"
       case "lit back"
          return Screens.BoxText(pKey, Screens.BoxParts(pValue, pKey))
+      case "snow"
+      case "sparkles"
+         return Screens.FxText(pKey, pValue)
       case "color"
       case "lit color"
          replace space with empty in pValue

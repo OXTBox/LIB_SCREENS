@@ -1,0 +1,180 @@
+-- LIB_SCREENS (21 Dec 2026, s1-28): snow and sparkles over the game, under the words: two lines of a menu file, a console line
+-- (Screens.Effect), the Maker's Effects button; a click on a flake is the click of what lies under it.
+-- Run: python3 -I ~/projects/OXT-BEYOND/tests/oxt_headless.py --engine both ~/projects/LIB_SCREENS/tests/t118_snow_and_sparkles.txt
+local tP, tS, tC, tOut, tErr, tG, tV, tOv, tMenu, tR, tN, tA, tB, tX, i
+put $HOME & "/projects/LIB_SCREENS/" into tP
+put tP & "tests/_out_t118" into tOut
+if there is not a folder tOut then create folder tOut
+try
+   go invisible stack (tP & "menu_maker/Menu_Screen_Maker.livecode")
+   put "Menu_Screen_Maker" into tS
+   set the defaultStack to tS
+   put the long id of card "Maker" of stack tS into tC
+   ---------------------------------------------------------------- the line in the file
+   put ck("just on", Screens.FxText("snow", "on"), "235,245,255  amount 60  size 4") & return after tLog
+   put ck("any order", Screens.FxText("sparkles", "on words size 5 255, 0, 0 amount 9"), "255,0,0  amount 9  size 5  on words") & return after tLog
+   put ck("too many: the most there can be", Screens.FxText("snow", "amount 9999"), "235,245,255  amount 200  size 4") & return after tLog
+   put ck("no sense: empty", Screens.FxText("snow", "amount") & Screens.FxText("snow", "blue-ish") & Screens.FxText("snow", "size -3") & Screens.FxText("rain", "on"), empty) & return after tLog
+   put Screens.NewMenu() into tMenu
+   put ck("a menu without them: no line in its file", Screens.MenuText(tMenu) contains "snow" or Screens.MenuText(tMenu) contains "sparkles", false) & return after tLog
+   put Screens.FxText("snow", "on") into tMenu["snow"]
+   put Screens.FxText("sparkles", "on words") into tMenu["sparkles"]
+   put Screens.ReadMenu(Screens.MenuText(tMenu)) into tR
+   put ck("written and read again", tR["snow"] & "|" & tR["sparkles"], tMenu["snow"] & "|" & tMenu["sparkles"]) & return after tLog
+   put ck("no complaint", tR["notes"], empty) & return after tLog
+   ---------------------------------------------------------------- the Maker's button
+   put ck("the Effects button", there is a button "Effects" of tC and the label of button "Effects" of tC is "None  v", true) & return after tLog
+   put ck("nothing on: no graphic, nothing waits", (there is a graphic "ScreensFx_snow" of tC) & Screens.FxRunning(), "falsefalse") & return after tLog
+   dispatch "Mk.EffectsPick" to stack tS with "Snow"
+   put ck("Snow: its graphic", there is a graphic "ScreensFx_snow" of group "ScreensMenu" of tC, true) & return after tLog
+   put ck("the button says so", the label of button "Effects" of tC, "Snow  v") & return after tLog
+   dispatch "Mk.EffectsPick" to stack tS with "Many"
+   put ck("Many", word 3 of Screens.EffectNow("snow"), 140) & return after tLog
+   put ck("ticked in its menu", T118.F("Mk.EffectsMenu") contains "!cMany" and T118.F("Mk.EffectsMenu") contains "!cSnow", true) & return after tLog
+   dispatch "Mk.EffectsPick" to stack tS with "Sparkles on the words only"
+   put ck("Sparkles on the words: on", Screens.EffectNow("sparkles"), "255,240,160  amount 60  size 9  on words") & return after tLog
+   put the long id of group "ScreensMenu" of tC into tG
+   put ck("under every word", the layer of graphic "ScreensFx_sparkles" of tG < the layer of graphic "ScreensMenuLines_1" of tG, true) & return after tLog
+   dispatch "Mk.Fade" to stack tS with 40
+   put ck("over the veil", the layer of graphic "ScreensVeil" of tG < the layer of graphic "ScreensFx_snow" of tG, true) & return after tLog
+   dispatch "Mk.Fade" to stack tS with 0
+   ---------------------------------------------------------------- it moves
+   put the points of graphic "ScreensFx_snow" of tC into tA
+   wait 300 milliseconds with messages
+   put the points of graphic "ScreensFx_snow" of tC into tB
+   put ck("the snow moves", tA is not empty and tA is not tB, true) & return after tLog
+   put ck("downwards", item 2 of line 1 of tB > item 2 of line 1 of tA, true) & return after tLog
+   put ck("all lines good points", T118.Bad(tB), 0) & return after tLog
+   wait 700 milliseconds with messages
+   put the points of graphic "ScreensFx_sparkles" of tC into tA
+   put ck("sparkles, good points", tA is not empty and T118.Bad(tA) is 0, true) & return after tLog
+   put ck("on the words", T118.Off(tA, tG), 0) & return after tLog
+   dispatch "Mk.Show" to stack tS
+   put ck("drawn anew by a change: the snow goes on where it was", T118.Near(tB, the points of graphic "ScreensFx_snow" of tC), true) & return after tLog
+   put ck("a menu host that paints (xRay) gets the lines", Screens.MenuScene() contains ("235,245,255,255"), true) & return after tLog
+   ---------------------------------------------------------------- saved
+   dispatch function "Mk.SaveFile" to stack tS with tOut & "/saved_snow.txt"
+   put Screens.LoadMenu(tOut & "/saved_snow.txt") into tR
+   put ck("saved with the menu", tR["snow"], "235,245,255  amount 140  size 4") & return after tLog
+   dispatch "Mk.EffectsPick" to stack tS with "None"
+   put ck("None: gone, nothing waits", (there is a graphic "ScreensFx_snow" of tC) & (there is a graphic "ScreensFx_sparkles" of tC) & Screens.FxRunning(), "falsefalsefalse") & return after tLog
+   ---------------------------------------------------------------- an overlay with its own snow, no game
+   put ck("an overlay with snow loads", T118.F("Mk.LoadOverlay", tP & "tests/fixtures/Overlay_snow.txt"), empty) & return after tLog
+   put the long id of group "ScreensOverlay" of tC into tOv
+   put ck("it snows in the overlay only", (there is a graphic "ScreensFx_snow" of tOv) & (there is a graphic "ScreensFx_snow" of group "ScreensMenu" of tC), "truefalse") & return after tLog
+   dispatch "Mk.OverlayPicked" to stack tS with 1, "snow", "console line", empty
+   put ck("its item takes the snow away (no game)", there is a graphic "ScreensFx_snow" of tC, false) & return after tLog
+   put "INFO " & field "Status" of tC & return after tLog
+   dispatch "Mk.OverlayPicked" to stack tS with 2, "sparkles", "console line", empty
+   put ck("and brings sparkles", there is a graphic "ScreensFx_sparkles" of group "ScreensOverlay" of tC, true) & return after tLog
+   ---------------------------------------------------------------- with a game
+   put ck("DotMaze loads under it", T118.F2("Mk.LoadGame", "DotMaze", empty), empty) & return after tLog
+   wait 1500 milliseconds with messages
+   put ck("what was asked lasts when the game comes", (there is a graphic "ScreensFx_snow" of tC) & (there is a graphic "ScreensFx_sparkles" of tC), "falsetrue") & return after tLog
+   dispatch "Mk.OverlayPicked" to stack tS with 3, "more", "console line", empty
+   put ck("a console line in the game reaches the overlay", there is a graphic "ScreensFx_snow" of group "ScreensOverlay" of tC, true) & return after tLog
+   put ck("150 flakes: the status line says it", field "Status" of tC contains "snow on: 220,235,255  amount 150", true) & return after tLog
+   put "INFO " & field "Status" of tC & return after tLog
+   put ck("under the overlay's words", the layer of graphic "ScreensFx_snow" of group "ScreensOverlay" of tC < the layer of graphic "ScreensMenuLines_1" of group "ScreensOverlay" of tC, true) & return after tLog
+   ---------------------------------------------------------------- a click on a flake
+   create invisible stack "T118Spy"
+   create button "Spy" in card 1 of stack "T118Spy"
+   set the script of button "Spy" of card 1 of stack "T118Spy" to "on Game.OnClick pX, pY, pB" & cr & "global gT118Clicks" & cr & "add 1 to gT118Clicks" & cr & "pass Game.OnClick" & cr & "end Game.OnClick"
+   set the defaultStack to tS
+   insert script of button "Spy" of card 1 of stack "T118Spy" into front
+   put the long id of graphic "ScreensFx_snow" of group "ScreensOverlay" of tC into tV
+   put the rect of graphic "Picture" of tC into tR
+   put ck("a flake over the bare picture: the game's", T118.G(tV, item 3 of tR - 20, item 4 of tR - 20), "game") & return after tLog
+   put the loc of button "ScreensMenu_2" of group "ScreensOverlay" of tC into tA
+   put ck("a flake over an overlay's word: the overlay's", T118.G(tV, item 1 of tA, item 2 of tA), "overlay") & return after tLog
+   put T118.F3("Mk.OverlayTarget", tV, item 1 of tA, item 2 of tA) into tN
+   put ck("its line", T118.F("Mk.OverlayLine", tN), 2) & return after tLog
+   -- the real way: the message a click on the flake sends (the mouse is elsewhere here, so the place is not the picture's)
+   send "mouseUp 1" to tV
+   wait 50 milliseconds with messages
+   put ck("mouseUp on a flake: no error", true, true) & return after tLog
+   -- DotMaze's usual play is over after some seconds and starts again 1.5 s later: a click in between is nobody's
+   repeat 10 times
+      dispatch "Mk.GameClick" to stack tS with item 3 of tR - 20, item 4 of tR - 20, 1
+      if T118.Clicks() > 0 then exit repeat
+      wait 300 milliseconds with messages
+   end repeat
+   put ck("the game's click still arrives", T118.Clicks(), 1) & return after tLog
+   remove script of button "Spy" of card 1 of stack "T118Spy" from front
+   -- the menu's own flakes
+   dispatch "Mk.EffectsPick" to stack tS with "Snow"
+   put the long id of graphic "ScreensFx_snow" of group "ScreensMenu" of tC into tV
+   put ck("a flake of the menu over the bare picture: the game's", T118.G(tV, item 3 of tR - 20, item 4 of tR - 20), "game") & return after tLog
+   put ck("over an overlay's word: the overlay's", T118.G(tV, item 1 of tA, item 2 of tA), "overlay") & return after tLog
+   dispatch "Mk.EffectsPick" to stack tS with "None"
+   ---------------------------------------------------------------- away again
+   dispatch "Mk.DropOverlay" to stack tS
+   put ck("No overlay: no snow left", there is a graphic "ScreensFx_snow" of tC, false) & return after tLog
+   put ck("nothing waits", the pendingMessages contains "Screens.FxTick", false) & return after tLog
+catch tErr
+   put "FAIL threw: " & line 1 to 6 of tErr & return after tLog
+end try
+try
+   Screens.Effect "snow"
+   put ck("no overlay: the same line is the menu's", there is a graphic "ScreensFx_snow" of group "ScreensMenu" of tC, true) & return after tLog
+   Screens.Effect "rain"
+   put ck("no such effect: said", the result contains "there is no effect", true) & return after tLog
+   -- saved, or closing would ask
+   dispatch function "Mk.SaveFile" to stack tS with tOut & "/saved_snow.txt"
+   put ck("still snowing when the window closes", Screens.FxRunning(), true) & return after tLog
+   dispatch "closeStackRequest" to stack tS
+   wait 200 milliseconds with messages
+   put ck("closed: nothing waits", the pendingMessages contains "Screens.FxTick", false) & return after tLog
+   put ck("and the window was not read in again", there is a stack "MkOverlay" or "Menu_Screen_Maker" is among the lines of the openStacks, false) & return after tLog
+catch tErr
+   put "FAIL threw: " & line 1 to 6 of tErr & return after tLog
+end try
+return tLog
+--HANDLERS--
+function T118.F pName, pParam
+   dispatch function pName to stack "Menu_Screen_Maker" with pParam
+   return the result
+end T118.F
+function T118.F2 pName, pParam, pMore
+   dispatch function pName to stack "Menu_Screen_Maker" with pParam, pMore
+   return the result
+end T118.F2
+function T118.F3 pName, pA, pB, pC
+   dispatch function pName to stack "Menu_Screen_Maker" with pA, pB, pC
+   return the result
+end T118.F3
+function T118.G pA, pB, pC
+   return T118.F3("Mk.MouseGoesTo", pA, pB, pC)
+end T118.G
+-- lines that are neither empty nor two whole numbers
+function T118.Bad pPts
+   local tLine, tN
+   put 0 into tN
+   repeat for each line tLine in pPts
+      if tLine is empty then next repeat
+      if the number of items of tLine is not 2 or item 1 of tLine is not an integer or item 2 of tLine is not an integer then add 1 to tN
+   end repeat
+   return tN
+end T118.Bad
+-- points further from the words than a sparkle is wide
+function T118.Off pPts, pG
+   local tLine, tN, tR, i
+   put 0 into tN
+   put the rect of button "ScreensMenu_1" of pG into tR
+   repeat with i = 2 to 6
+      put max(item 4 of tR, the bottom of button ("ScreensMenu_" & i) of pG) into item 4 of tR
+   end repeat
+   put (item 1 of tR - 14) & comma & (item 2 of tR - 14) & comma & (item 3 of tR + 14) & comma & (item 4 of tR + 14) into tR
+   repeat for each line tLine in pPts
+      if tLine is not empty and tLine is not within tR then add 1 to tN
+   end repeat
+   return tN
+end T118.Off
+-- the first flake is about where it was a second before (it falls 70 a second at most)
+function T118.Near pA, pB
+   return abs(item 1 of line 1 of pA - item 1 of line 1 of pB) < 40 and item 2 of line 1 of pB - item 2 of line 1 of pA < 160 and item 2 of line 1 of pB >= item 2 of line 1 of pA - 2
+end T118.Near
+function T118.Clicks
+   global gT118Clicks
+   return gT118Clicks + 0
+end T118.Clicks

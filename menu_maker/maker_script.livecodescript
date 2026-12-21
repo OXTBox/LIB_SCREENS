@@ -33,6 +33,8 @@
 ## OVERLAY (s1-21, decided with the owner 20 Dec) a menu file over the game, under the menu (Mk.LoadOverlay). Does > Console line
 ##        runs a line in the console; F4 shows the console (lines run in the game under it). The mouse: the menu item under it,
 ##        else the overlay's, else the game (Mk.MouseGoesTo)
+## EFFECTS under Frame (s1-28): snow, sparkles, over the game and under the words; saved with the menu, so an overlay made here
+##        brings its own. In a console line (F4, an overlay's item): Screens.Effect "snow" (on / off), also "on", "off", 120 (how many)
 ## SCRIPT the fourth tab (s1-14): the menu's script, written over the picture. Handlers are message.id, as a giant popup's items
 ##        would hear: menuPick.sound (picked; Does > My script), mouseEnter / mouseLeave.sound (lit / no longer), arrowKey.sound
 ##        (Left / Right while lit). The items on the left go to their handlers; Add a handler makes any of the four. Checked as it is typed (Check selects the mistake); saved beside
@@ -156,7 +158,7 @@ function Mk.UseScreens
       try
          put Screens.NewMenu() into tMenu
          -- the newest thing in it: an older copy has no such handler
-         if Screens.PageNames("a", "b", empty) is ("a/default_b_page.txt" & return & "a/default_b_card.livecode" & return & "a/default_b_group.livecodescript") and Screens.PageDepth() is an integer and Screens.BindRow() is an integer and Screens.PageKind("credits") is "GUI/Menus|credits" and Screens.MenuGrey(0) is false and tMenu["fade"] is not empty and tMenu["scrollbar"] is not empty and Screens.MenuName(0) is empty and tMenu["picture"] is "off" and Screens.MenuIsPainted() is among the words of "true false" and Screens.MenuPageOf() is an integer and Screens.ScriptHandler("a/b", "arrowKey") is "arrowKey.a.b" and Screens.MenuTyping() is an integer and Screens.MenuFile("x", empty, "/nowhere") is empty and Screens.FrameWords("A  size 9") is "A" then
+         if Screens.PageNames("a", "b", empty) is ("a/default_b_page.txt" & return & "a/default_b_card.livecode" & return & "a/default_b_group.livecodescript") and Screens.PageDepth() is an integer and Screens.BindRow() is an integer and Screens.PageKind("credits") is "GUI/Menus|credits" and Screens.MenuGrey(0) is false and tMenu["fade"] is not empty and tMenu["scrollbar"] is not empty and Screens.MenuName(0) is empty and tMenu["picture"] is "off" and Screens.MenuIsPainted() is among the words of "true false" and Screens.MenuPageOf() is an integer and Screens.ScriptHandler("a/b", "arrowKey") is "arrowKey.a.b" and Screens.MenuTyping() is an integer and Screens.MenuFile("x", empty, "/nowhere") is empty and Screens.FrameWords("A  size 9") is "A" and Screens.FxText("snow", "on") is not empty then
             Screens.MenuScriptsRun false       -- nothing an item does happens here (s1-14: its script never runs)
             Screens.SettingsLive false         -- s1-17: a page's settings step only in the picture (the Maker's window stays)
             return empty
@@ -352,6 +354,7 @@ command Mk.AddNew
    if "script" is not among the items of the uMakerParts of me then Mk.AddScript
    if "scriptadd" is not among the items of the uMakerParts of me then Mk.AddScriptAdd
    if "frame" is not among the items of the uMakerParts of me then Mk.AddFrame
+   if "effects" is not among the items of the uMakerParts of me then Mk.AddEffects
    if "overlay" is not among the items of the uMakerParts of me then Mk.AddOverlay
    if "console" is not among the items of the uMakerParts of me then Mk.AddConsole
    -- the About words are the script's, not the layout: always this script's own
@@ -767,6 +770,39 @@ command Mk.AddFrame
    end if
    Mk.PartDone "frame"
 end Mk.AddFrame
+
+-- s1-28: snow and sparkles, on the free row under Frame
+command Mk.AddEffects
+   local tWas, tG
+   put the long id of card "Maker" of me into tG
+   if there is a group "Menu_Properties_Group" of tG then
+      set the defaultStack to the short name of me
+      lock screen
+      put the lockMessages into tWas
+      set the lockMessages to true
+      put the long id of group "Menu_Properties_Group" of tG into tG
+      Mk.Template "field"
+      set the opaque of the templateField to false
+      set the showBorder of the templateField to false
+      set the lockText of the templateField to true
+      set the traversalOn of the templateField to false
+      set the textColor of the templateField to kDim
+      set the textAlign of the templateField to "right"
+      create field "L_Effects" in tG
+      set the rect of field "L_Effects" of tG to 14, 570, 94, 594
+      set the text of field "L_Effects" of tG to "Effects"
+      Mk.Template "button"
+      create button "Effects" in tG
+      set the rect of button "Effects" of tG to 100, 570, 250, 594
+      set the label of button "Effects" of tG to "None  v"
+      set the toolTip of button "Effects" of tG to "Snow or sparkles over the game, under the words. Saved with the menu; a menu shown as an overlay brings its own"
+      reset the templateField
+      reset the templateButton
+      set the lockMessages to tWas
+      unlock screen
+   end if
+   Mk.PartDone "effects"
+end Mk.AddEffects
 
 -- pictures beside the lines (s1-10): right of Scroll bar's On, which was free
 command Mk.AddPictures
@@ -1559,6 +1595,105 @@ function Mk.FrameLabel
    return char 1 to -3 of tOut & "  v"
 end Mk.FrameLabel
 
+-------------------------------------------------------------------- snow and sparkles (s1-28)
+
+constant kFxHowMany = "A few|25|10,Some|60|24,Many|140|60"   -- flakes, sparkles; any other number: in the menu file
+
+function Mk.FxOn pKind
+   return Screens.FxPart(sMenu[pKind], "on")
+end Mk.FxOn
+
+function Mk.EffectsMenu
+   local tOut, tRow, tMany
+   put Mk.Tick(Mk.FxOn("snow")) & "Snow" & return & Mk.Tick(Mk.FxOn("sparkles")) & "Sparkles" & return & "-" into tOut
+   put Mk.FxMany() into tMany
+   repeat for each item tRow in kFxHowMany
+      set the itemDelimiter to "|"
+      put return & Mk.Tick(item 1 of tRow is tMany) & item 1 of tRow after tOut
+      set the itemDelimiter to comma
+   end repeat
+   put return & "-" & return & Mk.Tick(Screens.FxPart(sMenu["sparkles"], "words")) & "Sparkles on the words only" after tOut
+   put return & "-" & return & "Color of the snow..." & return & "Color of the sparkles..." & return & "-" & return & "None" after tOut
+   return tOut
+end Mk.EffectsMenu
+
+-- A few, Some or Many, empty: a number of its own (of the snow, or of the sparkles when only they are on)
+function Mk.FxMany
+   local tRow, tKind, tAt
+   put "snow" into tKind
+   put 2 into tAt
+   if Mk.FxOn("sparkles") and not Mk.FxOn("snow") then
+      put "sparkles" into tKind
+      put 3 into tAt
+   end if
+   repeat for each item tRow in kFxHowMany
+      set the itemDelimiter to "|"
+      if item tAt of tRow is Screens.FxPart(sMenu[tKind], "amount") then return item 1 of tRow
+      set the itemDelimiter to comma
+   end repeat
+   return empty
+end Mk.FxMany
+
+command Mk.EffectsPick pItem
+   local tKind, tLine, tRow
+   put empty into sSay
+   switch pItem
+      case "Snow"
+      case "Sparkles"
+         put toLower(pItem) into tKind
+         put not Mk.FxOn(tKind) into tLine
+         Mk.EffectPart tKind, "on", tLine
+         if tLine and sGame is empty then put pItem && "shows best over a game: pick one in the Game tab's list" into sSay
+         break
+      case "Sparkles on the words only"
+         Mk.EffectPart "sparkles", "words", not Screens.FxPart(sMenu["sparkles"], "words")
+         if not Mk.FxOn("sparkles") then Mk.EffectPart "sparkles", "on", true
+         break
+      case "Color of the snow..."
+      case "Color of the sparkles..."
+         put char 1 to -4 of word -1 of pItem into tKind
+         answer color with Screens.FxPart(sMenu[tKind], "color")
+         if it is empty then exit Mk.EffectsPick
+         Mk.EffectPart tKind, "color", Screens.RGB(it)
+         break
+      case "None"
+         Mk.EffectPart "snow", "on", false
+         Mk.EffectPart "sparkles", "on", false
+         break
+      default
+         repeat for each item tRow in kFxHowMany
+            set the itemDelimiter to "|"
+            if item 1 of tRow is pItem then
+               Mk.EffectPart "snow", "amount", item 2 of tRow
+               Mk.EffectPart "sparkles", "amount", item 3 of tRow
+            end if
+            set the itemDelimiter to comma
+         end repeat
+   end switch
+   Mk.Show
+end Mk.EffectsPick
+
+-- one part (color, amount, size, words, on) of the menu's snow or sparkles line; the caller draws (Mk.Show)
+command Mk.EffectPart pKind, pPart, pValue
+   local tA, tPart, tLine
+   repeat for each item tPart in "color,amount,size,words,on"
+      put Screens.FxPart(sMenu[pKind], tPart) into tA[tPart]
+   end repeat
+   put pValue into tA[pPart]
+   put tA["color"] && "amount" && tA["amount"] && "size" && tA["size"] into tLine
+   if tA["words"] then put " on words" after tLine
+   if not tA["on"] then put " off" after tLine
+   put Screens.FxText(pKind, tLine) into tLine
+   if tLine is not empty then put tLine into sMenu[pKind]
+end Mk.EffectPart
+
+function Mk.EffectsLabel
+   if Mk.FxOn("snow") and Mk.FxOn("sparkles") then return "Snow, sparkles  v"
+   if Mk.FxOn("snow") then return "Snow  v"
+   if Mk.FxOn("sparkles") then return "Sparkles  v"
+   return "None  v"
+end Mk.EffectsLabel
+
 command Mk.Use pMenu, pFile
    -- a box still being typed in would put its value into the new one
    if there is a card "Maker" of me and the short name of this card of me is "Maker" then focus on nothing
@@ -1782,6 +1917,7 @@ command Mk.Show
    Mk.PutField "Font", sMenu["font"]
    Mk.PutField "Size", sMenu["size"]
    if there is a button "Frame" of sC then set the label of button "Frame" of sC to Mk.FrameLabel()
+   if there is a button "Effects" of sC then set the label of button "Effects" of sC to Mk.EffectsLabel()
    Mk.PutField "Height", Screens.MenuPitch(sMenu)
    Mk.Light "HeightFixed", sMenu["height"] is not "auto"
    if sMenu["height"] is "auto" then
@@ -2769,6 +2905,9 @@ on mouseUp pButton
       case "Frame"
          Mk.Popup "frame", Mk.FrameMenu(), "Frame"
          break
+      case "Effects"
+         Mk.Popup "effects", Mk.EffectsMenu(), "Effects"
+         break
       case "There_no"
          Mk.There false
          break
@@ -2860,7 +2999,7 @@ on mouseUp pButton
             -- the arrow keys go to the picture from here on. A moment later: leaving a box can make the picture anew, and
             -- this click's own button with it (a picture counts with "picture mouseover on")
             send "Mk.PictureClick" && Screens.MenuMouseLine(the long id of the target) to me in 0 milliseconds
-         else if tName is among the items of "Picture,ScreensVeil,ScreensBar,ScreensBarThumb" or tName begins with "UG_" then
+         else if tName is among the items of "Picture,ScreensBar,ScreensBarThumb" or Mk.SeeThrough(tName) or tName begins with "UG_" then
             focus on nothing
          else if tName begins with "Look_" then
             Mk.Look char 6 to -1 of tName
@@ -3410,6 +3549,7 @@ function Mk.OverlayLib
       return "the overlay's copy of lib_screens has a mistake:" && line 1 of tWhy
    end if
    dispatch "Screens.SetHome" to stack "MkOverlay" with tLib
+   Screens.EffectsTo "MkOverlay"       -- s1-28: a console line's Screens.Effect is the overlay's while there is one
    dispatch "Screens.SetLayer" to stack "MkOverlay" with "ScreensOverlay"
    dispatch "Screens.MenuScriptsRun" to stack "MkOverlay" with false
    dispatch "Screens.SettingsLive" to stack "MkOverlay" with false
@@ -3509,16 +3649,24 @@ end Mk.InOverlay
 -- the control clicked, or, when it is the menu's veil (Fade) or the picture, the overlay's control under the mouse there
 function Mk.OverlayTarget pControl, pX, pY
    local tName
-   if there is not a stack "MkOverlay" or Mk.InOverlay(pControl) then return pControl
+   if there is not a stack "MkOverlay" then return pControl
    put the short name of pControl into tName
-   if tName is among the items of "Picture,ScreensVeil" or tName begins with "UG_" then
+   if Mk.InOverlay(pControl) and not Mk.SeeThrough(tName) then return pControl
+   if tName is "Picture" or Mk.SeeThrough(tName) or tName begins with "UG_" then
       if pX is empty then put the mouseH into pX
       if pY is empty then put the mouseV into pY
       dispatch function "Screens.MenuControlAt" to stack "MkOverlay" with pX, pY
       if the result is not empty then return the result
+      -- a flake of the overlay with nothing of it there: as the bare picture
+      if Mk.InOverlay(pControl) then return the long id of graphic "Picture" of sC
    end if
    return pControl
 end Mk.OverlayTarget
+
+-- the veil (Fade), snow and sparkles (s1-28) lie over the game and take no click: what is under them gets it
+function Mk.SeeThrough pName
+   return pName is "ScreensVeil" or pName begins with "ScreensFx_"
+end Mk.SeeThrough
 
 -- the overlay's line under that control, 0: none
 function Mk.OverlayLine pControl
@@ -3560,8 +3708,8 @@ function Mk.MouseGoesTo pControl, pX, pY
    local tName
    if sC is empty or pControl is empty then return empty
    put the short name of pControl into tName
-   if Mk.InMenu(pControl) and tName is not "ScreensVeil" then return "menu"
-   if tName is not among the items of "Picture,ScreensVeil,MkGame" and not (tName begins with "UG_") and not Mk.InOverlay(pControl) then return empty
+   if Mk.InMenu(pControl) and not Mk.SeeThrough(tName) then return "menu"
+   if tName is not among the items of "Picture,MkGame" and not Mk.SeeThrough(tName) and not (tName begins with "UG_") and not Mk.InOverlay(pControl) then return empty
    if not ((pX & comma & pY) is within the rect of graphic "Picture" of sC) then return empty
    if Screens.MenuAsking() > 0 or Screens.MenuTyping() > 0 then return "menu"
    if Mk.InOverlay(Mk.OverlayTarget(pControl, pX, pY)) then return "overlay"
@@ -3951,6 +4099,10 @@ command Mk.Picked pFor, pItem
       replace "!c" with empty in pItem
       replace "!n" with empty in pItem
       Mk.FramePick pItem
+   else if pFor is "effects" then
+      replace "!c" with empty in pItem
+      replace "!n" with empty in pItem
+      Mk.EffectsPick pItem
    else if pFor is "scriptadd" then
       replace "!c" with empty in pItem
       replace "!n" with empty in pItem
