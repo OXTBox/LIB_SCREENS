@@ -260,7 +260,7 @@ tube: s1-27 click order (menu, overlay, game), s1-28 sparkles and snow, s1-29 th
 aims and shoots the clicked words, s1-31 overlays in the Game Player, s1-32 the console / LLM comment field taking the mouse.
 The click rule by screen parts: LIB_GUI/NEXT.md. Overlay console lines may run in the Maker's picture (the owner, 20 Dec: yes).
 
-**s1-27, s1-32, s1-29, built 21 Dec on `menus-21dec`, waits for the owner's look:**
+**s1-27, s1-32, s1-29, built, MERGED + PUSHED 21 Dec (the owner: "everything is looking great"):**
 - One rule for every click, `Mk.MouseGoesTo`: the menu item under the mouse, else the overlay item, else the game. One gets it, not
   two. While "Are you sure?" shows or a name is typed, the whole picture is the menu's. The rule by screen parts (LIB_GUI) comes here later.
 - The console (F4) or the LLM comment field, when open, keeps the mouse from the game. In the Game Player: the click that leaves the
