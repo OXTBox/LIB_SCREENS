@@ -1,0 +1,135 @@
+-- LIB_SCREENS (21 Dec 2026): who gets the mouse in the Menu Screen Maker. s1-27: the menu item under it, else the overlay's, else the
+-- game. s1-32: while the console or the LLM comment field is open the game gets none (the Game Player too). s1-29: the game under the
+-- menu reads the live mouse, in its own place. And the Maker's character names: the owner's words of 21 Dec.
+-- Run: python3 -I ~/projects/OXT-BEYOND/tests/oxt_headless.py --engine both ~/projects/LIB_SCREENS/tests/t117_who_gets_the_mouse.txt
+local tP, tS, tC, tErr, tMenu, tOver, tPic, tX, tY, tR, tL, tT, tG, tN, i
+global gNoMouse
+put true into gNoMouse
+put $HOME & "/projects/LIB_SCREENS/" into tP
+try
+   go invisible stack (tP & "menu_maker/Menu_Screen_Maker.livecode")
+   put "Menu_Screen_Maker" into tS
+   set the defaultStack to tS
+   put the long id of card "Maker" of stack tS into tC
+   put ck("character names: the game script's, the Maker makes none up", T.F("Mk.ListOf", "character"), "Character" & cr & "Names Are" & cr & "Managed By" & cr & "Game Script" & cr & "This Is A" & cr & "Template") & return after tLog
+   put the long id of graphic "Picture" of tC into tPic
+   put item 1 of the rect of tPic into tL
+   put item 2 of the rect of tPic into tT
+   dispatch function "Mk.LoadOverlay" to stack tS with tP & "tests/fixtures/Overlay_example.txt"
+   put ck("DotMaze under them", T.F("Mk.LoadGame", "DotMaze"), empty) & return after tLog
+   wait 300 milliseconds with messages
+   ---------------------------------------------------------------- s1-27
+   repeat with i = 1 to the number of controls of group "ScreensMenu" of tC
+      if Screens.MenuMouseLine(the long id of control i of group "ScreensMenu" of tC) > 0 then put the long id of control i of group "ScreensMenu" of tC into tMenu
+      if tMenu is not empty then exit repeat
+   end repeat
+   repeat with i = 1 to the number of controls of group "ScreensOverlay" of tC
+      dispatch function "Screens.MenuMouseLine" to stack "MkOverlay" with the long id of control i of group "ScreensOverlay" of tC
+      if the result is 2 then put the long id of control i of group "ScreensOverlay" of tC into tOver
+      if tOver is not empty then exit repeat
+   end repeat
+   put ck("a menu item under the mouse: the menu's", T.At(tMenu, the loc of tMenu), "menu") & return after tLog
+   put ck("an overlay item: the overlay's", T.At(tOver, the loc of tOver), "overlay") & return after tLog
+   put ck("neither: the game's", T.At(tPic, (tL + 5, tT + 5)), "game") & return after tLog
+   put ck("the game's own lines: the game's", T.At(the long id of graphic "UG_Back" of group "MkGame" of tC, (tL + 5, tT + 5)), "game") & return after tLog
+   put ck("a button of the Maker: nobody's", T.At(the long id of button "FileMenu" of tC, the loc of button "FileMenu" of tC), empty) & return after tLog
+   ---------------------------------------------------------------- s1-29
+   dispatch "Under.Pause" to stack "MkGame" with false
+   dispatch "Mk.TestMouse" to stack tS with (tL + 300) & comma & (tT + 30) & ",false,false"
+   put ck("the mouse in the game's place", T.F("Mk.GameMouse"), "300,30,false,false") & return after tLog
+   dispatch "Mk.TestMouse" to stack tS with (tL + 300) & comma & (tT + 30) & ",true,false"
+   put ck("pressed on the game: down", T.F("Mk.GameMouse"), "300,30,true,false") & return after tLog
+   dispatch "Mk.TestMouse" to stack tS with the loc of tMenu & ",true,false"
+   put ck("pressed on a menu item: it aims, no button", item 3 of T.F("Mk.GameMouse"), false) & return after tLog
+   dispatch "Mk.TestMouse" to stack tS with the loc of tOver & ",true,false"
+   put ck("pressed on an overlay item: no button", item 3 of T.F("Mk.GameMouse"), false) & return after tLog
+   dispatch "Mk.TestMouse" to stack tS with "2,2,false,false"
+   put ck("off the picture: no mouse", T.F("Mk.GameMouse"), empty) & return after tLog
+   dispatch "Under.AskMouse" to stack "MkGame"
+   dispatch function "Under.MouseLoc" to stack "MkGame"
+   put ck("then it rests in the middle", the result, (the width of tPic div 2) & comma & (the height of tPic div 2)) & return after tLog
+   ---------------------------------------------------------------- s1-32
+   dispatch "Mk.TestMouse" to stack tS with (tL + 300) & comma & (tT + 30) & ",true,false"
+   dispatch "Mk.Console" to stack tS with true
+   put ck("the console open: it has the mouse", T.At(tPic, (tL + 5, tT + 5)) & T.F("Mk.GameMouse"), "console") & return after tLog
+   put ck("a menu item still works then", T.At(tMenu, the loc of tMenu), "menu") & return after tLog
+   dispatch "Mk.Console" to stack tS with false
+   set the defaultStack to tS
+   create field "GameNote"
+   put ck("the LLM comment field open: the same", T.At(tPic, (tL + 5, tT + 5)) & T.F("Mk.GameMouse"), "console") & return after tLog
+   delete field "GameNote"
+   put ck("closed: the game's again", T.At(tPic, (tL + 5, tT + 5)), "game") & return after tLog
+   ---------------------------------------------------------------- games that read the mouse themselves
+   repeat for each item tG in "Canyon,ProbeVsCone,VectorToss"
+      put ck(tG && "loads", T.F("Mk.LoadGame", tG), empty) & return after tLog
+      dispatch "Mk.TestMouse" to stack tS with (tL + 700) & comma & (tT + 100) & ",true,true"
+      wait 700 milliseconds with messages
+      dispatch function "Under.MouseLoc" to stack "MkGame"
+      put ck(tG && "reads the mouse while it plays", the result, "700,100") & return after tLog
+      put ck(tG && "goes on", field "Status" of tC contains "stopped, an error", false) & return after tLog
+      put ck(tG && "and the global is put back", gNoMouse, true) & return after tLog
+   end repeat
+   -- it is used, not only given: Probe vs Cone aims at it
+   put ck("ProbeVsCone once more", T.F("Mk.LoadGame", "ProbeVsCone"), empty) & return after tLog
+   dispatch "Mk.TestMouse" to stack tS with (tL + 100) & comma & (tT + 200) & ",false,false"
+   wait 500 milliseconds with messages
+   put T.Aim() into tX
+   dispatch "Mk.TestMouse" to stack tS with (tL + 800) & comma & (tT + 200) & ",false,false"
+   wait 500 milliseconds with messages
+   put T.Aim() into tY
+   put "INFO aim left and right:" && tX && "/" && tY & return after tLog
+   put ck("its aim follows the mouse: left, then right", (tX < 0) & (tY > 0), "truetrue") & return after tLog
+   dispatch "Mk.TestMouse" to stack tS with (tL + 700) & comma & (tT + 100) & ",true,true"
+   wait 200 milliseconds with messages
+   dispatch function "Under.Button" to stack "MkGame" with 1
+   put ck("its button", the result, "down") & return after tLog
+   repeat for each item tG in "Hunter,uDead"
+      put ck(tG && "loads", T.F("Mk.LoadGame", tG), empty) & return after tLog
+      wait 500 milliseconds with messages
+      dispatch function "Under.Mouse" to stack "MkGame"
+      put ck(tG && "holds the pointer to look round: no live mouse here", the result & "/" & the uGrabs of stack "MkGame" & "/" & the lockCursor, "/true/false") & return after tLog
+   end repeat
+   -- in every game's copy: nothing reads the real mouse or moves the pointer
+   put the defaultFolder into tR
+   set the defaultFolder to $HOME & "/projects/LIB_GAMES/Vibecode3D_Games"
+   put the files into tX
+   set the defaultFolder to tR
+   filter tX with "Vibecode3D_Play_*.livecodescript"
+   put empty into tY
+   repeat for each line tG in tX
+      put T.F("Mk.GameScript", url ("file:" & $HOME & "/projects/LIB_GAMES/Vibecode3D_Games/" & tG)) into tR
+      if tR contains "the mouseLoc" or tR contains "Engine.Mouse()" or tR contains "screenMouseLoc" or tR contains "the lockCursor to true" then put tG & space after tY
+      create invisible stack "T117C"
+      set the script of card 1 of stack "T117C" to tR
+      if the result is not empty then put tG && "does not compile:" && the result & space after tY
+      delete stack "T117C"
+   end repeat
+   put ck("all" && the number of lines of tX && "games' copies", tY, empty) & return after tLog
+   dispatch "Mk.TestMouse" to stack tS with empty
+   dispatch "Mk.PickGame" to stack tS with "(no game)"
+   dispatch "closeStackRequest" to stack tS
+catch tErr
+   put "FAIL threw: " & line 1 to 6 of tErr & return after tLog
+end try
+return tLog
+--HANDLERS--
+-- how far to the side of the runner its aim mark stands
+function T.Aim
+   global gSceneObjects
+   local tLine, tMark, tMan
+   set the itemDelimiter to comma
+   repeat for each line tLine in gSceneObjects
+      if word 1 of tLine is "Probe.Aim" then put item 10 of Xform.Object(word 2 of tLine) into tMark
+      if word 1 of tLine is "Probe.Man" then put item 10 of Xform.Object(word 2 of tLine) into tMan
+   end repeat
+   return round(tMark - tMan)
+end T.Aim
+function T.F pName, pParam
+   dispatch function pName to stack "Menu_Screen_Maker" with pParam
+   return the result
+end T.F
+function T.At pControl, pLoc
+   set the itemDelimiter to comma
+   dispatch function "Mk.MouseGoesTo" to stack "Menu_Screen_Maker" with pControl, item 1 of pLoc, item 2 of pLoc
+   return the result
+end T.At

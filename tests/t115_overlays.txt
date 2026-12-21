@@ -1,5 +1,5 @@
 -- LIB_SCREENS (20 Dec 2026, s1-21): overlays in the Menu Screen Maker. Decided with the owner: an overlay is a menu file, shown
--- over the game and under the menu; its items can run console lines (F4); the mouse: the game first, unless the console shows.
+-- over the game and under the menu; its items can run console lines (F4); the mouse: what is under it (s1-27, t117).
 -- Run: python3 -I ~/projects/OXT-BEYOND/tests/oxt_headless.py --engine both ~/projects/LIB_SCREENS/tests/t115_overlays.txt
 local tP, tS, tC, tOut, tErr, tG, tV, tOv, tMn, tLine, tR, tN, i
 global gNoMouse
@@ -19,7 +19,7 @@ try
    put "INFO choice: " & tR & return after tLog
    dispatch "Mk.Tab" to stack tS with "Overlay"
    put ck("the Overlay tab says there is none", field "OverlayNote" of tC begins with "No overlay", true) & return after tLog
-   put ck("the mouse rule in its tip", the toolTip of field "OverlayNote" of tC contains "the game first", true) & return after tLog
+   put ck("the mouse rule in its tip", the toolTip of field "OverlayNote" of tC contains "goes to the menu item under it", true) & return after tLog
    ---------------------------------------------------------------- an overlay, no game
    put ck("a menu file loads as the overlay", T115.F("Mk.LoadOverlay", tP & "tests/fixtures/Overlay_example.txt"), empty) & return after tLog
    put ck("its own copy of the library", there is a stack "MkOverlay", true) & return after tLog
@@ -65,7 +65,7 @@ try
    put ck("a line typed runs", line -1 of field "MkConOut" of tC, "2") & return after tLog
    send "functionKey 4" to tC
    put ck("F4 again hides it", the visible of field "MkConIn" of tC, false) & return after tLog
-   ---------------------------------------------------------------- with a game: the lines run in it, the clicks are its first
+   ---------------------------------------------------------------- with a game: the lines run in it, the clicks on the bare picture are its
    put ck("DotMaze loads under them", T115.F2("Mk.LoadGame", "DotMaze", empty), empty) & return after tLog
    wait 1500 milliseconds with messages
    put ck("the game under the overlay", the layer of group "MkGame" of tC < the layer of group "ScreensOverlay" of tC, true) & return after tLog
@@ -80,7 +80,7 @@ try
    set the defaultStack to tS
    insert script of button "Spy" of card 1 of stack "T115Spy" into front
    dispatch "Mk.GameClick" to stack tS with item 1 of the loc of graphic "Picture" of tC, item 2 of the loc of graphic "Picture" of tC, 1
-   put ck("a click on the picture: the game hears it first", T115.Clicks(), "1 at 450,300") & return after tLog
+   put ck("a click on the bare picture: the game hears it", T115.Clicks(), "1 at 450,300") & return after tLog
    dispatch "Mk.GameClick" to stack tS with 5, 5, 1
    put ck("a click outside the picture: not the game's", T115.Clicks(), "1 at 450,300") & return after tLog
    dispatch "Mk.Console" to stack tS with true

@@ -10,12 +10,15 @@
 ##                          second. The result: empty, or why not
 ##   Under.Pause pOn        stands still, stays in the picture
 ##   Under.Stop             ends it and takes its group away; the Maker then deletes this stack
-##   Under.Click pX, pY, pButton   a real click on the picture: the game's (s1-21, the owner: the game first)
+##   Under.Click pX, pY, pButton   a real click on the picture that is the game's (Mk.MouseGoesTo: no menu or overlay item there)
 ##   Under.DoHere(pGlobals, pCode, pIsValue)   a console line runs in the game (s1-21: F4, an overlay item)
 ##   Under.ReadKeys(pFile)  a Sequential Runner recording (LIB_GIF/RUNNER_LOGS/<when>/NN_<Game>_NN.txt) as lines
 ##                          "from,to,key" and "at,click,x,y,button" (ms from its first press; the last line "end,ms")
 ## THE KEYS  a script can't press keys, so in this copy of the game's script `the keysDown` is the function Under.Keys().
 ##           The real keyboard stays with the Maker.
+## THE MOUSE (s1-29) is live while it is on the picture: the Maker says where (Mk.GameMouse), before every step. The copy reads
+##           Under.Mouse(), Under.MouseLoc(), MouseH(), MouseV(), Button(n) (Mk.GameScript) and can't hold, hide or move the pointer.
+##           Elsewhere, and in a game that looks round by holding the pointer (Hunter, uDead), there is no mouse: gNoMouse is true.
 ## LEFT OUT  sound, the loading screen, LIB_INPUT, and controls a game makes on its own card (they are on this hidden one)
 ## ENGINE 1 (Vibecode3D, plain xTalk)
 ######################################################################################
@@ -30,6 +33,7 @@ local sTickMsg, sRunning, sHold, sEnded, sUsed
 local sKeys, sClicks, sEndMS            -- the recording
 local sPlayMS, sLastMS, sDone           -- how far the play is, and the last click given
 local sFrames, sSince, sBusyMS
+local sMouse                            -- "x,y,left,right" in the game's place; empty: no mouse
 
 -------------------------------------------------------------------- start and stop
 
@@ -39,6 +43,7 @@ command Under.Play pFile, pCard, pRect, pKeys, pTell
    put pCard into sCard
    put pRect into sRect
    put pTell into sTell
+   put empty into sMouse
    put empty into sKeys
    put empty into sClicks
    put 0 into sEndMS
@@ -132,6 +137,7 @@ end Under.Why
 
 on Under.Tick
    local tErr, tWas, tStart, tWait, tNow
+   global gNoMouse
    put empty into sTickMsg
    if sRunning is not true then exit Under.Tick
    if sCard is empty or not exists(sCard) then
@@ -155,8 +161,11 @@ on Under.Tick
          put 0 into sPlayMS
          put 0 into sDone
       end if
+      Under.AskMouse
       put the defaultStack into tWas
       set the defaultStack to the short name of me
+      -- only for this step: the global is everyone's
+      put (sMouse is empty) into gNoMouse
       try
          Under.Clicks
          Vibe.Step
@@ -168,6 +177,7 @@ on Under.Tick
       catch tErr
          put Under.Why(tErr) into sEnded
       end try
+      put true into gNoMouse
       if tWas is not empty and there is a stack tWas then set the defaultStack to tWas
       if sEnded is not false then
          put false into sRunning
@@ -249,7 +259,50 @@ command Under.Clicks
    end repeat
 end Under.Clicks
 
--- s1-21, the owner: the game first. A real click on the Maker's picture, in the game's own place (0,0 its corner)
+-------------------------------------------------------------------- the mouse (s1-29)
+
+command Under.AskMouse
+   local tErr
+   put empty into sMouse
+   if the uGrabs of me is true or sTell is empty or not exists(sTell) then exit Under.AskMouse
+   try
+      dispatch function "Mk.GameMouse" to sTell
+      if the number of items of the result is 4 then put the result into sMouse
+   catch tErr
+      put empty into sMouse
+   end try
+end Under.AskMouse
+
+-- as Engine.Mouse(): "x,y,true / false", or empty
+function Under.Mouse
+   return item 1 to 3 of sMouse
+end Under.Mouse
+
+-- games that ask the mouse itself: with no mouse it rests in the middle, no button down
+function Under.MouseLoc
+   if sMouse is empty then return (the width of me div 2) & comma & (the height of me div 2)
+   return item 1 to 2 of sMouse
+end Under.MouseLoc
+
+function Under.MouseH
+   return item 1 of Under.MouseLoc()
+end Under.MouseH
+
+function Under.MouseV
+   return item 2 of Under.MouseLoc()
+end Under.MouseV
+
+function Under.Button pN
+   if pN is 1 and item 3 of sMouse is true then return "down"
+   if pN is 3 and item 4 of sMouse is true then return "down"
+   return "up"
+end Under.Button
+
+-- instead of moving the pointer or changing its shape: nothing
+command Under.NoPointer
+end Under.NoPointer
+
+-- A real click on the Maker's picture, in the game's own place (0,0 its corner)
 command Under.Click pX, pY, pButton
    local tWas, tErr
    if sRunning is not true or sHold is true then exit Under.Click

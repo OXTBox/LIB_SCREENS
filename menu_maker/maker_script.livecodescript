@@ -31,7 +31,8 @@
 ##        lines of menu_actions.txt beside this file. Nothing chosen: the game is told the item's name. Preview Init / Active: how the
 ##        picture shows the items that need something (the Maker answers for the game here). Nothing ever happens in the picture
 ## OVERLAY (s1-21, decided with the owner 20 Dec) a menu file over the game, under the menu (Mk.LoadOverlay). Does > Console line
-##        runs a line in the console; F4 shows the console (lines run in the game under it). The mouse: the game first
+##        runs a line in the console; F4 shows the console (lines run in the game under it). The mouse: the menu item under it,
+##        else the overlay's, else the game (Mk.MouseGoesTo)
 ## SCRIPT the fourth tab (s1-14): the menu's script, written over the picture. Handlers are message.id, as a giant popup's items
 ##        would hear: menuPick.sound (picked; Does > My script), mouseEnter / mouseLeave.sound (lit / no longer), arrowKey.sound
 ##        (Left / Right while lit). The items on the left go to their handlers; Add a handler makes any of the four. Checked as it is typed (Check selects the mistake); saved beside
@@ -2282,7 +2283,7 @@ function Mk.EachSays pLine
    put Mk.Choice("list", tEach) into tChoice
    if tChoice is empty then return "A line for each" && tEach & ": no game knows that list"
    if item 3 of tChoice is "player" then return "A line for each" && tEach && "(the Game Player answers; made-up names here). None:" && quote & Mk.EmptyOf(pLine) & quote
-   return "A line for each" && tEach && "(the game answers, none does yet; made-up names here). None:" && quote & Mk.EmptyOf(pLine) & quote
+   return "A line for each" && tEach && "(the game answers: uDead does, from its robot run; made-up names here). None:" && quote & Mk.EmptyOf(pLine) & quote
 end Mk.EachSays
 
 function Mk.EmptyOf pLine
@@ -2722,14 +2723,15 @@ end Mk.ToggleStyle
 -------------------------------------------------------------------- mouse and keys
 
 on mouseUp pButton
-   local tName, tBy
+   local tName, tBy, tGoes
    if pButton is not 1 then pass mouseUp
    put the short name of the target into tName
    put 1 into tBy
    if the shiftKey is down then put 10 into tBy
    if sC is empty then pass mouseUp
-   -- s1-21, the owner: the game first, then the overlay or the menu (none while the console shows)
-   if the short name of this card of me is "Maker" then Mk.GameClick the mouseH, the mouseV, pButton
+   -- s1-27, the owner: what is under the mouse gets the click, once: the menu, else the overlay, else the game
+   if the short name of this card of me is "Maker" then put Mk.MouseGoesTo(the long id of the target, the mouseH, the mouseV) into tGoes
+   if tGoes is "game" then Mk.GameClick the mouseH, the mouseV, pButton
    if the visible of field "FontList" of sC and tName is not "FontList" then
       Mk.ShowFonts false
       if tName is "FontMore" then exit mouseUp
@@ -2848,7 +2850,9 @@ on mouseUp pButton
          Mk.Console
          break
       default
-         if Mk.OverlayLine(Mk.OverlayTarget(the long id of the target)) > 0 then
+         if tGoes is among the items of "game,console" or (tGoes is "menu" and not Mk.InMenu(the long id of the target)) then
+            focus on nothing
+         else if Mk.OverlayLine(Mk.OverlayTarget(the long id of the target)) > 0 then
             send "Mk.OverlayClick" && Mk.OverlayLine(Mk.OverlayTarget(the long id of the target)) to me in 0 milliseconds
          else if Mk.InOverlay(the long id of the target) then
             focus on nothing
@@ -3224,6 +3228,22 @@ command Mk.PickGame pName
    Mk.ShowStatus
 end Mk.PickGame
 
+-- the game's script as it runs under the menu: keys and mouse are asked from game_under, and it can't hold, hide or move the pointer
+function Mk.GameScript pScript
+   replace "the keysDown" with "Under.Keys()" in pScript
+   replace "Engine.Mouse()" with "Under.Mouse()" in pScript
+   replace "the mouseLoc" with "Under.MouseLoc()" in pScript
+   replace "the mouseH" with "Under.MouseH()" in pScript
+   replace "the mouseV" with "Under.MouseV()" in pScript
+   replace "the mouse is" with "Under.Button(1) is" in pScript
+   replace "mouse(1)" with "Under.Button(1)" in pScript
+   replace "mouse(3)" with "Under.Button(3)" in pScript
+   replace "set the lockCursor to true" with "set the lockCursor to false" in pScript
+   replace "set the screenMouseLoc to" with "Under.NoPointer" in pScript
+   replace "set the cursor to" with "Under.NoPointer" in pScript
+   return pScript
+end Mk.GameScript
+
 -- the game in the picture, under the menu. Empty, or why not
 function Mk.LoadGame pName, pKeysFile
    local tScript, tHost, tEngine, tRect, tKeys, tWhy, tErr, tWas
@@ -3241,8 +3261,8 @@ function Mk.LoadGame pName, pKeysFile
    catch tErr
       return "the engine did not load:" && line 1 of tErr
    end try
-   -- a script can't press keys: the game asks our function for them instead
-   replace "the keysDown" with "Under.Keys()" in tScript
+   -- a script can't press keys: the game asks our function for them instead. The mouse too (s1-29): the Maker's, in the game's place
+   put Mk.GameScript(tScript) into tScript
    put the rect of graphic "Picture" of sC into tRect
    put the lockMessages into tWas
    set the lockMessages to true
@@ -3258,6 +3278,8 @@ function Mk.LoadGame pName, pKeysFile
    if tWhy is empty then put the result into tWhy
    if tWhy is empty then
       set the uGame of stack "MkGame" to pName
+      -- a game that holds the pointer in the middle to look round can't have a live mouse here
+      set the uGrabs of stack "MkGame" to ("Under.NoPointer globalLoc" is in tScript)
       if pKeysFile is empty then put Mk.BestRun(pName) into pKeysFile
       if pKeysFile is not empty then
          dispatch function "Under.ReadKeys" to stack "MkGame" with pKeysFile
@@ -3355,10 +3377,12 @@ end Mk.GameSays
 -- in the hidden stack "MkOverlay" (its group "ScreensOverlay"), so it has everything a menu has: fonts, glows, pictures,
 -- the lit line. An item whose Does is "Console line" ("do: console line" and "runs: <the line>" in the file) runs that line in
 -- the developer console, as if typed there: in the game under it (game_under's Under.DoHere), else in this window.
--- THE MOUSE (the owner): the game first. A click on the picture is the game's (its Game.OnClick) and then also the
--- overlay's or the menu's under it. While the console shows, the game gets no click.
+-- THE MOUSE (the owner): what is under it gets the click, and only that: a menu item, else an overlay item, else the game (its
+-- Game.OnClick): Mk.MouseGoesTo. While the console or the LLM comment field is open the game gets no mouse at all. The game
+-- also reads where the mouse is (Mk.GameMouse, s1-29).
 -- F4 (as in the Game Player): the console, in the picture's lower left. Escape there gives the keys back.
 
+local sMouseFor, sTestMouse             -- who the button now held was pressed on; a test's mouse
 local sOver, sOverFile                  -- the overlay (a menu, as lib_screens reads it) and its file
 local sConLoaded, sConWhy               -- lib_console started; why there is none
 local sConAttached                      -- the console line is lib_console's in this session (its properties are saved with the window)
@@ -3522,9 +3546,113 @@ command Mk.OverlayPicked pLine, pId, pDo, pName
    Mk.ShowStatus
 end Mk.OverlayPicked
 
--- the game first (the owner): a click on the picture, in the picture's own place (as the game's window, 0,0 its corner)
+-- a control of the menu's group
+function Mk.InMenu pControl
+   if sC is empty or pControl is empty or there is not a group "ScreensMenu" of sC then return false
+   return pControl is the long id of group "ScreensMenu" of sC or (" of " & the long id of group "ScreensMenu" of sC) is in pControl
+end Mk.InMenu
+
+-- WHO GETS THE MOUSE (s1-27, s1-32; the owner, 20 Dec: "a click should go to a menu if a menu is on the screen. Then the
+-- overlay. I think it depends on what's under the mouse"; the console or the LLM comment field, when open, keeps it from the game).
+-- pControl under the mouse at pX, pY: "menu", "overlay", "console", "game", or empty (the Maker's own buttons and fields). A question
+-- ("Are you sure?") or a name being typed is the menu's, wherever the mouse is on the picture.
+function Mk.MouseGoesTo pControl, pX, pY
+   local tName
+   if sC is empty or pControl is empty then return empty
+   put the short name of pControl into tName
+   if Mk.InMenu(pControl) and tName is not "ScreensVeil" then return "menu"
+   if tName is not among the items of "Picture,ScreensVeil,MkGame" and not (tName begins with "UG_") and not Mk.InOverlay(pControl) then return empty
+   if not ((pX & comma & pY) is within the rect of graphic "Picture" of sC) then return empty
+   if Screens.MenuAsking() > 0 or Screens.MenuTyping() > 0 then return "menu"
+   if Mk.InOverlay(Mk.OverlayTarget(pControl, pX, pY)) then return "overlay"
+   if Mk.TypingOpen() then return "console"
+   return "game"
+end Mk.MouseGoesTo
+
+-- the console, or the LLM comment field (LIB_GAMES/tools/GameNotes: ` or F2), is open in this window
+function Mk.TypingOpen
+   if Mk.ConsoleShown() then return true
+   return sC is not empty and there is a field "GameNote" of sC and the visible of field "GameNote" of sC
+end Mk.TypingOpen
+
+-- the live mouse for the game under the menu (s1-29), asked by game_under before every step: "x,y,true / false" and the right
+-- button's, in the game's own place; empty: the mouse is not on the picture, or not the game's. The button counts only when it went down
+-- on the game (Mk.MouseGoesTo); the place also over a menu item, so a ship can aim at the words
+function Mk.GameMouse
+   local tAt, tLeft, tRight, tOver, tWas, tR, tErr
+   if sC is empty or not exists(sC) or the short name of this card of me is not "Maker" or Mk.TypingOpen() then
+      put empty into sMouseFor
+      return empty
+   end if
+   if sTestMouse is not empty then
+      put item 1 to 2 of sTestMouse into tAt
+      put item 3 of sTestMouse is true into tLeft
+      put item 4 of sTestMouse is true into tRight
+   else
+      put the defaultStack into tWas
+      set the defaultStack to the short name of me
+      put the mouseLoc into tAt
+      put the mouse is down into tLeft
+      try
+         put mouse(3) is "down" into tRight
+         -- another window, ours or another program's (then it is empty), lies over the picture
+         if not (the mouseStack contains the short name of me) then put empty into tAt
+      catch tErr
+         put false into tRight
+      end try
+   end if
+   put the rect of graphic "Picture" of sC into tR
+   if tAt is not empty and tAt is within tR then
+      if not tLeft and not tRight then
+         put empty into sMouseFor
+      else if sMouseFor is empty then
+         put Mk.ControlAt(item 1 of tAt, item 2 of tAt) into tOver
+         put Mk.MouseGoesTo(tOver, item 1 of tAt, item 2 of tAt) into sMouseFor
+         if sMouseFor is empty then put "other" into sMouseFor
+      end if
+      put (item 1 of tAt - item 1 of tR) & comma & (item 2 of tAt - item 2 of tR) & comma & \
+            (tLeft and sMouseFor is "game") & comma & (tRight and sMouseFor is "game") into tAt
+   else
+      -- pressed outside: dragged in, it is still not the game's
+      put empty into tAt
+      if tLeft or tRight then
+         put "other" into sMouseFor
+      else
+         put empty into sMouseFor
+      end if
+   end if
+   if tWas is not empty and there is a stack tWas then set the defaultStack to tWas
+   return tAt
+end Mk.GameMouse
+
+-- the topmost control of the picture there: the menu's, the overlay's, the console's, else the picture itself
+function Mk.ControlAt pX, pY
+   local tHit, i
+   if Mk.ConsoleShown() then
+      if (pX & comma & pY) is within the rect of field "MkConOut" of sC or (pX & comma & pY) is within the rect of field "MkConIn" of sC then return the long id of field "MkConIn" of sC
+   end if
+   if the visible of field "FontList" of sC and (pX & comma & pY) is within the rect of field "FontList" of sC then return the long id of field "FontList" of sC
+   put Screens.MenuControlAt(pX, pY) into tHit
+   if tHit is not empty then return tHit
+   -- the menu's own box round its lines takes a real click too: the same here
+   if there is a group "ScreensMenu" of sC then
+      repeat with i = 1 to the number of controls of group "ScreensMenu" of sC
+         put the long id of control i of group "ScreensMenu" of sC into tHit
+         if the short name of tHit begins with "ScreensMenuBack" and the visible of tHit and (pX & comma & pY) is within the rect of tHit then return tHit
+      end repeat
+   end if
+   return the long id of graphic "Picture" of sC
+end Mk.ControlAt
+
+-- tests: a mouse at x,y of this window, "x,y,left,right" (true / false); empty: the real one again
+command Mk.TestMouse pAt
+   put pAt into sTestMouse
+   put empty into sMouseFor
+end Mk.TestMouse
+
+-- a click on the picture, in the picture's own place (as the game's window, 0,0 its corner)
 command Mk.GameClick pX, pY, pButton
-   if sGame is empty or there is not a stack "MkGame" or Mk.ConsoleShown() then exit Mk.GameClick
+   if sGame is empty or there is not a stack "MkGame" or Mk.TypingOpen() then exit Mk.GameClick
    if not ((pX & comma & pY) is within the rect of graphic "Picture" of sC) then exit Mk.GameClick
    dispatch "Under.Click" to stack "MkGame" with pX - item 1 of the rect of graphic "Picture" of sC, pY - item 2 of the rect of graphic "Picture" of sC, pButton
 end Mk.GameClick
@@ -3540,7 +3668,7 @@ command Mk.ShowOverlayTab
       put "Overlay:" && item -1 of sOverFile & return & Mk.OverlaySays() & "." into tText
    end if
    set the text of field "OverlayNote" of sC to tText
-   set the toolTip of field "OverlayNote" of sC to "The mouse: the game first, then the overlay or the menu. While the console shows (F4) the game gets no click."
+   set the toolTip of field "OverlayNote" of sC to "The mouse: a click goes to the menu item under it, else to the overlay's, else to the game. While the console shows (F4) the game gets no mouse."
    if there is a button "OverlayNone" of sC then set the enabled of button "OverlayNone" of sC to sOverFile is not empty
 end Mk.ShowOverlayTab
 

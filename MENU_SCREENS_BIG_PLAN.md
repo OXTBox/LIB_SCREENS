@@ -124,6 +124,13 @@ small changes. These are made another way, straight from the originals; s1-09 is
 
 ## Done
 
+- **s1-25, a real game answers** (20 Dec, built on `udead-run`, waits for the owner's look): uDead's robot run (LIB_GAMES) plays
+  the 30 maps of 2009, LivingInn to ArcadeTwoHard (rush 6 s, then the J cheat), a line a map in the runs file; uDead answers the
+  lists level, character, high score, score and hears the picks (a map plays, a character is kept, `robot` starts / stops the
+  robot). Game Player: the game is asked first for every list (LIB_DEV). uDead's own pause screen `Data/GUI/Menus/uDead_pause.txt`.
+  The scores are made up from the run (100 a living taken before the cheat, 10 a dead standing, less 2 a second). Test t116.
+  Not yet: the Maker asking the game under it (it still shows made-up names), Game over shown by the player.
+
 - **s1-18, ready-made screens** (20 Dec, merged 20 Dec; the owner: "the menus look great", no Back line in them): nine menu files in `Data/GUI/Menus` (game over, levels,
   characters, difficulty, load game, save game, high scores, how to play, credits); the Maker's **File > Start from**; the actions `levels`,
   `characters`, `saved games` work now, and `difficulty`, `save as`, `high scores`, `how to play`, `credits` are new. New in a menu file: `text: yes`,
@@ -251,5 +258,17 @@ overlay. I think it depends on what's under the mouse and/or screen partitions i
 top of the screen menu, or GUI application features." Step 1's "game first" gets turned round. The rest of s1-21 is on the
 tube: s1-27 click order (menu, overlay, game), s1-28 sparkles and snow, s1-29 the live mouse for the game, s1-30 the ship that
 aims and shoots the clicked words, s1-31 overlays in the Game Player, s1-32 the console / LLM comment field taking the mouse.
-The click rule by screen parts: LIB_GUI/NEXT.md. Still open: may overlay console lines run in the Maker's picture?
+The click rule by screen parts: LIB_GUI/NEXT.md. Overlay console lines may run in the Maker's picture (the owner, 20 Dec: yes).
+
+**s1-27, s1-32, s1-29, built, MERGED + PUSHED 21 Dec (the owner: "everything is looking great"):**
+- One rule for every click, `Mk.MouseGoesTo`: the menu item under the mouse, else the overlay item, else the game. One gets it, not
+  two. While "Are you sure?" shows or a name is typed, the whole picture is the menu's. The rule by screen parts (LIB_GUI) comes here later.
+- The console (F4) or the LLM comment field, when open, keeps the mouse from the game. In the Game Player: the click that leaves the
+  console's line only gives the keys back, it is no longer also a click in the game; an open comment field takes every click.
+  In the Maker the console counts while it shows; nothing opens the comment field there yet (GameNotes knows only a game's window).
+- The game under the menu reads the live mouse in its own place (`Mk.GameMouse`, game_under's `Under.Mouse()` ...), also over a menu
+  item, so a ship can aim at the words (s1-30). A held button counts only when it went down on the game. Hunter and uDead look round by
+  holding the pointer in the middle, so they get no live mouse here.
+- Off the picture nothing changes: the game follows the recording.
+- The Maker's character list says "Character / Names Are / Managed By / Game Script / This Is A / Template" (the owner's words, 21 Dec).
 
