@@ -69,6 +69,18 @@ try
       put ck(tG && "goes on", field "Status" of tC contains "stopped, an error", false) & return after tLog
       put ck(tG && "and the global is put back", gNoMouse, true) & return after tLog
    end repeat
+   -- it is used, not only given: Probe vs Cone aims at it
+   put ck("ProbeVsCone once more", T.F("Mk.LoadGame", "ProbeVsCone"), empty) & return after tLog
+   dispatch "Mk.TestMouse" to stack tS with (tL + 100) & comma & (tT + 200) & ",false,false"
+   wait 500 milliseconds with messages
+   put T.Aim() into tX
+   dispatch "Mk.TestMouse" to stack tS with (tL + 800) & comma & (tT + 200) & ",false,false"
+   wait 500 milliseconds with messages
+   put T.Aim() into tY
+   put "INFO aim left and right:" && tX && "/" && tY & return after tLog
+   put ck("its aim follows the mouse: left, then right", (tX < 0) & (tY > 0), "truetrue") & return after tLog
+   dispatch "Mk.TestMouse" to stack tS with (tL + 700) & comma & (tT + 100) & ",true,true"
+   wait 200 milliseconds with messages
    dispatch function "Under.Button" to stack "MkGame" with 1
    put ck("its button", the result, "down") & return after tLog
    repeat for each item tG in "Hunter,uDead"
@@ -101,6 +113,17 @@ catch tErr
 end try
 return tLog
 --HANDLERS--
+-- how far to the side of the runner its aim mark stands
+function T.Aim
+   global gSceneObjects
+   local tLine, tMark, tMan
+   set the itemDelimiter to comma
+   repeat for each line tLine in gSceneObjects
+      if word 1 of tLine is "Probe.Aim" then put item 10 of Xform.Object(word 2 of tLine) into tMark
+      if word 1 of tLine is "Probe.Man" then put item 10 of Xform.Object(word 2 of tLine) into tMan
+   end repeat
+   return round(tMark - tMan)
+end T.Aim
 function T.F pName, pParam
    dispatch function pName to stack "Menu_Screen_Maker" with pParam
    return the result

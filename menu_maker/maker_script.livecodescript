@@ -3595,8 +3595,8 @@ function Mk.GameMouse
       put the mouse is down into tLeft
       try
          put mouse(3) is "down" into tRight
-         -- another window of ours lies over the picture
-         if the mouseStack is not empty and the mouseStack is not the short name of me then put empty into tAt
+         -- another window, ours or another program's (then it is empty), lies over the picture
+         if not (the mouseStack contains the short name of me) then put empty into tAt
       catch tErr
          put false into tRight
       end try
@@ -3627,13 +3627,20 @@ end Mk.GameMouse
 
 -- the topmost control of the picture there: the menu's, the overlay's, the console's, else the picture itself
 function Mk.ControlAt pX, pY
-   local tHit
+   local tHit, i
    if Mk.ConsoleShown() then
       if (pX & comma & pY) is within the rect of field "MkConOut" of sC or (pX & comma & pY) is within the rect of field "MkConIn" of sC then return the long id of field "MkConIn" of sC
    end if
    if the visible of field "FontList" of sC and (pX & comma & pY) is within the rect of field "FontList" of sC then return the long id of field "FontList" of sC
    put Screens.MenuControlAt(pX, pY) into tHit
    if tHit is not empty then return tHit
+   -- the menu's own box round its lines takes a real click too: the same here
+   if there is a group "ScreensMenu" of sC then
+      repeat with i = 1 to the number of controls of group "ScreensMenu" of sC
+         put the long id of control i of group "ScreensMenu" of sC into tHit
+         if the short name of tHit begins with "ScreensMenuBack" and the visible of tHit and (pX & comma & pY) is within the rect of tHit then return tHit
+      end repeat
+   end if
    return the long id of graphic "Picture" of sC
 end Mk.ControlAt
 

@@ -265,6 +265,7 @@ The click rule by screen parts: LIB_GUI/NEXT.md. Overlay console lines may run i
   two. While "Are you sure?" shows or a name is typed, the whole picture is the menu's. The rule by screen parts (LIB_GUI) comes here later.
 - The console (F4) or the LLM comment field, when open, keeps the mouse from the game. In the Game Player: the click that leaves the
   console's line only gives the keys back, it is no longer also a click in the game; an open comment field takes every click.
+  In the Maker the console counts while it shows; nothing opens the comment field there yet (GameNotes knows only a game's window).
 - The game under the menu reads the live mouse in its own place (`Mk.GameMouse`, game_under's `Under.Mouse()` ...), also over a menu
   item, so a ship can aim at the words (s1-30). A held button counts only when it went down on the game. Hunter and uDead look round by
   holding the pointer in the middle, so they get no live mouse here.
