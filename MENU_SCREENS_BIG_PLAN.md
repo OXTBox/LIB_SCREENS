@@ -272,3 +272,15 @@ The click rule by screen parts: LIB_GUI/NEXT.md. Overlay console lines may run i
 - Off the picture nothing changes: the game follows the recording.
 - The Maker's character list says "Character / Names Are / Managed By / Game Script / This Is A / Template" (the owner's words, 21 Dec).
 
+
+**s1-28, sparkles and snow, built 21 Dec on `overlay-effects` (waits for the owner's look):**
+- Two more lines of a menu file, so a menu and an overlay can both have them: `snow  235,245,255  amount 60  size 4` and
+  `sparkles  255,240,160  amount 24  size 9  on words` ("on words": they twinkle on the words only). Over the game, under the words.
+- The Maker: Effects, under Frame: Snow, Sparkles, A few / Some / Many, Sparkles on the words only, the two colours, None.
+- A console line, so an overlay's item too: `Screens.Effect "snow"` (on / off), also "on", "off" or a number. It goes to the overlay
+  while there is one, else to the menu; it is not saved.
+- A click on a flake is the click of what lies under it (`Mk.SeeThrough`, as for the veil).
+- Each kind is one graphic of plain lines, no markers: Python draws it as it is. Its chance is its own, a game's random stays the same.
+- Measured headless, script time only: 60 flakes 0.5 ms a drawing, 200 flakes 1.7 ms, 25 drawings a second; DotMaze 28 to 30 fps with and
+  without. What a real window needs to paint is not measured. Test: tests/t118_snow_and_sparkles.txt, 48 checks, both engines.
+- Next, s1-30: the ship that aims at the mouse and shoots the clicked words. s1-31: overlays in the Game Player.
