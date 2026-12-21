@@ -272,3 +272,20 @@ The click rule by screen parts: LIB_GUI/NEXT.md. Overlay console lines may run i
 - Off the picture nothing changes: the game follows the recording.
 - The Maker's character list says "Character / Names Are / Managed By / Game Script / This Is A / Template" (the owner's words, 21 Dec).
 
+
+**s1-28, sparkles and snow, built, MERGED + PUSHED 21 Dec:**
+- Two more lines of a menu file, so a menu and an overlay can both have them: `snow  235,245,255  amount 60  size 4` and
+  `sparkles  255,240,160  amount 24  size 9  on words` ("on words": they twinkle on the words only). Over the game, under the words.
+- The Maker: Effects, under Frame: Snow, Sparkles, A few / Some / Many, Sparkles on the words only, the two colours, None.
+- A console line, so an overlay's item too: `Screens.Effect "snow"` (on / off), also "on", "off" or a number. It goes to the overlay
+  while there is one, else to the menu; it is not saved.
+- A click on a flake is the click of what lies under it (`Mk.SeeThrough`, as for the veil).
+- Each kind is one graphic. Its chance is its own, a game's random stays the same.
+- The owner, 21 Dec: "Busy overlay does slow and/or interfere with the mouseover menu response"; try markerPoints. Now a point a flake and
+  the flake its markerPoints (`Screens.EffectDraw "lines"` / "markers" compares; Python and xRay: lines). Headless, OXT-Beyond, lines ->
+  markers: 60 flakes + 30 sparkles, script 0.8 -> 0.3 ms a drawing; 200 + 100, 2.5 -> 0.9 ms; paint about the same (2.5 to 3.1 ms, 2.5 with none).
+  The price: one size for all flakes, and sparkles come and go instead of opening and closing.
+- Two more things that slowed the mouse: the snow had a repaint of its own, up to 25 a second beside the game's 30 (now it moves inside the
+  game's: Screens.FxStep, Mk.FxStep, Under.Draw); and mouseEnter waits when a game fills its 33 ms (now the lit line also follows the
+  mouse at every step of the game: Mk.HoverAt). Test: tests/t118_snow_and_sparkles.txt, 56 checks, both engines.
+- Next, s1-30: the ship that aims at the mouse and shoots the clicked words. s1-31: overlays in the Game Player.
