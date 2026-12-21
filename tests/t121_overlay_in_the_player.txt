@@ -1,0 +1,171 @@
+-- LIB_SCREENS s1-31 (21 Dec 2026): a game's overlay in the Game Player: <Game>_overlay.txt shows over the game, under the ... , the pause
+-- menu and the console; a click on a line picks it (a console line runs in the game), elsewhere the click is the game's; the snow stands
+-- still while the game is paused; Reset keeps it, Hide / Show, another file from the console, no file: nothing at all.
+-- Run: python3 -I ~/projects/OXT-BEYOND/tests/oxt_headless.py --engine both ~/projects/LIB_SCREENS/tests/t121_overlay_in_the_player.txt
+local tP, tS, tC, tG, tGame, tOut, tErr, tA, tB, tR, tFile
+global gNoMouse, bPaused, gT121
+put true into gNoMouse
+put empty into gT121
+put $HOME & "/projects/" into tP
+put tP & "LIB_SCREENS/tests/_out_t121" into tOut
+if there is not a folder tOut then create folder tOut
+if there is not a folder (tOut & "/data") then create folder (tOut & "/data")
+if there is not a folder (tOut & "/data/GUI") then create folder (tOut & "/data/GUI")
+if there is not a folder (tOut & "/data/GUI/Menus") then create folder (tOut & "/data/GUI/Menus")
+put tOut & "/data/GUI/Menus/T121_overlay.txt" into tFile
+put "screen  1" & cr & "anchor  Top Left" & cr & "font  Arial" & cr & "size  20" & cr & "color  255,220,120" & cr & "fade  40" & cr & \
+      "snow  235,245,255  amount 30  size 4" & cr & \
+      "item  add  ADD ONE  do: console line  runs: T121.Add 5" & cr & "item  what  HOW MANY  do: console line  runs: T121.Sum()" & cr & \
+      "item  words  JUST WORDS  text: yes" & cr & "item  again  RESTART  do: restart" & cr & "item  own  THE GAME'S  do: shop" into tA
+replace "  " with tab in tA
+replace tab & "amount" with "  amount" in tA
+replace tab & "size 4" with "  size 4" in tA
+put textEncode(tA, "UTF-8") into url ("binfile:" & tFile)
+start using stack (tP & "xt3D_Raylib_Livecode_Bridge/testbench/vibe_engine_xt3d.livecodescript")
+put "local sSum" & cr & "on Game.OnStart" & cr & "put 0 into sSum" & cr & "end Game.OnStart" & cr & "on Game.OnUpdate" & cr & "end Game.OnUpdate" & cr & \
+      "on T121.Add pN" & cr & "add pN to sSum" & cr & "end T121.Add" & cr & "function T121.Sum" & cr & "return sSum" & cr & "end T121.Sum" & cr & \
+      "on T.MenuPick pId, pDo" & cr & "global gT121" & cr & "put pId & `/` & pDo & `;` after gT121" & cr & "end T.MenuPick" & cr & \
+      "on Game.OnClick pX, pY, pB" & cr & "global gT121" & cr & "put `click;` after gT121" & cr & "end Game.OnClick" into tGame
+replace "`" with quote in tGame
+create invisible stack "Play T121"
+set the script of stack "Play T121" to textDecode(url ("binfile:" & tP & "LIB_DEV/livecode/game_player.livecodescript"), "UTF-8")
+put ck("player: compiles", the result, empty) & return after tLog
+set the name of card 1 of stack "Play T121" to "Play.T121"
+set the script of card 1 of stack "Play T121" to tGame
+put ck("game: compiles", the result, empty) & return after tLog
+set the uScriptFile of stack "Play T121" to tP & "LIB_GAMES/Vibecode3D_Games/Vibecode3D_Play_T121.livecodescript"
+set the uGame of stack "Play T121" to "T121"
+set the uPrefix of stack "Play T121" to "T"
+set the uLevels of stack "Play T121" to 0
+set the rect of stack "Play T121" to "0,0,900,600"
+set the destroyStack of stack "Play T121" to true
+put the long id of stack "Play T121" into tS
+put the long id of card 1 of stack "Play T121" into tC
+set the defaultStack to "Play T121"
+try
+   start using stack (tP & "LIB_CONFIG/livecode/lib_config.livecodescript")
+   Config.UseFolder tOut & "/config"     -- never the user's own settings
+   start using stack (tP & "LIB_SCREENS/default/lib_screens.livecodescript")
+   ---------------------------------------------------------------- no file
+   Screens.MenuDataRoots tOut & "/none"
+   dispatch "Player.Start" to tS
+   wait 200 milliseconds with messages
+   put ck("no file: no group, no copy of the library, no menu line", (there is a group "ScreensOverlay" of tC) & (there is a stack "ScreensOverlayLib") & (the text of button "PlayerMenu" of tC contains "overlay"), "falsefalsefalse") & return after tLog
+   put "x" into url ("binfile:" & tOut & "/data/GUI/Menus/default_overlay.txt")
+   Screens.MenuDataRoots tOut & "/data" & cr & tP & "LIB_SCREENS/Data"
+   put ck("a default_ file is not one", Screens.OverlayFile("Other"), empty) & return after tLog
+   delete file (tOut & "/data/GUI/Menus/default_overlay.txt")
+   ---------------------------------------------------------------- the game's own
+   dispatch "Player.Reset" to tS
+   wait 60 milliseconds with messages
+   put ck("behind the loading screen: out of sight", value("Player.Loading()", tS) & (the visible of group "ScreensOverlay" of tC), "truefalse") & return after tLog
+   T121.Loaded tS
+   put ck("its own file: shown", Screens.OverlayShown() & (there is a group "ScreensOverlay" of tC) & (the visible of group "ScreensOverlay" of tC), "truetruetrue") & return after tLog
+   put the long id of group "ScreensOverlay" of tC into tG
+   put ck("the game goes on", the environment is not empty and Vibe.Playing(), true) & return after tLog
+   put ck("no Fade over a game", there is a graphic "ScreensVeil" of tG, false) & return after tLog
+   put ck("this copy knows of no menu", Screens.MenuShown(), false) & return after tLog
+   put ck("under the ...", the layer of tG < the layer of graphic "PlayerMenuDots" of tC, true) & return after tLog
+   put ck("a line in the ... menu", the text of button "PlayerMenu" of tC contains "Hide overlay", true) & return after tLog
+   put ck("snow", there is a graphic "ScreensFx_snow" of tG, true) & return after tLog
+   ---------------------------------------------------------------- clicks
+   T121.Click tG, 1
+   T121.Click tG, 1
+   put ck("a console line ran in the game, twice", value("T121.Sum()", tC), 10) & return after tLog
+   T121.Click tG, 2
+   put ck("a value is said for a moment", field "PlayerMessage" of tC contains "10", true) & return after tLog
+   T121.Click tG, 5
+   put ck("another action is the game's", gT121, "own/shop;") & return after tLog
+   put empty into gT121
+   dispatch "mouseUp" to graphic "ScreensFx_snow" of tG with 1
+   T121.Click tG, 3
+   wait 100 milliseconds with messages
+   put ck("the snow and plain words let the click through to the game", gT121, "click;click;") & return after tLog
+   put empty into gT121
+   dispatch "mouseUp" to button "ScreensMenu_1" of tG with 3
+   put ck("the right button too", gT121, "click;") & return after tLog
+   put the rect of button "ScreensMenu_2" of tG into tR
+   Screens.OverlayMouse item 1 of tR + 5, item 2 of tR + 5
+   dispatch function "Screens.MenuLitWords" to stack "ScreensOverlayLib"
+   put ck("the mouse lights a line", the result, "HOW MANY") & return after tLog
+   ---------------------------------------------------------------- the snow
+   put the points of graphic "ScreensFx_snow" of tG into tA
+   wait 300 milliseconds with messages
+   put ck("it falls", the points of graphic "ScreensFx_snow" of tG is not tA, true) & return after tLog
+   dispatch "rawKeyDown" to tC with 65307
+   wait 300 milliseconds with messages
+   put ck("Escape: the pause menu over it", Screens.MenuShown() & bPaused & (the layer of group "ScreensMenu" of tC > the layer of tG), "truetruetrue") & return after tLog
+   put the points of graphic "ScreensFx_snow" of tG into tA
+   wait 900 milliseconds with messages
+   put ck("paused: it stands still", the points of graphic "ScreensFx_snow" of tG is tA, true) & return after tLog
+   dispatch "rawKeyDown" to tC with 65307
+   wait 700 milliseconds with messages
+   put ck("on again: it falls, the overlay is there", (the points of graphic "ScreensFx_snow" of tG is not tA) & bPaused & Screens.OverlayShown() & Screens.MenuShown(), "truefalsetruefalse") & return after tLog
+   ---------------------------------------------------------------- an effect from the console, the console above it
+   Screens.Effect "sparkles"
+   put ck("Screens.Effect is the overlay's", there is a graphic "ScreensFx_sparkles" of group "ScreensOverlay" of tC, true) & return after tLog
+   put the long id of group "ScreensOverlay" of tC into tG
+   wait 100 milliseconds with messages
+   put ck("made anew it is still under the ...", the layer of tG < the layer of graphic "PlayerMenuDots" of tC, true) & return after tLog
+   dispatch "Player.Console" to tS with true
+   put ck("the console above it", the layer of field "PlayerConIn" of tC > the layer of group "ScreensOverlay" of tC, true) & return after tLog
+   dispatch "Player.Console" to tS with false
+   ---------------------------------------------------------------- Reset, hide, show
+   T121.Click tG, 4
+   put ck("RESTART asks first, as in any menu", there is a button "ScreensMenu_6" of group "ScreensOverlay" of tC or the label of button "ScreensMenu_1" of group "ScreensOverlay" of tC is not "ADD ONE", true) & return after tLog
+   dispatch function "Screens.MenuLitWords" to stack "ScreensOverlayLib"
+   put "INFO lit" && the result & return after tLog
+   T121.Say tC, "Yes"
+   T121.Loaded tS
+   put ck("RESTART from it: a new game, the overlay again, one", value("T121.Sum()", tC) & Screens.OverlayShown() & (the layer of group "ScreensOverlay" of tC < the layer of graphic "PlayerMenuDots" of tC), "0truetrue") & return after tLog
+   dispatch "Player.MenuPick" to tS with "Hide overlay"
+   put ck("hidden: all of it gone", (there is a group "ScreensOverlay" of tC) & (there is a stack "ScreensOverlayLib") & (the text of button "PlayerMenu" of tC contains "Show overlay"), "falsefalsetrue") & return after tLog
+   dispatch "Player.Reset" to tS
+   put ck("still hidden after Reset", there is a group "ScreensOverlay" of tC, false) & return after tLog
+   dispatch "Player.MenuPick" to tS with "Show overlay"
+   put ck("shown", Screens.OverlayShown(), true) & return after tLog
+   ---------------------------------------------------------------- another file, a wrong one
+   dispatch "Player.OverlayTry" to tS with tP & "LIB_SCREENS/tests/fixtures/Overlay_shots.txt"
+   put ck("another file from the console", the result begins with "overlay:" and the label of button "ScreensMenu_1" of group "ScreensOverlay" of tC is "SHOOT THE WORDS", true) & return after tLog
+   dispatch "Player.OverlayTry" to tS with tP & "nowhere.txt"
+   put ck("no such file: said, the old one stays", the result & Screens.OverlayShown(), "no file" && tP & "nowhere.txttrue") & return after tLog
+   dispatch "Player.OverlayTry" to tS
+   put ck("empty: the game's own again", the label of button "ScreensMenu_1" of group "ScreensOverlay" of tC, "ADD ONE") & return after tLog
+   ---------------------------------------------------------------- the end
+   dispatch "Player.Halt" to tS with "done"
+   put ck("the game ended: gone", (there is a group "ScreensOverlay" of tC) & (there is a stack "ScreensOverlayLib"), "falsefalse") & return after tLog
+   dispatch "Player.Start" to tS
+   wait 100 milliseconds with messages
+   put ck("and a new start brings it", Screens.OverlayShown(), true) & return after tLog
+   close stack "Play T121"
+   wait 100 milliseconds with messages
+   put ck("window closed: nothing left, nothing waits", (there is a stack "ScreensOverlayLib") & (the pendingMessages contains "Screens.FxTick"), "falsefalse") & return after tLog
+catch tErr
+   put "FAIL threw: " & line 1 to 6 of tErr & return after tLog
+end try
+return tLog
+--HANDLERS--
+command T121.Click pG, pLine
+   dispatch "mouseDown" to button ("ScreensMenu_" & pLine) of pG with 1
+   dispatch "mouseUp" to button ("ScreensMenu_" & pLine) of pG with 1
+   wait 80 milliseconds with messages
+end T121.Click
+command T121.Loaded pS
+   local tStart
+   put the milliseconds into tStart
+   repeat while value("Player.Loading()", pS) and the milliseconds - tStart < 9000
+      wait 50 milliseconds with messages
+   end repeat
+   wait 150 milliseconds with messages
+end T121.Loaded
+-- a click on the line with these words
+command T121.Say pC, pWords
+   local i, tG
+   put the long id of group "ScreensOverlay" of pC into tG
+   repeat with i = 1 to 9
+      if there is a button ("ScreensMenu_" & i) of tG and the label of button ("ScreensMenu_" & i) of tG contains pWords then
+         T121.Click tG, i
+         exit T121.Say
+      end if
+   end repeat
+end T121.Say

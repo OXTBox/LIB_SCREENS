@@ -198,6 +198,17 @@ script "LIB_SCREENS"
 ##                                           in a Data folder, the player's own first; empty: none
 ##   Screens.MenuOwnMouse pOn                true: the menu's group takes the mouse itself (a game's card script under it hears no
 ##                                           click); Screens.MenuClick pControl picks that control's line a moment later
+## A GAME'S OVERLAY (s1-31, 21 Dec 2026): a menu file over the game while it plays, under every menu: GUI/Menus/<Game>_overlay.txt, the
+## player's own first (never a default_: a game without one has none). A second copy of this script draws it (the Maker has its own way).
+##   Screens.OverlayFile(pGame)              the file; empty: none
+##   Screens.OverlayOpen pFile, pCard, pRect, pHost, pMessage [, pAsk, pList, pPainted]    the result: empty, or why not. The host hears
+##                                           a pick as from Screens.MenuHost; Screens.OverlayRuns(pLine, pId) is its console line
+##   Screens.OverlayClose                    not from inside a pick: a moment later (the copy goes with it)
+##   Screens.OverlayShown(), Screens.OverlayStep (in the host's repaint: snow), Screens.OverlayHold pOn (paused: the snow stands still)
+##   Screens.OverlayMouse pX, pY             lights the line there; Screens.OverlayScene() what a host that paints draws under its menu
+##   Screens.OverlayClick(pX, pY)            true: a line of it was there and is picked; false: the click is the game's
+##   Not painted: its lines take the mouse themselves, everything else of it lets the click through to the game.
+##   It wears no Fade, runs no menu script of its own and hears no keys (the game has them).
 ## The Game Player's pause screen is the menu file "pause" (ours: Data/GUI/Menus/default_pause.txt, as it looked before; EXIT asks
 ## first). A player's own Documents/Data/GUI/Menus/<Game>_pause.txt or default_pause.txt wins. No file, or a menu already on the
 ## card (the GAMES list): the pause screen built as before (Screens.ShowPause).
@@ -1064,6 +1075,7 @@ local sFx                       -- [kind] ["n"], then [i] its numbers; [kind]["f
 local sFxSet, sFxOf             -- [kind] what Screens.Effect asked; [kind] the menu's own line then
 local sFxLines, sFxMarks, sFxHostAt   -- "lines" asked for; true: markers are drawn; when a host last called Screens.FxStep
 local sFxBurst                  -- [line] a word in pieces: ["label"], ["from"], ["color"], ["wide"], ["p"][i] its pieces
+local sFxHeld                               -- s1-31: true: they stand still (the game is paused)
 local sFxWait, sFxAt, sFxClock, sFxStack, sFxSeed, sFxTo
 
 local sFonts, sMenuNotes
@@ -1597,10 +1609,25 @@ command Screens.BuildMenu pMenu, pCard, pRect, pBack
    if sMenuOwnMouse is true then set the script of tG to "on mouseDown" & cr & "end mouseDown" & cr & \
          "on mouseUp pButton" & cr & "   if pButton is 1 then Screens.MenuClick the long id of the target" & cr & "end mouseUp" & cr & \
          "on mouseMove" & cr & "   Screens.MenuHover the long id of the target" & cr & "end mouseMove"
+   if sMenuOwnMouse is "lines" then set the script of tG to Screens.LinesMouse()
    set the lockMessages to tWas
    unlock screen
    Screens.LitSoon
 end Screens.BuildMenu
+
+-- s1-31: an overlay over a game that plays: only its lines take the mouse, what lies between them (snow, a box) is the game's
+function Screens.LinesMouse
+   local tOut
+   put "function Layer.Line" & cr & "   dispatch function `Screens.MenuMouseLine` to stack `" & the short name of me & "` with the long id of the target" & cr & \
+         "   put the result into sLine" & cr & "   dispatch function `Screens.MenuCanLight` to stack `" & the short name of me & "` with sLine" & cr & \
+         "   return the result is true" & cr & "end Layer.Line" & cr into tOut
+   put "local sLine" & cr before tOut
+   put "on mouseDown pB" & cr & "   if pB is 1 and Layer.Line() then exit mouseDown" & cr & "   pass mouseDown" & cr & "end mouseDown" & cr after tOut
+   put "on mouseUp pB" & cr & "   if pB is not 1 or not Layer.Line() then pass mouseUp" & cr & \
+         "   dispatch `Screens.PickMenu` to stack `" & the short name of me & "` with sLine, the mouseH" & cr & "end mouseUp" after tOut
+   replace "`" with quote in tOut
+   return tOut
+end Screens.LinesMouse
 
 -------------------------------------------------------------------- long lists scroll (s1-07)
 -- Only the lines that show have controls. A scroll gives each of them the item it shows now: its name, words or lines, look.
@@ -2341,13 +2368,17 @@ command Screens.FxTick
    put the milliseconds into tNow
    Screens.FxStop
    if sFxStack is empty or not (sFxStack is among the lines of the openStacks) then exit Screens.FxTick
-   if sFxHostAt is a number and tNow - sFxHostAt < 250 then
+   if sFxHeld is true or (sFxHostAt is a number and tNow - sFxHostAt < 250) then
       Screens.FxLater 250
       exit Screens.FxTick
    end if
    Screens.FxDraw
    if the result is true then Screens.FxLater max(10, kFxMS - (the milliseconds - tNow))
 end Screens.FxTick
+
+command Screens.FxHold pOn
+   put pOn is true into sFxHeld
+end Screens.FxHold
 
 -- a host's frame: call it while the screen is locked, before the host's own unlock
 command Screens.FxStep
@@ -3723,6 +3754,7 @@ end Screens.SceneBox
 -- a host whose card has a script under the menu (a game's): the menu's group takes the mouse itself, the card hears nothing
 command Screens.MenuOwnMouse pOn
    put pOn is true into sMenuOwnMouse
+   if pOn is "lines" then put "lines" into sMenuOwnMouse      -- s1-31: only its lines
 end Screens.MenuOwnMouse
 
 -- a click in the group (Screens.MenuOwnMouse): its line is picked a moment later (the pick may take the group away)
@@ -3741,6 +3773,129 @@ function Screens.MenuFile pName, pGame, pRoots
    if pRoots is empty then put sMenuRoots into pRoots      -- the tests' own Data folders (Screens.MenuDataRoots)
    return Screens.PageFile(tNames, empty, empty, empty, pRoots)
 end Screens.MenuFile
+
+-------------------------------------------------------------------- a game's overlay (s1-31, 21 Dec 2026)
+-- One at a time: the game's in the Game Player or the xt3d bench. A stack of its own holds a second copy of this script, its group is
+-- "ScreensOverlay", so the pause menu, the glow panel and the option pages of this copy know nothing of it.
+
+constant kOverlayLib = "ScreensOverlayLib"
+local sOverlay                              -- ["menu"] as read, ["file"]
+
+function Screens.OverlayFile pGame
+   local tFile
+   if pGame is empty then return empty
+   put Screens.MenuFile("overlay", pGame) into tFile
+   if tFile ends with ("/" & pGame & "_overlay.txt") then return tFile
+   return empty
+end Screens.OverlayFile
+
+command Screens.OverlayOpen pFile, pCard, pRect, pHost, pMessage, pAsk, pList, pPainted
+   local tMenu, tWas, tDefault, tWhy, tScript
+   put Screens.LoadMenu(pFile) into tMenu
+   if tMenu["error"] is not empty then return tMenu["error"]
+   put 0 into tMenu["fade"]
+   if there is not a stack kOverlayLib then
+      put the script of me into tScript
+      put the defaultStack into tDefault
+      put the lockMessages into tWas
+      set the lockMessages to true          -- a new window's messages would end the game (ISSUES 0070)
+      create invisible stack kOverlayLib
+      set the destroyStack of stack kOverlayLib to true
+      set the script of stack kOverlayLib to tScript
+      put the result into tWhy
+      set the lockMessages to tWas
+      if tDefault is not empty and there is a stack tDefault then set the defaultStack to tDefault
+      if tWhy is not empty then
+         Screens.OverlayClose
+         return "the overlay's copy of lib_screens:" && line 1 of tWhy
+      end if
+   else
+      dispatch "Screens.ClearMenu" to stack kOverlayLib with pCard
+   end if
+   dispatch "Screens.SetHome" to stack kOverlayLib with Screens.Home()
+   dispatch "Screens.SetLayer" to stack kOverlayLib with "ScreensOverlay"
+   dispatch "Screens.MenuScriptsRun" to stack kOverlayLib with false      -- one stack holds the menu's script: the pause menu's
+   dispatch "Screens.MenuPainted" to stack kOverlayLib with (pPainted is true)
+   if pPainted is true then
+      dispatch "Screens.MenuOwnMouse" to stack kOverlayLib with false
+   else
+      dispatch "Screens.MenuOwnMouse" to stack kOverlayLib with "lines"
+   end if
+   dispatch "Screens.MenuHost" to stack kOverlayLib with pHost, pMessage, pAsk, pList
+   dispatch "Screens.FxHold" to stack kOverlayLib with false
+   put tMenu into sOverlay["menu"]
+   put pFile into sOverlay["file"]
+   put pCard into sOverlay["card"]
+   Screens.EffectsTo kOverlayLib
+   dispatch "Screens.BuildMenu" to stack kOverlayLib with tMenu, pCard, pRect
+   return empty
+end Screens.OverlayOpen
+
+command Screens.OverlayClose
+   local tWas, tErr
+   if sFxTo is kOverlayLib then put empty into sFxTo
+   if there is a stack kOverlayLib then
+      put the lockMessages into tWas
+      set the lockMessages to true
+      try
+         dispatch "Screens.ClearMenu" to stack kOverlayLib with sOverlay["card"]
+      catch tErr
+      end try
+      try
+         delete stack kOverlayLib
+      catch tErr
+      end try
+      set the lockMessages to tWas
+   end if
+   put empty into sOverlay
+end Screens.OverlayClose
+
+function Screens.OverlayShown
+   if sOverlay is empty or there is not a stack kOverlayLib then return false
+   dispatch function "Screens.MenuShown" to stack kOverlayLib
+   return the result is true
+end Screens.OverlayShown
+
+command Screens.OverlayStep
+   if sOverlay is not empty and there is a stack kOverlayLib then dispatch "Screens.FxStep" to stack kOverlayLib
+end Screens.OverlayStep
+
+command Screens.OverlayHold pOn
+   if sOverlay is not empty and there is a stack kOverlayLib then dispatch "Screens.FxHold" to stack kOverlayLib with pOn
+end Screens.OverlayHold
+
+command Screens.OverlayMouse pX, pY
+   if not Screens.OverlayShown() then exit Screens.OverlayMouse
+   dispatch function "Screens.MenuControlAt" to stack kOverlayLib with pX, pY
+   if the result is not empty then dispatch "Screens.MenuHover" to stack kOverlayLib with the result
+end Screens.OverlayMouse
+
+function Screens.OverlayClick pX, pY
+   local tLine
+   if not Screens.OverlayShown() then return false
+   dispatch function "Screens.MenuControlAt" to stack kOverlayLib with pX, pY
+   if the result is empty then return false
+   dispatch function "Screens.MenuMouseLine" to stack kOverlayLib with the result
+   put the result into tLine
+   dispatch function "Screens.MenuCanLight" to stack kOverlayLib with tLine
+   if the result is not true then return false
+   dispatch "Screens.PickMenu" to stack kOverlayLib with tLine, pX
+   return true
+end Screens.OverlayClick
+
+-- the console line of a pick (its line in the file and its id: on an option page the lines are others), empty: none
+function Screens.OverlayRuns pLine, pId
+   local tMenu
+   put Screens.MenuIds(sOverlay["menu"]) into tMenu
+   if tMenu["items"][pLine]["id"] is not pId then return empty
+   return Screens.ItemPart(tMenu["items"][pLine], "runs")
+end Screens.OverlayRuns
+
+function Screens.OverlayScene
+   if not Screens.OverlayShown() then return empty
+   dispatch function "Screens.MenuScene" to stack kOverlayLib
+   return the result
+end Screens.OverlayScene
 
 -------------------------------------------------------------------- a name to type (s1-15)
 -- An item with "ask: name" is a box typed in place: a pick starts it (the line keeps the lit look, its "*" becomes the name and a

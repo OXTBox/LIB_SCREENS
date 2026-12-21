@@ -45,3 +45,8 @@ pause screen `uDead_pause.txt`) plays the 30 maps of 2009 in order and keeps eac
 `Documents/My Games/Vibecode3D/uDead/uDead_runs.txt`; then `uDead.MenuList` gives `level` (the maps reached; a pick plays that map),
 `character` (their cast, the 2008 model names; a pick is kept), `high score` (the whole run, then each map's best) and `score`.
 The Game Player now asks the game first for every list, `level` too; only when the game gives none does it list Level 1 to n.
+
+# A game's overlay (s1-31, 21 Dec 2026)
+
+`<Game>_overlay.txt`: a menu file that shows over that game while it plays, in the Game Player and the xt3d bench. The player's own
+`Documents/Data/GUI/Menus` before this folder. There is no `default_overlay.txt`. An item `do: console line  runs: <line>` runs the line in the game.

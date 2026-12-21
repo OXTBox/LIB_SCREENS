@@ -297,7 +297,6 @@ The click rule by screen parts: LIB_GUI/NEXT.md. Overlay console lines may run i
 - The click stays the menu's (s1-27). The Maker asks the game (Mk.Shoot, Under.MenuShot, `Game.OnMenuShot`), the game answers `Menu.ShotLands`; after
   0.9 s it is picked anyway. A game without the handlers, or standing still: picked at once.
 - lib_screens: Screens.ShotsOn, Screens.WordRect, Screens.BurstWord. The messages: LIB_ig3d/ENGINE_CONTRACT.md. Test: t119, both engines.
-- Next, s1-31: overlays in the Game Player.
 
 **s1-34, three more games shoot the words, built 21 Dec on `ship-shoots-2`, waits for the owner's look:** same line in the file, same timing.
 - City Shield: the cross is at the mouse; a shot goes up from the nearest block. Beside the words: a burst, free. No streak takes a block.
@@ -305,3 +304,9 @@ The click rule by screen parts: LIB_GUI/NEXT.md. Overlay console lines may run i
 - Squad Buggy: the gun. The recorded play's keys go on driving, only its clicks are left out; holding the button beside the words keeps firing;
   no soldier falls. The shot flies over the screen, not the course, so it meets the word while the buggy drives.
 - Test: t120, both engines (T120_GAMES=<game>: one game, they can run side by side).
+
+**s1-31, a game's overlay in the Game Player and the xt3d bench, built 21 Dec on `player-overlays`, waits for the owner's look:**
+- `GUI/Menus/<Game>_overlay.txt`, the player's own (Documents/Data) before ours; no `default_`. Over the game, under the ..., the console and every menu.
+- A click on a line is the overlay's, anywhere else the game's. Console lines run in the game. Paused: the snow stands still. ... > Hide overlay.
+- Any file, to try: `Player.OverlayTry "<file>"` in the console (the bench: `xbOverlayTry`).
+- All of it is lib_screens' Screens.Overlay... ; tests: t121, xt3D_Raylib_Livecode_Bridge/tests/overlay_bench_headless.txt.
