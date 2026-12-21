@@ -158,7 +158,7 @@ function Mk.UseScreens
       try
          put Screens.NewMenu() into tMenu
          -- the newest thing in it: an older copy has no such handler
-         if Screens.PageNames("a", "b", empty) is ("a/default_b_page.txt" & return & "a/default_b_card.livecode" & return & "a/default_b_group.livecodescript") and Screens.PageDepth() is an integer and Screens.BindRow() is an integer and Screens.PageKind("credits") is "GUI/Menus|credits" and Screens.MenuGrey(0) is false and tMenu["fade"] is not empty and tMenu["scrollbar"] is not empty and Screens.MenuName(0) is empty and tMenu["picture"] is "off" and Screens.MenuIsPainted() is among the words of "true false" and Screens.MenuPageOf() is an integer and Screens.ScriptHandler("a/b", "arrowKey") is "arrowKey.a.b" and Screens.MenuTyping() is an integer and Screens.MenuFile("x", empty, "/nowhere") is empty and Screens.FrameWords("A  size 9") is "A" and Screens.FxText("snow", "on") is not empty then
+         if Screens.PageNames("a", "b", empty) is ("a/default_b_page.txt" & return & "a/default_b_card.livecode" & return & "a/default_b_group.livecodescript") and Screens.PageDepth() is an integer and Screens.BindRow() is an integer and Screens.PageKind("credits") is "GUI/Menus|credits" and Screens.MenuGrey(0) is false and tMenu["fade"] is not empty and tMenu["scrollbar"] is not empty and Screens.MenuName(0) is empty and tMenu["picture"] is "off" and Screens.MenuIsPainted() is among the words of "true false" and Screens.MenuPageOf() is an integer and Screens.ScriptHandler("a/b", "arrowKey") is "arrowKey.a.b" and Screens.MenuTyping() is an integer and Screens.MenuFile("x", empty, "/nowhere") is empty and Screens.FrameWords("A  size 9") is "A" and Screens.FxText("snow", "on") is not empty and Screens.FxShape("snow", 4) is not empty then
             Screens.MenuScriptsRun false       -- nothing an item does happens here (s1-14: its script never runs)
             Screens.SettingsLive false         -- s1-17: a page's settings step only in the picture (the Maker's window stays)
             return empty
@@ -770,6 +770,12 @@ command Mk.AddFrame
    end if
    Mk.PartDone "frame"
 end Mk.AddFrame
+
+-- the game under the menu is about to repaint (Under.Draw): the menu's and the overlay's snow move with it
+command Mk.FxStep
+   Screens.FxStep
+   if there is a stack "MkOverlay" then dispatch "Screens.FxStep" to stack "MkOverlay"
+end Mk.FxStep
 
 -- s1-28: snow and sparkles, on the free row under Frame
 command Mk.AddEffects
@@ -3521,6 +3527,7 @@ end Mk.GameSays
 -- also reads where the mouse is (Mk.GameMouse, s1-29).
 -- F4 (as in the Game Player): the console, in the picture's lower left. Escape there gives the keys back.
 
+local sHoverAt                          -- where the mouse was at the last look (Mk.HoverAt)
 local sMouseFor, sTestMouse             -- who the button now held was pressed on; a test's mouse
 local sOver, sOverFile                  -- the overlay (a menu, as lib_screens reads it) and its file
 local sConLoaded, sConWhy               -- lib_console started; why there is none
@@ -3751,6 +3758,7 @@ function Mk.GameMouse
    end if
    put the rect of graphic "Picture" of sC into tR
    if tAt is not empty and tAt is within tR then
+      if not tLeft and not tRight then Mk.HoverAt tAt
       if not tLeft and not tRight then
          put empty into sMouseFor
       else if sMouseFor is empty then
@@ -3772,6 +3780,21 @@ function Mk.GameMouse
    if tWas is not empty and there is a stack tWas then set the defaultStack to tWas
    return tAt
 end Mk.GameMouse
+
+-- the lit line follows the mouse at every step of the game, also when a busy game keeps mouseEnter waiting. Only when the mouse
+-- moved: else the arrow keys could light nothing while it rests on a line
+command Mk.HoverAt pAt
+   local tHit
+   if pAt is sHoverAt then exit Mk.HoverAt
+   put pAt into sHoverAt
+   put Mk.ControlAt(item 1 of pAt, item 2 of pAt) into tHit
+   if Mk.InMenu(tHit) then
+      Screens.MenuHover tHit
+      exit Mk.HoverAt
+   end if
+   put Mk.OverlayTarget(tHit, item 1 of pAt, item 2 of pAt) into tHit
+   if Mk.InOverlay(tHit) then dispatch "Screens.MenuHover" to stack "MkOverlay" with tHit
+end Mk.HoverAt
 
 -- the topmost control of the picture there: the menu's, the overlay's, the console's, else the picture itself
 function Mk.ControlAt pX, pY

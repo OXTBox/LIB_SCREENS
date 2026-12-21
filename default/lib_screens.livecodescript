@@ -184,8 +184,11 @@ script "LIB_SCREENS"
 ##                                           lasts until the menu goes or its own line changes, and is not saved
 ##   Screens.EffectNow(pKind)                its line now; Screens.EffectsTo pStack: another copy of this library hears
 ##                                           Screens.Effect instead, while that stack is there (the Maker's overlay)
-##   Each kind is one graphic of plain lines, "ScreensFx_snow": no picture, no marker, so every engine draws it. It takes clicks on
-##   its lines, as any graphic: a host that passes clicks on lets them through by that name, as it does for "ScreensVeil".
+##   Each kind is one graphic, "ScreensFx_snow", a point for each flake and the flake its markerPoints (the owner, 21 Dec). Python and
+##   a host that paints the menu itself draw no markers: there it is lines. Screens.EffectDraw "lines" / "markers": to compare
+##   Screens.FxStep                          a host that repaints anyway (a game) calls this inside its own lock screen, each frame: the
+##                                           snow costs no repaint of its own. Not called for a while: our own clock goes on
+##   It takes clicks on its lines, as any graphic: a host that passes clicks on lets them through by that name, as it does for "ScreensVeil".
 ##   Screens.MenuFile(pName, pGame [, pRoots])   a menu file by name: GUI/Menus/<pGame>_<pName>.txt, else default_<pName>.txt,
 ##                                           in a Data folder, the player's own first; empty: none
 ##   Screens.MenuOwnMouse pOn                true: the menu's group takes the mouse itself (a game's card script under it hears no
@@ -1051,6 +1054,7 @@ constant kFxFall = 70           -- the nearest flakes fall this many pixels a se
 
 local sFx                       -- [kind] ["n"], then [i] its numbers; [kind]["for"]: what they were made for
 local sFxSet, sFxOf             -- [kind] what Screens.Effect asked; [kind] the menu's own line then
+local sFxLines, sFxMarks, sFxHostAt   -- "lines" asked for; true: markers are drawn; when a host last called Screens.FxStep
 local sFxWait, sFxAt, sFxClock, sFxStack, sFxSeed, sFxTo
 
 local sFonts, sMenuNotes
@@ -2195,9 +2199,47 @@ command Screens.Effect pKind, pValue
    return pKind && "off"
 end Screens.Effect
 
+-- how they are drawn: "markers" (one point a flake) or "lines" (each flake its own lines), to compare the two
+command Screens.EffectDraw pHow
+   if pHow is not among the items of "lines,markers" then return "lines or markers?"
+   if sFxTo is not empty and there is a stack sFxTo then
+      dispatch "Screens.EffectDraw" to stack sFxTo with pHow
+      return the result
+   end if
+   put pHow is "lines" into sFxLines
+   Screens.MenuRedraw
+   return "drawn as" && pHow
+end Screens.EffectDraw
+
+function Screens.FxCanMark
+   local tErr
+   if sFxLines is true or sMenuPainted is true then return false
+   try
+      -- the Python window has no "the version", and draws no markers
+      return the version is not empty
+   catch tErr
+   end try
+   return false
+end Screens.FxCanMark
+
+-- the shape stamped at every point (a blank line lifts the pen)
+function Screens.FxShape pKind, pSize
+   local tX, tY
+   if pKind is "snow" then
+      put max(2, round(pSize * 0.8)) into tY
+      put max(1, round(tY * 0.87)) into tX
+      put max(1, round(tY * 0.5)) into pSize
+      return 0 & comma & - tY & return & 0 & comma & tY & return & return & - tX & comma & - pSize & return & tX & comma & pSize & return & return & - tX & comma & pSize & return & tX & comma & - pSize
+   end if
+   put max(2, round(pSize * 0.8)) into tY
+   put max(1, round(tY * 0.7)) into tX
+   return 0 & comma & - tY & return & 0 & comma & tY & return & return & - tX & ",0" & return & tX & ",0"
+end Screens.FxShape
+
 -- the graphics, empty: called where the words' controls are about to be made, so the words lie over them and keep the mouse
 command Screens.FxMake pG
-   local tKind, tLine
+   local tKind, tLine, tC
+   put Screens.FxCanMark() into sFxMarks
    repeat for each item tKind in kFxKinds
       -- the menu's own line changed (not by a page opening over it): what was asked for the one before is over
       if sPageOwn is not true then
@@ -2217,6 +2259,16 @@ command Screens.FxMake pG
       set the foregroundColor of the templateGraphic to Screens.FxPart(tLine, "color")
       set the lineSize of the templateGraphic to max(1, Screens.FxPart(tLine, "size") div 6)
       create graphic ("ScreensFx_" & tKind) in pG
+      if sFxMarks then
+         put the long id of graphic ("ScreensFx_" & tKind) of pG into tC
+         set the markerLineSize of tC to the lineSize of tC
+         set the lineSize of tC to 0
+         set the markerFilled of tC to false
+         set the borderColor of tC to Screens.FxPart(tLine, "color")
+         set the hiliteColor of tC to Screens.FxPart(tLine, "color")
+         set the markerPoints of tC to Screens.FxShape(tKind, Screens.FxPart(tLine, "size"))
+         set the markerDrawn of tC to true
+      end if
       reset the templateGraphic
    end repeat
 end Screens.FxMake
@@ -2232,7 +2284,8 @@ command Screens.FxStart
    -- the window by name: asking "exists" of a card of a closed stack would read that stack in again from its file
    put the short name of the owner of sMenuCard into sFxStack
    put 0 into sFxAt
-   Screens.FxTick
+   Screens.FxDraw
+   if the result is true then Screens.FxLater kFxMS
 end Screens.FxStart
 
 function Screens.FxAny
@@ -2243,12 +2296,37 @@ function Screens.FxAny
    return false
 end Screens.FxAny
 
--- one step and one drawing of each kind that is on; nothing on, or the menu gone: it ends by itself
+command Screens.FxLater pMS
+   Screens.FxStop
+   send "Screens.FxTick" to me in pMS milliseconds
+   put the result into sFxWait
+end Screens.FxLater
+
+-- our own clock. A host that steps us in its own repaint (a game): only a look now and then whether it still does
 command Screens.FxTick
-   local tG, tNow, tDt, tKind, tC, tAny, tWas
+   local tNow
+   put the milliseconds into tNow
    Screens.FxStop
    if sFxStack is empty or not (sFxStack is among the lines of the openStacks) then exit Screens.FxTick
-   if not Screens.MenuShown() then exit Screens.FxTick
+   if sFxHostAt is a number and tNow - sFxHostAt < 250 then
+      Screens.FxLater 250
+      exit Screens.FxTick
+   end if
+   Screens.FxDraw
+   if the result is true then Screens.FxLater max(10, kFxMS - (the milliseconds - tNow))
+end Screens.FxTick
+
+-- a host's frame: call it while the screen is locked, before the host's own unlock
+command Screens.FxStep
+   if sFxWait is empty then exit Screens.FxStep
+   put the milliseconds into sFxHostAt
+   Screens.FxDraw
+end Screens.FxStep
+
+-- one step and one drawing of each kind that is on. The result false: nothing on, or the menu gone
+command Screens.FxDraw
+   local tG, tNow, tDt, tKind, tC, tAny, tWas
+   if not Screens.MenuShown() then return false
    put the long id of group (Screens.LayerName()) of sMenuCard into tG
    put the milliseconds into tNow
    put 0 into tDt
@@ -2271,10 +2349,8 @@ command Screens.FxTick
    end repeat
    set the lockMessages to tWas
    unlock screen
-   if not tAny then exit Screens.FxTick
-   send "Screens.FxTick" to me in max(10, kFxMS - (the milliseconds - tNow)) milliseconds
-   put the result into sFxWait
-end Screens.FxTick
+   return tAny
+end Screens.FxDraw
 
 -- is it still going (tests, a host that wants to know)
 function Screens.FxRunning
@@ -2339,10 +2415,15 @@ function Screens.FxSnow pLine, pRect, pStep
       put tY into sFx["snow"]["all"][i]["y"]
       put tL + tF["x"] + 14 * tF["near"] * sin(tF["sway"] + sFxClock / 1400) into tX
       add tT to tY
+      if sFxMarks then
+         put round(tX) & comma & round(tY) & return after tOut
+         next repeat
+      end if
       put round(tX - tF["ax"]) & comma & round(tY - tF["ay"]) & return & round(tX + tF["ax"]) & comma & round(tY + tF["ay"]) & return & return after tOut
       put round(tX - tF["bx"]) & comma & round(tY - tF["by"]) & return & round(tX + tF["bx"]) & comma & round(tY + tF["by"]) & return & return after tOut
       if tF["r"] >= 2.5 then put round(tX - tF["cx"]) & comma & round(tY - tF["cy"]) & return & round(tX + tF["cx"]) & comma & round(tY + tF["cy"]) & return & return after tOut
    end repeat
+   if sFxMarks then return char 1 to -2 of tOut
    return char 1 to -3 of tOut
 end Screens.FxSnow
 
@@ -2372,6 +2453,11 @@ function Screens.FxSparkles pLine, pRect
       end if
       put (sFxClock - tF["from"]) / (tF["end"] - tF["from"]) into tK
       if tK <= 0 then next repeat
+      if sFxMarks then
+         -- all one shape: it is there or not
+         put tF["x"] & comma & tF["y"] & return after tOut
+         next repeat
+      end if
       put tF["r"] * sin(3.1416 * tK) into tR
       if tR < 0.8 then next repeat
       put tF["x"] into tX
@@ -2384,6 +2470,7 @@ function Screens.FxSparkles pLine, pRect
          put (tX - tR) & comma & (tY + tR) & return & (tX + tR) & comma & (tY - tR) & return & return after tOut
       end if
    end repeat
+   if sFxMarks then return char 1 to -2 of tOut
    return char 1 to -3 of tOut
 end Screens.FxSparkles
 

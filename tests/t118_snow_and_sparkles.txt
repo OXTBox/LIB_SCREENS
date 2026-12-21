@@ -51,8 +51,17 @@ try
    put ck("on the words", T118.Off(tA, tG), 0) & return after tLog
    dispatch "Mk.Show" to stack tS
    put ck("drawn anew by a change: the snow goes on where it was", T118.Near(tB, the points of graphic "ScreensFx_snow" of tC), true) & return after tLog
+   put ck("one graphic, a point for each flake", (the markerDrawn of graphic "ScreensFx_snow" of tC) & the number of lines of the points of graphic "ScreensFx_snow" of tC, "true140") & return after tLog
+   Screens.EffectDraw "lines"
+   put ck("as lines, to compare", (the markerDrawn of graphic "ScreensFx_snow" of tC) & (the number of lines of the points of graphic "ScreensFx_snow" of tC > 700), "falsetrue") & return after tLog
+   Screens.EffectDraw "markers"
+   Screens.MenuPainted true
+   dispatch "Mk.Show" to stack tS
+   put ck("a host that paints: no markers", the markerDrawn of graphic "ScreensFx_snow" of tC, false) & return after tLog
    put ck("a menu host that paints (xRay) gets the lines", Screens.MenuScene() contains ("235,245,255,255"), true) & return after tLog
    ---------------------------------------------------------------- saved
+   Screens.MenuPainted false
+   dispatch "Mk.Show" to stack tS
    dispatch function "Mk.SaveFile" to stack tS with tOut & "/saved_snow.txt"
    put Screens.LoadMenu(tOut & "/saved_snow.txt") into tR
    put ck("saved with the menu", tR["snow"], "235,245,255  amount 140  size 4") & return after tLog
@@ -76,6 +85,27 @@ try
    put ck("150 flakes: the status line says it", field "Status" of tC contains "snow on: 220,235,255  amount 150", true) & return after tLog
    put "INFO " & field "Status" of tC & return after tLog
    put ck("under the overlay's words", the layer of graphic "ScreensFx_snow" of group "ScreensOverlay" of tC < the layer of graphic "ScreensMenuLines_1" of group "ScreensOverlay" of tC, true) & return after tLog
+   ---------------------------------------------------------------- in the game's own repaint, and the mouse
+   put the points of graphic "ScreensFx_snow" of group "ScreensOverlay" of tC into tA
+   dispatch "Mk.FxStep" to stack tS
+   wait 40 milliseconds
+   dispatch "Mk.FxStep" to stack tS
+   put ck("a step of the game moves the snow", the points of graphic "ScreensFx_snow" of group "ScreensOverlay" of tC is not tA, true) & return after tLog
+   put T118.Wait() into tN
+   put ck("its own clock rests meanwhile", tN > 150, true) & return after tLog
+   put the loc of button "ScreensMenu_2" of group "ScreensOverlay" of tC into tA
+   dispatch "Mk.TestMouse" to stack tS with tA & ",false,false"
+   dispatch function "Mk.GameMouse" to stack tS
+   dispatch function "Screens.MenuLit" to stack "MkOverlay"
+   put ck("the game's step lights the overlay's line under the mouse", the result, 2) & return after tLog
+   put the loc of button "ScreensMenu_4" of group "ScreensMenu" of tC into tA
+   dispatch "Mk.TestMouse" to stack tS with tA & ",false,false"
+   dispatch function "Mk.GameMouse" to stack tS
+   put ck("and the menu's", Screens.MenuLit(), 4) & return after tLog
+   Screens.LightMenu 1
+   dispatch function "Mk.GameMouse" to stack tS
+   put ck("a mouse at rest leaves the arrow keys alone", Screens.MenuLit(), 1) & return after tLog
+   dispatch "Mk.TestMouse" to stack tS with empty
    ---------------------------------------------------------------- a click on a flake
    create invisible stack "T118Spy"
    create button "Spy" in card 1 of stack "T118Spy"
@@ -174,6 +204,19 @@ end T118.Off
 function T118.Near pA, pB
    return abs(item 1 of line 1 of pA - item 1 of line 1 of pB) < 40 and item 2 of line 1 of pB - item 2 of line 1 of pA < 160 and item 2 of line 1 of pB >= item 2 of line 1 of pA - 2
 end T118.Near
+-- the longest wait seen of an overlay's own clock while a game steps it (else it is 40 ms at most)
+function T118.Wait
+   local tLine, tMost
+   put 0 into tMost
+   repeat 15 times
+      dispatch "Mk.FxStep" to stack "Menu_Screen_Maker"
+      wait 30 milliseconds with messages
+      repeat for each line tLine in the pendingMessages
+         if tLine contains "Screens.FxTick" then put max(tMost, 1000 * (item 2 of tLine - the long seconds)) into tMost
+      end repeat
+   end repeat
+   return tMost
+end T118.Wait
 function T118.Clicks
    global gT118Clicks
    return gT118Clicks + 0

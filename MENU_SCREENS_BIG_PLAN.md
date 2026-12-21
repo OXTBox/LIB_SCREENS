@@ -280,7 +280,12 @@ The click rule by screen parts: LIB_GUI/NEXT.md. Overlay console lines may run i
 - A console line, so an overlay's item too: `Screens.Effect "snow"` (on / off), also "on", "off" or a number. It goes to the overlay
   while there is one, else to the menu; it is not saved.
 - A click on a flake is the click of what lies under it (`Mk.SeeThrough`, as for the veil).
-- Each kind is one graphic of plain lines, no markers: Python draws it as it is. Its chance is its own, a game's random stays the same.
-- Measured headless, script time only: 60 flakes 0.5 ms a drawing, 200 flakes 1.7 ms, 25 drawings a second; DotMaze 28 to 30 fps with and
-  without. What a real window needs to paint is not measured. Test: tests/t118_snow_and_sparkles.txt, 48 checks, both engines.
+- Each kind is one graphic. Its chance is its own, a game's random stays the same.
+- The owner, 21 Dec: "Busy overlay does slow and/or interfere with the mouseover menu response"; try markerPoints. Now a point a flake and
+  the flake its markerPoints (`Screens.EffectDraw "lines"` / "markers" compares; Python and xRay: lines). Headless, OXT-Beyond, lines ->
+  markers: 60 flakes + 30 sparkles, script 0.8 -> 0.3 ms a drawing; 200 + 100, 2.5 -> 0.9 ms; paint about the same (2.5 to 3.1 ms, 2.5 with none).
+  The price: one size for all flakes, and sparkles come and go instead of opening and closing.
+- Two more things that slowed the mouse: the snow had a repaint of its own, up to 25 a second beside the game's 30 (now it moves inside the
+  game's: Screens.FxStep, Mk.FxStep, Under.Draw); and mouseEnter waits when a game fills its 33 ms (now the lit line also follows the
+  mouse at every step of the game: Mk.HoverAt). Test: tests/t118_snow_and_sparkles.txt, 56 checks, both engines.
 - Next, s1-30: the ship that aims at the mouse and shoots the clicked words. s1-31: overlays in the Game Player.

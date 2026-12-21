@@ -471,6 +471,8 @@ command Under.Draw
       if the points of graphic ("UG_" & i) of sGroup is not empty then set the points of graphic ("UG_" & i) of sGroup to empty
    end repeat
    put max(sUsed, tN) into sUsed
+   -- s1-28: the snow and sparkles over the game move in this same repaint
+   if sTell is not empty and exists(sTell) then dispatch "Mk.FxStep" to sTell
    unlock screen
 end Under.Draw
 
