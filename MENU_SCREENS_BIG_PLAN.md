@@ -244,3 +244,10 @@ hidden stack already has the game's own engine, so the console (`LIB_ig3d/liveco
 - Not yet: effects (sparkles, snow, the ship that aims at the mouse and shoots the clicked words); the live mouse position for
   the game; overlays in the Game Player itself (a game's own overlay file); the LLM comment field as a mouse taker.
 
+**s1-21, the owner's answer of 20 Dec (after the push):** "a click should go to a menu if a menu is on the screen. Then the
+overlay. I think it depends on what's under the mouse and/or screen partitions if the overlay is some kind of tool palette,
+top of the screen menu, or GUI application features." Step 1's "game first" gets turned round. The rest of s1-21 is on the
+tube: s1-27 click order (menu, overlay, game), s1-28 sparkles and snow, s1-29 the live mouse for the game, s1-30 the ship that
+aims and shoots the clicked words, s1-31 overlays in the Game Player, s1-32 the console / LLM comment field taking the mouse.
+The click rule by screen parts: LIB_GUI/NEXT.md. Still open: may overlay console lines run in the Maker's picture?
+
