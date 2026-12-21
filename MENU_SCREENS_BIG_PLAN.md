@@ -118,6 +118,8 @@ small changes. These are made another way, straight from the originals; s1-09 is
 4. It does not take the Library's place: it is "a type of player but not always the best type of player for the job".
 
 5. Nothing a menu item does ever happens in the main design view; a pick only says what it would do.
+   One exception (the owner, 20 Dec): an overlay's console lines run in the Maker's picture, because the console is meant to be
+   one consistent console on every screen of a game or app (tube ac-01, App-Console Review/Plan).
 6. Vector letters are the default and the fallback (s1-22). Font files that travel with a game come later (s1-23).
 
 ## Done
