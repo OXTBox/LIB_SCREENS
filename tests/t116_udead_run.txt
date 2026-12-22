@@ -111,10 +111,10 @@ try
    dispatch "uDead.MenuPick" to tC with "nothing", "nothing", empty
    put ck("an unknown pick is passed on", it, "passed") & return after tLog
 
-   -- the pause screen: all ten lines, inside the game's picture
+   -- the pause screen: all eleven lines (MAIN since s1-02), inside the game's picture
    dispatch "Player.TogglePause" to stack tS with true
    put Screens.MenuPageLines() into tLines
-   put ck("the pause screen: ten lines", the number of lines of tLines & "/" & line -1 of tLines, "10/EXIT") & return after tLog
+   put ck("the pause screen: eleven lines", the number of lines of tLines & "/" & line -1 of tLines, "11/EXIT") & return after tLog
    put the rect of group "ScreensMenu" of tC into tRow
    put value("Player.ViewRect()", stack tS) into tList
    put "INFO the menu " & tRow & " in the picture " & tList & return after tLog

@@ -1,5 +1,6 @@
 # The GAMES list (tube s1-11): our games, a picture beside each, the lit one's GIF plays. Open it in the Menu Screen Maker to
 # change its look; the line "each: game" is filled by Vibecode3D_Play_GameList.livecodescript beside this file.
+# 21 Dec 2026, the owner: the keepsake look (black letters drawn by a green glow). Before: Data/Default/MyGame/Screens/Green_Games_List_Example.txt
 screen       1
 letters      vector
 anchor       Center Left
@@ -11,12 +12,12 @@ align        left
 line height  auto
 line width   2
 letter spacing  0
-color        128,255,128
+color        0,0,0
 shadow       0,80,0  size 6  off
-glow         0,200,0  size 10  off
-lit color    255,240,120
+glow         0,255,0  size 15
+lit color    0,70,0
 lit shadow   110,50,0  size 6  off
-lit glow     255,120,0  size 10
+lit glow     160,255,160  size 26
 fade         40
 lines        auto
 scrollbar    on

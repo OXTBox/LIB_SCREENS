@@ -34,31 +34,38 @@ try
    Screens.MenuDataRoots tP & "LIB_SCREENS/Data"
    put ck("ours is found", Screens.MenuFile("pause", "T108") ends with "LIB_SCREENS/Data/GUI/Menus/default_pause.txt", true) & return after tLog
    put Screens.LoadMenu(Screens.MenuFile("pause", "T108")) into tNew
-   put ck("the file reads, nothing it does not know", tNew["error"] & "/" & tNew["notes"] & "/" & tNew["title"] & "/" & Screens.ItemPart(tNew["items"][6], "do"), "//PAUSED  size 26/exit") & return after tLog
+   put ck("the file reads, nothing it does not know", tNew["error"] & "/" & tNew["notes"] & "/" & tNew["title"] & "/" & Screens.ItemPart(tNew["items"][7], "do"), "//PAUSED  size 48/exit") & return after tLog
    put ck("written again: the same lines", Screens.MenuText(Screens.ReadMenu(Screens.MenuText(tNew))), Screens.MenuText(tNew)) & return after tLog
+   put ck("ours (21 Dec): the keepsake look, black letters, no boxes, a blue-grey title glow", tNew["color"] & "/" & word -1 of tNew["box"] & word -1 of tNew["line back"] & "/" & tNew["title glow"], "0,0,0/offoff/121,126,180  size 30") & return after tLog
+   -- 21 Dec 2026: the boxes and the comparison with the old built pause screen go on with the look from before (now an example)
+   if there is not a folder (tOut & "/green") then create folder (tOut & "/green")
+   if there is not a folder (tOut & "/green/GUI") then create folder (tOut & "/green/GUI")
+   if there is not a folder (tOut & "/green/GUI/Menus") then create folder (tOut & "/green/GUI/Menus")
+   put url ("binfile:" & tP & "LIB_SCREENS/Data/Default/MyGame/Screens/Green_Boxes_Pause_Example.txt") into url ("binfile:" & tOut & "/green/GUI/Menus/default_pause.txt")
+   Screens.MenuDataRoots tOut & "/green"
    ---------------------------------------------------------------- Escape: the pause screen from the file
    dispatch "rawKeyDown" to tC with 65307
    dispatch "Player.StopTimer" to tS
    put ck("Escape: paused, the file's menu, not the old group", bPaused & "/" & Screens.MenuShown() & "/" & (there is a group "ScreensPause" of tC), "true/true/false") & return after tLog
    put the long id of group "ScreensMenu" of tC into tG
-   put ck("its lines, RESUME lit", T108.Lines() & "/" & Screens.MenuLitWords(), "RESUME,SCREEN,EFFECTS,SOUND,CONTROLS,EXIT/RESUME") & return after tLog
+   put ck("its lines, RESUME lit", T108.Lines() & "/" & Screens.MenuLitWords(), "RESUME,SCREEN,EFFECTS,SOUND,CONTROLS,MAIN,EXIT/RESUME") & return after tLog
    put ck("title, hint, box, a box a line", the label of button "ScreensTitle" of tG & "/" & (the label of button "ScreensHint" of tG contains "Escape goes on") & "/" & (there is a graphic "ScreensBox" of tG) & (there is a graphic "ScreensMenuBox_1" of tG) & (there is a graphic "ScreensMenuBox_2" of tG), "PAUSED/true/truetruetrue") & return after tLog
    put ck("lit: dark words on green; not lit: green on dark", the backgroundColor of graphic "ScreensMenuBox_1" of tG & "/" & the foregroundColor of button "ScreensMenu_1" of tG & "/" & the backgroundColor of graphic "ScreensMenuBox_2" of tG & "/" & the foregroundColor of button "ScreensMenu_2" of tG, "128,255,128/0,40,0/0,40,0/128,255,128") & return after tLog
    put the rect of graphic "ScreensBox" of tG into tR["newbox"]
    put the rect of graphic "ScreensMenuBox_1" of tG into tR["new1"]
-   put the rect of graphic "ScreensMenuBox_6" of tG into tR["new2"]
+   put the rect of graphic "ScreensMenuBox_7" of tG into tR["new2"]
    put the rect of button "ScreensTitle" of tG into tR["newtitle"]
    put ck("the ... stays above it", the layer of graphic "PlayerMenuDots" of tS > the layer of tG, true) & return after tLog
    put ck("the scene for a host that paints: the box and the title", (Screens.MenuScene() contains ("rect" & tab & tR["newbox"])) & "/" & (Screens.MenuScene() contains (tab & "PAUSED")), "true/true") & return after tLog
    ---------------------------------------------------------------- keys: Down, Return on EXIT asks, Escape back, Escape on the first page goes on
    dispatch "rawKeyDown" to tC with 65367   -- End: EXIT (SCREEN, SOUND, CONTROLS above it since 16 Dec)
-   put ck("Down: EXIT lit, its box green", Screens.MenuLitWords() & "/" & the backgroundColor of graphic "ScreensMenuBox_6" of tG, "EXIT/128,255,128") & return after tLog
+   put ck("Down: EXIT lit, its box green", Screens.MenuLitWords() & "/" & the backgroundColor of graphic "ScreensMenuBox_7" of tG, "EXIT/128,255,128") & return after tLog
    dispatch "rawKeyDown" to tC with 65293
    wait 50 milliseconds with messages
    put ck("EXIT asks first, No lit; the window is there", T108.Lines() & "/" & Screens.MenuLitWords() & "/" & (there is a stack "Play T108"), "Are you sure?,No,Yes/No/true") & return after tLog
    put ck("no box behind the grey question", the visible of graphic ("ScreensMenuBox_" & Screens.MenuNear(0) - 1) of group "ScreensMenu" of tC, false) & return after tLog
    dispatch "rawKeyDown" to tC with 65307
-   put ck("Escape: back, still paused, EXIT lit", bPaused & "/" & T108.Lines() & "/" & Screens.MenuLitWords(), "true/RESUME,SCREEN,EFFECTS,SOUND,CONTROLS,EXIT/EXIT") & return after tLog
+   put ck("Escape: back, still paused, EXIT lit", bPaused & "/" & T108.Lines() & "/" & Screens.MenuLitWords(), "true/RESUME,SCREEN,EFFECTS,SOUND,CONTROLS,MAIN,EXIT/EXIT") & return after tLog
    dispatch "rawKeyDown" to tC with 65307
    dispatch "Player.StopTimer" to tS
    put ck("Escape on the first page: goes on, the menu gone", bPaused & "/" & Screens.MenuShown(), "false/false") & return after tLog
@@ -66,7 +73,7 @@ try
    dispatch "rawKeyDown" to tC with 65307
    dispatch "Player.StopTimer" to tS
    put empty into gT108
-   send "mouseMove" to graphic "ScreensMenuBox_6" of group "ScreensMenu" of tC
+   send "mouseMove" to graphic "ScreensMenuBox_7" of group "ScreensMenu" of tC
    put ck("the mouse over EXIT lights it", Screens.MenuLitWords(), "EXIT") & return after tLog
    send "mouseUp 1" to graphic "ScreensMenuBox_1" of group "ScreensMenu" of tC
    wait 50 milliseconds with messages
@@ -92,7 +99,7 @@ try
    if there is not a folder (tOut & "/mine/GUI") then create folder (tOut & "/mine/GUI")
    if there is not a folder (tOut & "/mine/GUI/Menus") then create folder (tOut & "/mine/GUI/Menus")
    put "screen 1" & cr & "item  resume  GO ON  do: continue" & cr & "item  exit  QUIT  do: exit  ask: no" into url ("file:" & tOut & "/mine/GUI/Menus/T108_pause.txt")
-   Screens.MenuDataRoots tOut & "/mine" & cr & tP & "LIB_SCREENS/Data"
+   Screens.MenuDataRoots tOut & "/mine" & cr & tOut & "/green"
    dispatch "rawKeyDown" to tC with 65307
    dispatch "Player.StopTimer" to tS
    put ck("the player's own file for this game wins", T108.Lines(), "GO ON,QUIT") & return after tLog
@@ -101,7 +108,7 @@ try
    delete file (tOut & "/mine/GUI/Menus/T108_pause.txt")
    dispatch "rawKeyDown" to tC with 65307
    dispatch "Player.StopTimer" to tS
-   put ck("none for this game: ours", T108.Lines(), "RESUME,SCREEN,EFFECTS,SOUND,CONTROLS,EXIT") & return after tLog
+   put ck("none for this game: ours", T108.Lines(), "RESUME,SCREEN,EFFECTS,SOUND,CONTROLS,MAIN,EXIT") & return after tLog
    dispatch "rawKeyDown" to tC with 65307
    dispatch "Player.StopTimer" to tS
    ---------------------------------------------------------------- a menu already on the card (the GAMES list): the old pause screen, the list kept

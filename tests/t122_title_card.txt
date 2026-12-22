@@ -1,0 +1,188 @@
+-- LIB_SCREENS s1-02 (21 Dec 2026): the title card. MAIN on the pause screen asks first, then the game stops and the title card shows
+-- (default_title.txt, the game's name, PLAY); Escape does nothing there; PLAY starts the game over. A game with its own
+-- <Game>_title.txt opens on it once the loading screen is gone; PLAY then lets it begin (no start over).
+-- Run: python3 -I ~/projects/OXT-BEYOND/tests/oxt_headless.py --engine both ~/projects/LIB_SCREENS/tests/t122_title_card.txt
+local tP, tS, tC, tG, tGame, tOut, tN, tA, tH, i
+global gNoMouse, bPaused, gT122, gT122Miss
+put true into gNoMouse
+put $HOME & "/projects/" into tP
+put tP & "LIB_SCREENS/tests/_out_t122" into tOut
+start using stack (tP & "xt3D_Raylib_Livecode_Bridge/testbench/vibe_engine_xt3d.livecodescript")
+put "on Game.OnStart" & cr & "global gT122" & cr & "put " & quote & "start;" & quote & " after gT122" & cr & "end Game.OnStart" & cr & "on Game.OnUpdate" & cr & "end Game.OnUpdate" into tGame
+put empty into gT122
+try
+   if there is not a folder tOut then create folder tOut
+   start using stack (tP & "LIB_LOADING_SCREEN/livecode/lib_loading.livecodescript")
+   start using stack (tP & "LIB_CONFIG/livecode/lib_config.livecodescript")
+   Config.UseFolder tOut & "/config"
+   Loading.SetFolder tOut
+   put T122.Make("Play T122", "TitleTest", tGame) into tS
+   put the long id of card 1 of tS into tC
+   dispatch "Player.Start" to tS
+   dispatch "Player.StopTimer" to tS
+   Screens.MenuDataRoots tP & "LIB_SCREENS/Data"
+   put ck("every game's title card is found", Screens.MenuFile("title", "TitleTest") ends with "LIB_SCREENS/Data/GUI/Menus/default_title.txt", true) & return after tLog
+   put ck("no title card of its own: none at the start", T122.Fn(tS, "Player.OwnTitle") & "/" & T122.Fn(tS, "Player.TitleShown"), "false/false") & return after tLog
+   put ck("the game's name in words", T122.Fn(tS, "Player.TitleWords", "DeadDays") & "/" & T122.Fn(tS, "Player.TitleWords", "ConeProbe3D") & "/" & T122.Fn(tS, "Player.TitleWords", "Amazing_Couple"), "Dead Days/Cone Probe 3D/Amazing Couple") & return after tLog
+   ---------------------------------------------------------------- the pause screen has MAIN above EXIT; it asks first
+   dispatch "rawKeyDown" to tC with 65307
+   dispatch "Player.StopTimer" to tS
+   put ck("pause: MAIN above EXIT", T122.Lines(), "RESUME,SCREEN,EFFECTS,SOUND,CONTROLS,MAIN,EXIT") & return after tLog
+   dispatch "rawKeyDown" to tC with 65367   -- End: EXIT
+   dispatch "rawKeyDown" to tC with 65362   -- Up: MAIN
+   put ck("MAIN lit", Screens.MenuLitWords(), "MAIN") & return after tLog
+   put empty into gT122
+   dispatch "rawKeyDown" to tC with 65293
+   wait 50 milliseconds with messages
+   put ck("MAIN asks first, No lit", T122.Lines() & "/" & Screens.MenuLitWords(), "Are you sure?,No,Yes/No") & return after tLog
+   dispatch "rawKeyDown" to tC with 65307
+   put ck("Escape: back to the pause screen", bPaused & "/" & T122.Lines() & "/" & T122.Fn(tS, "Player.TitleShown"), "true/RESUME,SCREEN,EFFECTS,SOUND,CONTROLS,MAIN,EXIT/false") & return after tLog
+   dispatch "rawKeyDown" to tC with 65293
+   wait 50 milliseconds with messages
+   dispatch "rawKeyDown" to tC with 65364   -- Down: Yes
+   dispatch "rawKeyDown" to tC with 65293
+   wait 50 milliseconds with messages
+   dispatch "Player.StopTimer" to tS
+   ---------------------------------------------------------------- the title card
+   put the long id of group "ScreensMenu" of tC into tG
+   put ck("Yes: the title card, the game still stopped", T122.Fn(tS, "Player.TitleShown") & "/" & bPaused & "/" & T122.Lines() & "/" & Screens.MenuLitWords(), "true/true/PLAY/PLAY") & return after tLog
+   put ck("its title is the game's name, big", the label of button "ScreensTitle" of tG & "/" & the textSize of button "ScreensTitle" of tG, "Title Test/64") & return after tLog
+   put ck("not started over yet", gT122, empty) & return after tLog
+   put ck("the ... stays above it", the layer of graphic "PlayerMenuDots" of tS > the layer of tG, true) & return after tLog
+   ---------------------------------------------------------------- PLAY alone: lit only under the mouse; the title's glow breathes
+   put ck("PLAY shows unlit at first (still the one Return picks)", Screens.MenuDimmed() & "/" & Screens.MenuLitWords() & "/" & the foregroundColor of button "ScreensMenu_1" of tG, "true/PLAY/0,0,0") & return after tLog
+   send "mouseMove" to button "ScreensMenu_1" of tG
+   put ck("the mouse on PLAY: lit", Screens.MenuDimmed() & "/" & the foregroundColor of button "ScreensMenu_1" of tG, "false/0,70,0") & return after tLog
+   send "mouseMove" to graphic "ScreensVeil" of tC
+   put ck("the mouse off it: unlit again", Screens.MenuDimmed() & "/" & the foregroundColor of button "ScreensMenu_1" of tG, "true/0,0,0") & return after tLog
+   put the outerGlow of button "ScreensTitle" of tG into tA
+   put tA["size"] & "/" & tA["color"] into tN
+   wait 450 milliseconds with messages
+   put the outerGlow of button "ScreensTitle" of tG into tA
+   put ck("the title's glow breathes (size 22..35), its colour stays near blue-grey", (tA["size"] & "/" & tA["color"] is not tN) & "/" & (tA["size"] >= 20 and tA["size"] <= 37) & "/" & (abs(item 1 of tA["color"] - 121) <= 40 and abs(item 3 of tA["color"] - 180) <= 40), "true/true/true") & return after tLog
+   dispatch "rawKeyDown" to tC with 65307
+   dispatch "rawKeyDown" to tC with 65307
+   dispatch "Player.StopTimer" to tS
+   put ck("Escape does nothing there", T122.Fn(tS, "Player.TitleShown") & "/" & bPaused & "/" & T122.Lines() & "/" & gT122, "true/true/PLAY/") & return after tLog
+   dispatch "rawKeyDown" to tC with 65293
+   wait 50 milliseconds with messages
+   dispatch "Player.StopTimer" to tS
+   put ck("PLAY: the game starts over, going, the card gone", gT122 & "/" & bPaused & "/" & T122.Fn(tS, "Player.TitleShown") & "/" & Screens.MenuShown(), "start;/false/false/false") & return after tLog
+   ---------------------------------------------------------------- the ... menu's Resume on the title card is PLAY too
+   dispatch "Player.TitleUp" to tS with "main"
+   dispatch "Player.StopTimer" to tS
+   put empty into gT122
+   dispatch "Player.MenuPick" to tS with "Resume"
+   dispatch "Player.StopTimer" to tS
+   put ck("the ... Resume on it: starts over", gT122 & "/" & bPaused & "/" & T122.Fn(tS, "Player.TitleShown"), "start;/false/false") & return after tLog
+   ---------------------------------------------------------------- no title card file anywhere: MAIN says so, the pause screen stays
+   Screens.MenuDataRoots tOut & "/no_data"
+   dispatch "Player.TogglePause" to tS
+   put empty into gT122
+   dispatch "Player.MenuDo" to tS with 1, "main", "main", empty
+   dispatch "Player.StopTimer" to tS
+   put ck("no file: no title card, still paused, not started over", T122.Fn(tS, "Player.TitleShown") & "/" & bPaused & "/" & gT122, "false/true/") & return after tLog
+   dispatch "Player.TogglePause" to tS
+   dispatch "Player.StopTimer" to tS
+   delete stack "Play T122"
+   ---------------------------------------------------------------- a game with its own title card opens on it
+   if there is not a folder (tOut & "/mine") then create folder (tOut & "/mine")
+   if there is not a folder (tOut & "/mine/GUI") then create folder (tOut & "/mine/GUI")
+   if there is not a folder (tOut & "/mine/GUI/Menus") then create folder (tOut & "/mine/GUI/Menus")
+   put "screen 1" & cr & "letters  font" & cr & "title  *  size 40" & cr & "item  go  START  do: play" & cr & "item  exit  QUIT  do: exit  ask: no" into url ("file:" & tOut & "/mine/GUI/Menus/OwnTitle_title.txt")
+   Screens.MenuDataRoots tOut & "/mine" & cr & tP & "LIB_SCREENS/Data"
+   put T122.Make("Play T122b", "OwnTitle", tGame) into tS
+   put the long id of card 1 of tS into tC
+   put empty into gT122
+   dispatch "Player.Start" to tS
+   dispatch "Player.StopTimer" to tS
+   Screens.MenuDataRoots tOut & "/mine" & cr & tP & "LIB_SCREENS/Data"
+   put ck("its own title card is found", T122.Fn(tS, "Player.OwnTitle"), true) & return after tLog
+   repeat with i = 1 to 400
+      dispatch "Player.Tick" to tS
+      dispatch "Player.StopTimer" to tS
+      if T122.Fn(tS, "Player.TitleShown") then exit repeat
+      wait 10 milliseconds with messages
+   end repeat
+   put ck("it opens on it, paused, its own lines and the game's name", T122.Fn(tS, "Player.TitleShown") & "/" & bPaused & "/" & T122.Lines() & "/" & T122.TitleOf(tS), "true/true/START,QUIT/Own Title  size 40") & return after tLog
+   put ck("started once", gT122, "start;") & return after tLog
+   dispatch "rawKeyDown" to tC with 65293
+   wait 50 milliseconds with messages
+   dispatch "Player.StopTimer" to tS
+   put ck("START: the game begins, not started over", gT122 & "/" & bPaused & "/" & T122.Fn(tS, "Player.TitleShown") & "/" & Screens.MenuShown(), "start;/false/false/false") & return after tLog
+   dispatch "Player.Reset" to tS
+   repeat with i = 1 to 40
+      dispatch "Player.Tick" to tS
+      dispatch "Player.StopTimer" to tS
+      wait 10 milliseconds with messages
+   end repeat
+   put ck("Reset: no title card again", gT122 & "/" & T122.Fn(tS, "Player.TitleShown") & "/" & bPaused, "start;start;/false/false") & return after tLog
+   delete file (tOut & "/mine/GUI/Menus/OwnTitle_title.txt")
+   ---------------------------------------------------------------- a click on the veil beside every line is the host's (its "...")
+   dispatch "Player.StopTimer" to tS
+   delete stack "Play T122b"
+   create invisible stack "T122Host"
+   set the rect of stack "T122Host" to "0,0,900,600"
+   set the script of stack "T122Host" to "on Screens.MenuMiss pX, pY" & cr & "global gT122Miss" & cr & "put pX & comma & pY into gT122Miss" & cr & "end Screens.MenuMiss"
+   put empty into gT122Miss
+   Screens.MenuDataRoots tP & "LIB_SCREENS/Data"
+   Screens.MenuOwnMouse true
+   Screens.MenuHost the long id of stack "T122Host", "T122.Nothing"
+   Screens.BuildMenu Screens.LoadMenu(Screens.MenuFile("title", "X")), the long id of card 1 of stack "T122Host", "0,0,900,600"
+   -- the title's words: not a line (found by number: the Python runtime finds no grouped control by a name and the card)
+   repeat with i = 1 to the number of controls of card 1 of stack "T122Host"
+      if the short name of control i of card 1 of stack "T122Host" is "ScreensTitle" then put the long id of control i of card 1 of stack "T122Host" into tH
+   end repeat
+   set the defaultStack to "T122Host"        -- as a window clicked in is (the Python runtime needs it for the target)
+   send "mouseUp 1" to tH
+   wait 20 milliseconds with messages
+   put ck("a click beside every line: the host hears Screens.MenuMiss", gT122Miss is not empty, true) & return after tLog
+   Screens.ClearMenu the long id of card 1 of stack "T122Host"
+   Screens.MenuOwnMouse false
+   delete stack "T122Host"
+catch tErr
+   put "FAIL threw: " & line 1 to 6 of tErr & return after tLog
+end try
+repeat for each item tN in "Play T122,Play T122b,T122Host"
+   if there is a stack tN then
+      dispatch "Player.StopTimer" to stack tN
+      delete stack tN
+   end if
+end repeat
+return tLog
+--HANDLERS--
+function T122.Make pName, pGame, pScript
+   local tP
+   put $HOME & "/projects/" into tP
+   create invisible stack pName
+   set the script of stack pName to textDecode(url ("binfile:" & tP & "LIB_DEV/livecode/game_player.livecodescript"), "UTF-8")
+   set the name of card 1 of stack pName to "Play." & pGame
+   set the script of card 1 of stack pName to pScript
+   set the uScriptFile of stack pName to tP & "LIB_GAMES/Vibecode3D_Games/Vibecode3D_Play_" & pGame & ".livecodescript"
+   set the uGame of stack pName to pGame
+   set the uLevels of stack pName to 0
+   set the rect of stack pName to "0,0,900,600"
+   set the backgroundColor of card 1 of stack pName to "0,0,0"
+   set the destroyStack of stack pName to true
+   set the defaultStack to pName
+   return the long id of stack pName
+end T122.Make
+
+function T122.Fn pS, pFn, pArg
+   dispatch function pFn to pS with pArg
+   return the result
+end T122.Fn
+
+function T122.TitleOf pS
+   local tA
+   dispatch function "Player.TitleMenu" to pS
+   put the result into tA
+   return tA["title"]
+end T122.TitleOf
+
+function T122.Lines
+   local tOut
+   put Screens.MenuPageLines() into tOut
+   replace return with comma in tOut
+   return tOut
+end T122.Lines

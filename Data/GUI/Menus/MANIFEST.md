@@ -28,6 +28,7 @@ before `default_levels.txt`, and the player's `Documents/Data/GUI/Menus` before 
 | `default_high_scores.txt` | `high scores` | `high score`, best first | nothing: only words |
 | `default_how_to_play.txt` | `how to play` | - (the keys are the Game Player's) | nothing: only words |
 | `default_credits.txt` | `credits` | - | nothing: only words |
+| `default_title.txt` (s1-02) | `main` (MAIN on the pause screen) | - | `play` is the Game Player's: after MAIN the game starts over |
 
 These files hold few look lines, so they wear the look of the menu that opens them. A screen saved by the Maker has every look line, so it
 keeps its own look; take look lines out of the file by hand for it to follow the menu again.
@@ -50,3 +51,9 @@ The Game Player now asks the game first for every list, `level` too; only when t
 
 `<Game>_overlay.txt`: a menu file that shows over that game while it plays, in the Game Player and the xt3d bench. The player's own
 `Documents/Data/GUI/Menus` before this folder. There is no `default_overlay.txt`. An item `do: console line  runs: <line>` runs the line in the game.
+
+# The title card (s1-02, 21 Dec 2026)
+
+`default_title.txt`: the game's name (title `*`) and PLAY. MAIN on the pause screen shows it, the game stopped under it; PLAY starts the
+game over. A game with its own `<Game>_title.txt` (the player's own `Documents/Data/GUI/Menus` first) opens on it once the loading screen
+is gone; PLAY then lets the game begin. Escape does nothing on it; the ... menu stays above it.

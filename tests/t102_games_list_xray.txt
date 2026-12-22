@@ -70,11 +70,11 @@ try
    ---------------------------------------------------------------- the lit look
    put Screens.MenuLit() into tLit
    put GLX.LinesOf(tScene, tLit) into tLine
-   put ck("lit line: lit colour and its glow", item 3 of tLine & "/" & item 5 of tLine, "255,240,120,255/255,120,0 10") & return after tLog
+   put ck("lit line: lit colour and its glow", item 3 of tLine & "/" & item 5 of tLine, "0,70,0,255/160,255,160 26") & return after tLog
    put GLX.LinesOf(tScene, tLit + 1) into tLine
-   put ck("the next line: plain colour, no glow", item 3 of tLine & "/" & item 5 of tLine, "128,255,128,255/") & return after tLog
+   put ck("the next line: plain colour, its glow (the keepsake look, 21 Dec)", item 3 of tLine & "/" & item 5 of tLine, "0,0,0,255/0,255,0 15") & return after tLog
    put GLX.PicOf(tScene, tLit) into tLine
-   put ck("lit line's picture glows (mouseover on)", item 6 of tLine, "255,120,0 10") & return after tLog
+   put ck("lit line's picture glows (mouseover on)", item 6 of tLine, "160,255,160 26") & return after tLog
    ---------------------------------------------------------------- the mouse, by point
    set the itemDelimiter to comma
    put the rect of button ("ScreensMenu_" & (tLit + 1)) of group "ScreensMenu" of tC into tR

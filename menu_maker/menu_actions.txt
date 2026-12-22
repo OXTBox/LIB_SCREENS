@@ -28,6 +28,8 @@
 action  continue        The game      Continue        player  The game goes on
 action  restart         The game      Restart         player  The game starts over (Reset in the three dot menu)
 action  exit            The game      Exit            player  The game ends and its window closes (Quit in the three dot menu)
+action  main            The game      Main            player  The game stops and its title card shows (default_title.txt; s1-02)
+action  play            The game      Play            player  On the title card: the game starts over (at the start of a game with its own title card: it begins)
 action  save game       The game      Save game       game    The game is saved
 action  load game       The game      Load game       game    The saved game is loaded
 
