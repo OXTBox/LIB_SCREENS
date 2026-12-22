@@ -1,0 +1,39 @@
+# DeepDive's own pause screen (21 Dec 2026, the owner: its preferences "need to be arrived at by a pause menu option"): the default
+# one with PREFERENCES, a page of its two settings, answered by the game (Game.OnSetting): MOST AIR (seconds on level 1) and DANGER
+# (the fish speed, percent). Left / Right or a click on < > change them. Lines 46 high: eight lines fit the xRay bench.
+# Your own copy wins: Documents/Data/GUI/Menus/DeepDive_pause.txt.
+screen       1
+letters      font
+anchor       Center
+font         Ebrima, Segoe UI, Arial, DejaVu Sans
+vector style  Plain
+size         36
+style        bold
+align        center
+line height  46
+line width   2
+letter spacing  0
+color        0,0,0
+shadow       0,80,0  size 6  off
+glow         0,255,0  size 15
+lit color    0,70,0
+lit shadow   110,50,0  size 6  off
+lit glow     160,255,160  size 26
+fade         55
+lines        auto
+scrollbar    off
+picture      off
+picture mouseover  off
+title        PAUSED  size 48
+title glow   121,126,180  size 30
+hint         Escape goes on, Up / Down, Return picks  size 16
+item         resume              RESUME              do: continue
+item         prefs               PREFERENCES
+item         prefs/air           Most air            set: game:air
+item         prefs/danger        Danger              set: game:danger
+item         screen              SCREEN              do: screen options
+item         effects             EFFECTS             do: entity editor  needs: object effects
+item         sound               SOUND               do: sound options
+item         controls            CONTROLS            do: controls  needs: controls
+item         main                MAIN                do: main
+item         exit                EXIT                do: exit

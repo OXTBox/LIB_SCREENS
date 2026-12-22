@@ -1,0 +1,65 @@
+-- LIB_SCREENS (21 Dec 2026, the owner's note: DeepDive's preferences panel came up on Escape, it "needs to be arrived at by a pause
+-- menu option"): DeepDive in the real Game Player. Escape shows its own pause screen (DeepDive_pause.txt) and no panel; PREFERENCES
+-- opens a page of its two settings, answered by the game (Game.OnSetting); Right steps them, the game takes the new value at once.
+-- Run: python3 -I ~/projects/OXT-BEYOND/tests/oxt_headless.py --engine both ~/projects/LIB_SCREENS/tests/t123_deepdive_preferences.txt
+local tP, tS, tC, tOut, tWas
+global gNoMouse, bPaused, gDiveMostAir, gDiveDanger
+put true into gNoMouse
+put "/home/igame3d/projects" into tP
+put tP & "/LIB_SCREENS/tests/_out_t123" into tOut
+put empty into gDiveMostAir
+put empty into gDiveDanger
+try
+   if there is not a folder tOut then create folder tOut
+   start using stack (tP & "/LIB_CONFIG/livecode/lib_config.livecodescript")
+   Config.UseFolder tOut & "/Config"
+   start using stack (tP & "/LIB_DEV/livecode/game_launch.livecodescript")
+   put "Play DeepDive" into tS
+   get GL.Open(tP, "DeepDive", false)
+   put ck("DeepDive opens in the Game Player", it, empty) & return after tLog
+   wait 120 milliseconds with messages
+   dispatch "Player.StopTimer" to stack tS
+   put the long id of this card of stack tS into tC
+   Screens.MenuDataRoots tP & "/LIB_SCREENS/Data"
+   put ck("its own pause screen is found", Screens.MenuFile("pause", "DeepDive") ends with "/DeepDive_pause.txt", true) & return after tLog
+   dispatch "rawKeyDown" to tC with 65307
+   dispatch "Player.StopTimer" to stack tS
+   put ck("Escape: paused, its pause screen, no old panel", bPaused & "/" & T123.Lines() & "/" & value("Dive.PrefsShown()", tC), \
+         "true/RESUME,PREFERENCES,SCREEN,EFFECTS,SOUND,CONTROLS,MAIN,EXIT/false") & return after tLog
+   dispatch "rawKeyDown" to tC with 65364     -- Down: PREFERENCES
+   dispatch "rawKeyDown" to tC with 65293
+   wait 30 milliseconds with messages
+   put ck("PREFERENCES: the page, the game's values", T123.Lines(), "Most air   < 18 s >,Danger   < 130 % >,Back") & return after tLog
+   dispatch "rawKeyDown" to tC with 65363     -- Right on Most air
+   put ck("Right: 2 s more, the game has it at once", T123.Lines() & "/" & gDiveMostAir, "Most air   < 20 s >,Danger   < 130 % >,Back/20") & return after tLog
+   dispatch "rawKeyDown" to tC with 65364
+   dispatch "rawKeyDown" to tC with 65361     -- Left on Danger
+   put ck("Left on Danger: 10 % less", T123.Lines() & "/" & gDiveDanger, "Most air   < 20 s >,Danger   < 120 % >,Back/120") & return after tLog
+   dispatch "rawKeyDown" to tC with 65307
+   put ck("Escape: back to the pause screen", bPaused & "/" & T123.Lines(), "true/RESUME,PREFERENCES,SCREEN,EFFECTS,SOUND,CONTROLS,MAIN,EXIT") & return after tLog
+   dispatch "rawKeyDown" to tC with 65307
+   dispatch "Player.StopTimer" to stack tS
+   put ck("Escape again: goes on, no panel", bPaused & "/" & value("Dive.PrefsShown()", tC), "false/false") & return after tLog
+   put "p" into tWas
+   dispatch "keyDown" to tC with "p"
+   dispatch "Player.StopTimer" to stack tS
+   put ck("P: the same pause screen", bPaused & "/" & word 1 of T123.Lines() & "/" & value("Dive.PrefsShown()", tC), "true/RESUME,PREFERENCES,SCREEN,EFFECTS,SOUND,CONTROLS,MAIN,EXIT/false") & return after tLog
+   dispatch "rawKeyDown" to tC with 65307
+   dispatch "Player.StopTimer" to stack tS
+catch tErr
+   put "FAIL threw: " & line 1 to 6 of tErr & return after tLog
+end try
+if there is a stack "Play DeepDive" then
+   dispatch "Player.StopTimer" to stack "Play DeepDive"
+   delete stack "Play DeepDive"
+end if
+put empty into gDiveMostAir
+put empty into gDiveDanger
+return tLog
+--HANDLERS--
+function T123.Lines
+   local tOut
+   put Screens.MenuPageLines() into tOut
+   replace return with comma in tOut
+   return tOut
+end T123.Lines
