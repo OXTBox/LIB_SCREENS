@@ -1,0 +1,101 @@
+-- LIB_SCREENS (21 Dec 2026, s1-33): the mouse lag test in the Menu Screen Maker (Effects > Mouse lag test...). Every roll over
+-- (top line lit, then the bottom one) adds snow and sparkles; the first click on the picture marks the first lag, the second
+-- "too awful" and ends it; a line a level goes to a file; the menu's own effects come back.
+-- Run: python3 -I ~/projects/OXT-BEYOND/tests/oxt_headless.py --engine both ~/projects/LIB_SCREENS/tests/t124_mouse_lag_test.txt
+local tP, tS, tC, tErr, tOut, tText, tFile, tWas, tPic, i
+global gNoMouse
+put true into gNoMouse
+put $HOME & "/projects/LIB_SCREENS/" into tP
+put tP & "tests/_out_t124" into tOut
+if there is a folder tOut then
+   repeat for each line tFile in files(tOut)
+      delete file (tOut & "/" & tFile)
+   end repeat
+end if
+try
+   go invisible stack (tP & "menu_maker/Menu_Screen_Maker.livecode")
+   put "Menu_Screen_Maker" into tS
+   set the defaultStack to tS
+   put the long id of card "Maker" of stack tS into tC
+   put the long id of graphic "Picture" of tC into tPic
+   dispatch "Mk.LagUseFolder" to stack tS with tOut
+   put ck("in the Effects menu", T.F("Mk.EffectsMenu") contains "Mouse lag test...", true) & return after tLog
+   put Screens.EffectNow("snow") & "|" & Screens.EffectNow("sparkles") into tWas
+   dispatch "Mk.EffectsPick" to stack tS with "Mouse lag test..."
+   put ck("it runs", T.F("Mk.LagOn"), true) & return after tLog
+   put ck("the menu now says Stop", T.F("Mk.EffectsMenu") contains "Stop the mouse lag test", true) & return after tLog
+   put ck("level 0: no snow", T.State(1) & "/" & Screens.FxPart(Screens.EffectNow("snow"), "on"), "0/false") & return after tLog
+   put ck("the status line tells what to do", field "Status" of tC contains "LAG TEST level 0", true) & return after tLog
+   -- a roll over: top, then bottom
+   T.Roll
+   put ck("one roll over: level 1, 50 flakes, 25 sparkles", T.State(1) & "/" & word 3 of Screens.EffectNow("snow") & "/" & word 3 of Screens.EffectNow("sparkles"), "1/50/25") & return after tLog
+   put ck("snow on, its graphic", there is a graphic "ScreensFx_snow" of tC, true) & return after tLog
+   repeat with i = 1 to 4
+      T.Roll
+   end repeat
+   put ck("past the usual most (200)", T.State(1) & "/" & word 3 of Screens.EffectNow("snow"), "5/250") & return after tLog
+   put ck("bottom alone is no roll over", T.State(1), 5) & return after tLog
+   -- the first lag: a click on the picture
+   dispatch "Mk.LagClick" to stack tS
+   put ck("first click: marked, still runs", T.F("Mk.LagOn") & "/" & T.State(2), "true/1") & return after tLog
+   T.Roll
+   T.Roll
+   dispatch "Mk.LagClick" to stack tS
+   put ck("second click: ends it", T.F("Mk.LagOn"), false) & return after tLog
+   put T.State(3) into tFile
+   put ck("the file is in its folder", tFile begins with tOut & "/lag_" and there is a file tFile, true) & return after tLog
+   put url ("file:" & tFile) into tText
+   put ck("a header, eight levels (rows 0-4, the mark, 5-6, the mark), two marks, the sum", (line 1 of tText contains "Mouse lag test") & "/" & (the number of lines of tText) & "/" & (tText contains ", FIRST LAG") & (tText contains ", TOO AWFUL"), "true/13/truetrue") & return after tLog
+   put ck("the sum line", line -1 of tText, "# first lag at level: 5   too awful at level: 7") & return after tLog
+   put ck("a row: 12 parts, a wait measured", the number of items of line 4 of tText & "/" & (item 9 of line 4 of tText is a number), "12/true") & return after tLog
+   put ck("no game: game parts are dashes", item 7 of line 4 of tText, " -") & return after tLog
+   put ck("the menu's effects as before", Screens.EffectNow("snow") & "|" & Screens.EffectNow("sparkles"), tWas) & return after tLog
+   put ck("the usual most again", Screens.EffectMost(), 200) & return after tLog
+   put ck("nothing waits", the pendingMessages contains "Mk.LagProbe", false) & return after tLog
+   -- Escape ends it too, the click on the picture is a mark (mouseUp)
+   dispatch "Mk.EffectsPick" to stack tS with "Mouse lag test..."
+   T.Roll
+   set the defaultStack to tS
+   dispatch "rawKeyDown" to tC with 65307
+   put ck("Escape ends it", T.F("Mk.LagOn"), false) & return after tLog
+   put url ("file:" & T.State(3)) into tText
+   put ck("ended, no marks", (line -2 of tText contains ", ended") & "/" & line -1 of tText, "true/# first lag at level: -   too awful at level: -") & return after tLog
+   -- with a game under the menu: its frames a second, ms a frame, points
+   put ck("DotMaze under the menu", T.F("Mk.LoadGame", "DotMaze"), empty) & return after tLog
+   wait 1500 milliseconds with messages
+   dispatch "Mk.EffectsPick" to stack tS with "Mouse lag test..."
+   T.Roll
+   wait 1200 milliseconds with messages
+   dispatch "Mk.LagStop" to stack tS
+   put url ("file:" & T.State(3)) into tText
+   put ck("the game in the header", line 2 of tText contains "game: DotMaze", true) & return after tLog
+   put ck("a row with the game's fps, ms, points", (item 7 of line 4 of tText is a number) & (item 8 of line 4 of tText is a number) & (item 6 of line -2 of tText > 0), "truetruetrue") & return after tLog
+catch tErr
+   put "FAIL threw: " & line 1 to 6 of tErr & return after tLog
+end try
+try
+   dispatch "closeStackRequest" to stack tS
+catch tErr
+end try
+return tLog
+--HANDLERS--
+function T.F pName, pArg
+   dispatch function pName to stack "Menu_Screen_Maker" with pArg
+   return the result
+end T.F
+-- a part of Mk.LagState: level | clicks | file
+function T.State pN
+   local tS
+   dispatch function "Mk.LagState" to stack "Menu_Screen_Maker"
+   put the result into tS
+   set the itemDelimiter to "|"
+   return item pN of tS
+end T.State
+-- light the top line, wait two probes, then the bottom one, wait
+command T.Roll
+   set the defaultStack to "Menu_Screen_Maker"
+   get Screens.MenuKey(65360)
+   wait 60 milliseconds with messages
+   get Screens.MenuKey(65367)
+   wait 60 milliseconds with messages
+end T.Roll

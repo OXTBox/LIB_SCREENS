@@ -1073,6 +1073,7 @@ constant kFxBurstMS = 480       -- a word that was shot is in pieces this long
 constant kFxPieces = 90         -- at most so many pieces
 constant kFxMS = 40             -- a new drawing this often
 constant kFxAmountMax = 200
+local sFxMost         -- Screens.EffectMostSet (the mouse lag test); empty: kFxAmountMax
 constant kFxSizeMax = 24
 constant kFxFall = 70           -- the nearest flakes fall this many pixels a second
 
@@ -2232,7 +2233,7 @@ function Screens.FxText pKind, pValue
       if tNext is "amount" or tNext is "size" then
          if tItem is not an integer or tItem < 1 then return empty
          if tNext is "amount" then
-            put min(kFxAmountMax, tItem) into tAmount
+            put min(Screens.EffectMost(), tItem) into tAmount
          else
             put min(kFxSizeMax, tItem) into tSize
          end if
@@ -2280,6 +2281,18 @@ function Screens.EffectNow pKind
    if sFxSet[pKind] is not empty then return sFxSet[pKind]
    return Screens.FxText(pKind, sMenuNow[pKind])
 end Screens.EffectNow
+
+-- the most flakes or sparkles a line may ask for: kFxAmountMax; the Maker's mouse lag test (s1-33) asks for more, for a while.
+-- Screens.EffectMostSet empty: kFxAmountMax again
+function Screens.EffectMost
+   if sFxMost is an integer and sFxMost > 0 then return sFxMost
+   return kFxAmountMax
+end Screens.EffectMost
+
+command Screens.EffectMostSet pN
+   if sFxTo is not empty and there is a stack sFxTo then dispatch "Screens.EffectMostSet" to stack sFxTo with pN
+   put pN into sFxMost
+end Screens.EffectMostSet
 
 command Screens.EffectsTo pStack
    put pStack into sFxTo
