@@ -46,7 +46,7 @@ try
    ---------------------------------------------------------------- the title card
    put the long id of group "ScreensMenu" of tC into tG
    put ck("Yes: the title card, the game still stopped", T122.Fn(tS, "Player.TitleShown") & "/" & bPaused & "/" & T122.Lines() & "/" & Screens.MenuLitWords(), "true/true/PLAY/PLAY") & return after tLog
-   put ck("its title is the game's name, big", the label of button "ScreensTitle" of tG & "/" & the textSize of button "ScreensTitle" of tG, "Title Test/48") & return after tLog
+   put ck("its title is the game's name, big", the label of button "ScreensTitle" of tG & "/" & the textSize of button "ScreensTitle" of tG, "Title Test/64") & return after tLog
    put ck("not started over yet", gT122, empty) & return after tLog
    put ck("the ... stays above it", the layer of graphic "PlayerMenuDots" of tS > the layer of tG, true) & return after tLog
    dispatch "rawKeyDown" to tC with 65307

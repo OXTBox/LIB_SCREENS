@@ -58,6 +58,7 @@ script "LIB_SCREENS"
 ##   ["style"] any of bold,italic,underline,3d   ["align"] left / center / right   ["height"] auto, or pixels a line
 ##   ["color"] r,g,b   ["shadow"] ["glow"] "r,g,b  size n", with "  off" after it when it is not drawn
 ##   ["lit color"] ["lit shadow"] ["lit glow"]   the same three for the lit item: the one the arrows or the mouse are on
+##   ["title glow"] "r,g,b  size n": the title's own glow (s1-02); none: the title and the hint glow as the lines ("glow")
 ##   ["fade"] 0..100: how strongly a veil lies over the game, under the menu (s1-24; 0: there is none)
 ##   ["lines"] auto: as many lines show as fit, the rest scroll; 1..99: that many show (smaller when they don't fit) (s1-07)
 ##   ["scrollbar"] on / off: the thin bar beside a list that scrolls (off: the keys and the wheel still scroll it)
@@ -1050,7 +1051,7 @@ end Screens.GlowStep
 
 -------------------------------------------------------------------- menu screens from a file (s1-03 step 1)
 
-constant kMenuKeys = "screen,letters,anchor,font,vector style,size,style,align,line height,line width,letter spacing,color,shadow,glow,lit color,lit shadow,lit glow,fade,lines,scrollbar,picture,picture mouseover,title,hint,box,line back,lit back,snow,sparkles,shots,item,gap"
+constant kMenuKeys = "screen,letters,anchor,font,vector style,size,style,align,line height,line width,letter spacing,color,shadow,glow,lit color,lit shadow,lit glow,fade,lines,scrollbar,picture,picture mouseover,title,title glow,hint,box,line back,lit back,snow,sparkles,shots,item,gap"
 constant kMenuEffectMax = 40
 constant kMenuAnchors = "Top Left,Top Center,Top Right,Center Left,Center,Center Right,Bottom Left,Bottom Center,Bottom Right"
 constant kMenuStyles = "bold,italic,underline,3d"
@@ -1140,6 +1141,7 @@ function Screens.NewMenu
    put "off" into tA["picture mouseover"]
    -- s1-16: a title above the lines, a hint under them, a box round it all, a box behind each line (and the lit one's)
    put empty into tA["title"]
+   put empty into tA["title glow"]       -- s1-02: the title's own glow; empty: the menu's
    put empty into tA["hint"]
    put "0,16,0  edge 128,255,128 2  blend 10  pad 30,14  off" into tA["box"]
    put "0,40,0  edge 128,255,128 1  wide 220  tall 52  off" into tA["line back"]
@@ -3107,7 +3109,7 @@ function Screens.MenuScene
             break
          case tName is "ScreensTitle" or tName is "ScreensHint"
             if word 1 of tC is "button" then
-               put "text" & tab & tR & tab & Screens.RGB(the foregroundColor of tC) & ",255" & tab & tab & tab & the textSize of tC & tab & the textAlign of tC & tab & the label of tC & return after tOut
+               put "text" & tab & tR & tab & Screens.RGB(the foregroundColor of tC) & ",255" & tab & Screens.SceneFrameFx(tName) & tab & the textSize of tC & tab & the textAlign of tC & tab & the label of tC & return after tOut
             else
                put empty into tPts
                repeat for each line tPt in the points of tC
@@ -3117,7 +3119,7 @@ function Screens.MenuScene
                      put tPt & space after tPts
                   end if
                end repeat
-               put "lines" & tab & the lineSize of tC & tab & Screens.RGB(the foregroundColor of tC) & ",255" & tab & tab & tab & word 1 to -1 of tPts & return after tOut
+               put "lines" & tab & the lineSize of tC & tab & Screens.RGB(the foregroundColor of tC) & ",255" & tab & Screens.SceneFrameFx(tName) & tab & word 1 to -1 of tPts & return after tOut
             end if
             break
          case tName is "ScreensVeil"
@@ -3717,6 +3719,7 @@ command Screens.FrameText pG, pName, pText, pSize, pLeft, pTop, pWide, pTall, pF
       put the result into tBox
       set the textSize of tBox to pSize
       set the rect of tBox to pLeft, pTop, pLeft + pWide, pTop + pTall
+      set the outerGlow of tBox to Screens.MenuEffect("glow", Screens.FrameGlow(pName, pMenu))
       exit Screens.FrameText
    end if
    put Screens.VectorWord(pText, pSize, pVec, pLine, pSpace) into tBox
@@ -3732,8 +3735,24 @@ command Screens.FrameText pG, pName, pText, pSize, pLeft, pTop, pWide, pTall, pF
    set the traversalOn of the templateGraphic to false
    create graphic pName in pG
    set the points of graphic pName of pG to Screens.VectorAt(tBox["front"], tAt, tY)
+   set the outerGlow of graphic pName of pG to Screens.MenuEffect("glow", Screens.FrameGlow(pName, pMenu))
    reset the templateGraphic
 end Screens.FrameText
+
+-- s1-02 (21 Dec 2026): the title and the hint glow as the lines do (black letters, the keepsake look, show by their glow alone);
+-- the title with its own "title glow" when the file has one
+function Screens.FrameGlow pName, pMenu
+   if pName is "ScreensTitle" and pMenu["title glow"] is not empty then return pMenu["title glow"]
+   return pMenu["glow"]
+end Screens.FrameGlow
+
+-- the glow of the title or the hint for a host that paints: as Screens.SceneFx, no shadow
+function Screens.SceneFrameFx pName
+   local tValue
+   put Screens.FrameGlow(pName, sMenuNow) into tValue
+   if not Screens.MenuPart(tValue, "on") then return tab
+   return tab & Screens.RGB(Screens.MenuPart(tValue, "color")) && max(1, round(Screens.MenuPart(tValue, "size") * sMenuFit))
+end Screens.SceneFrameFx
 
 -- a box for a host that paints (Screens.MenuScene): its inside, then its edge as four thin rects
 function Screens.SceneBox pC
@@ -4905,6 +4924,7 @@ function Screens.MenuText pMenu
             if tValue is empty then put "plain" into tValue
             break
          case "title"
+         case "title glow"
          case "hint"
          case "box"
          case "line back"
@@ -5132,6 +5152,7 @@ function Screens.MenuCheck pKey, pValue
       case "glow"
       case "lit shadow"
       case "lit glow"
+      case "title glow"
          -- in any order: a colour, size n, on / off; what is not there is as a new menu has it
          if pValue is empty then return empty
          repeat while pValue contains (comma & space) or pValue contains (space & comma)

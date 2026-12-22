@@ -29,6 +29,7 @@ scrollbar    off
 picture      off
 picture mouseover  off
 title        PAUSED  size 48
+title glow   121,126,180  size 30
 hint         Escape goes on, Up / Down, Return picks  size 16
 item         resume              RESUME              do: continue
 item         screen              SCREEN              do: screen options
