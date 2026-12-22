@@ -88,6 +88,8 @@ local sStart        -- the ready-made screen it began as ("credits"): the name S
 local sSay          -- the last thing done, shown above the picture
 local sPopupFor
 local sGame, sGameFrom, sGameSays      -- the game under the menu, what steers it, how it goes
+local sLag                              -- the mouse lag test (s1-33)
+local sLagDir                           -- Mk.LagUseFolder (tests); empty: Documents/My Games/Vibecode3D/LagTest
 local sRuns         -- [game] the recording of the owner's play that steers it (LIB_GIF/RUNNER_LOGS)
 local sPicDir       -- our small GIFs (s1-10): their folder, "none": this PC has none
 local sLibsBefore   -- the libraries in use before the first game
@@ -123,6 +125,7 @@ on preOpenStack
 end preOpenStack
 
 on closeStack
+   if sLag["on"] is true then Mk.LagStop
    Mk.DropOverlay
    Mk.NoGame
    -- the library as a game wants it: scripts run, no hidden script stack left (s1-14)
@@ -160,7 +163,7 @@ function Mk.UseScreens
       try
          put Screens.NewMenu() into tMenu
          -- the newest thing in it: an older copy has no such handler
-         if Screens.PageNames("a", "b", empty) is ("a/default_b_page.txt" & return & "a/default_b_card.livecode" & return & "a/default_b_group.livecodescript") and Screens.PageDepth() is an integer and Screens.BindRow() is an integer and Screens.PageKind("credits") is "GUI/Menus|credits" and Screens.MenuGrey(0) is false and tMenu["fade"] is not empty and tMenu["scrollbar"] is not empty and Screens.MenuName(0) is empty and tMenu["picture"] is "off" and Screens.MenuIsPainted() is among the words of "true false" and Screens.MenuPageOf() is an integer and Screens.ScriptHandler("a/b", "arrowKey") is "arrowKey.a.b" and Screens.MenuTyping() is an integer and Screens.MenuFile("x", empty, "/nowhere") is empty and Screens.FrameWords("A  size 9") is "A" and Screens.FxText("snow", "on") is not empty and Screens.FxShape("snow", 4) is not empty and Screens.FrameGlow("ScreensHint", tMenu) is tMenu["glow"] and Screens.MenuDimmed() is among the words of "true false" then
+         if Screens.PageNames("a", "b", empty) is ("a/default_b_page.txt" & return & "a/default_b_card.livecode" & return & "a/default_b_group.livecodescript") and Screens.PageDepth() is an integer and Screens.BindRow() is an integer and Screens.PageKind("credits") is "GUI/Menus|credits" and Screens.MenuGrey(0) is false and tMenu["fade"] is not empty and tMenu["scrollbar"] is not empty and Screens.MenuName(0) is empty and tMenu["picture"] is "off" and Screens.MenuIsPainted() is among the words of "true false" and Screens.MenuPageOf() is an integer and Screens.ScriptHandler("a/b", "arrowKey") is "arrowKey.a.b" and Screens.MenuTyping() is an integer and Screens.MenuFile("x", empty, "/nowhere") is empty and Screens.FrameWords("A  size 9") is "A" and Screens.FxText("snow", "on") is not empty and Screens.FxShape("snow", 4) is not empty and Screens.FrameGlow("ScreensHint", tMenu) is tMenu["glow"] and Screens.MenuDimmed() is among the words of "true false" and Screens.EffectMost() is an integer then
             Screens.MenuScriptsRun false       -- nothing an item does happens here (s1-14: its script never runs)
             Screens.SettingsLive false         -- s1-17: a page's settings step only in the picture (the Maker's window stays)
             return empty
@@ -1626,6 +1629,12 @@ function Mk.EffectsMenu
    put return & "-" & return & Mk.Tick(Screens.FxPart(sMenu["sparkles"], "words")) & "Sparkles on the words only" after tOut
    put return & Mk.Tick(sMenu["shots"] is "on") & "The ship shoots the words" after tOut
    put return & "-" & return & "Color of the snow..." & return & "Color of the sparkles..." & return & "-" & return & "None" after tOut
+   -- s1-33: the mouse lag test
+   if sLag["on"] is true then
+      put return & "-" & return & "Stop the mouse lag test" after tOut
+   else
+      put return & "-" & return & "Mouse lag test..." after tOut
+   end if
    return tOut
 end Mk.EffectsMenu
 
@@ -1649,6 +1658,14 @@ end Mk.FxMany
 command Mk.EffectsPick pItem
    local tKind, tLine, tRow
    put empty into sSay
+   if pItem is "Mouse lag test..." then
+      Mk.LagStart
+      exit Mk.EffectsPick
+   end if
+   if pItem is "Stop the mouse lag test" then
+      Mk.LagStop
+      exit Mk.EffectsPick
+   end if
    switch pItem
       case "Snow"
       case "Sparkles"
@@ -2885,6 +2902,11 @@ end Mk.ToggleStyle
 on mouseUp pButton
    local tName, tBy, tGoes
    if pButton is not 1 then pass mouseUp
+   -- s1-33: while the mouse lag test runs a click on the picture is a mark (first lag, then too awful), nothing else
+   if sLag["on"] is true and sC is not empty and the mouseLoc is within the rect of graphic "Picture" of sC then
+      Mk.LagClick
+      exit mouseUp
+   end if
    put the short name of the target into tName
    put 1 into tBy
    if the shiftKey is down then put 10 into tBy
@@ -3235,6 +3257,11 @@ end escapeKey
 
 -- with a game loaded the engine is in the message path: its Escape would end the game, its Caps Lock turn its view with the mouse
 on rawKeyDown pKey
+   -- s1-33: Escape ends the mouse lag test (what was measured is written, nothing marked)
+   if pKey is 65307 and sLag["on"] is true then
+      Mk.LagStop
+      exit rawKeyDown
+   end if
    -- s1-21: the console line has the keys; Escape gives them back
    if Mk.ConsoleTyping() then
       if pKey is 65307 then
@@ -3536,6 +3563,261 @@ command Mk.GameSays pWhat, pValue, pMore
    end switch
    Mk.ShowStatus
 end Mk.GameSays
+
+-------------------------------------------------------------------- the mouse lag test (s1-33, 21 Dec 2026)
+-- The owner, 21 Dec: with much snow and sparkles the menu's mouse-over was "a bit of a drag"; some people are hypersensitive to it.
+-- Effects > Mouse lag test...: the menu gets busier by itself at every roll over (the mouse lights its top line, then its bottom
+-- line): kLagSnow more flakes (past the usual most, 200) and kLagSparkles more sparkles a level. Click the picture once at the first lag you notice, once more
+-- when it is too awful to show anyone: the second click ends it (Escape, or Effects > Stop, ends it with what there is).
+-- Measured all along: how late a message is handled (a probe asked for every kLagProbeMS: a mouseMove waits as long), the game's
+-- frames a second and ms a frame (none without a game), the game's points. A line a level and one at each click, in
+-- Documents/My Games/Vibecode3D/LagTest/lag_<date>_<time>.txt (beside LIB_CONFIG's folder). Run it with and without a game, and
+-- with the snow drawn as lines and as markers (F4: Screens.EffectDraw "lines").
+constant kLagSnow = 50
+constant kLagSparkles = 25
+constant kLagProbeMS = 20
+constant kLagMax = 40
+
+command Mk.LagUseFolder pDir
+   put pDir into sLagDir
+end Mk.LagUseFolder
+
+function Mk.LagOn
+   return sLag["on"] is true
+end Mk.LagOn
+
+-- the whole state, for tests
+function Mk.LagState
+   return sLag["level"] & "|" & sLag["clicks"] & "|" & sLag["file"]
+end Mk.LagState
+
+command Mk.LagStart
+   if sLag["on"] is true or sC is empty then exit Mk.LagStart
+   if not Screens.MenuShown() then
+      put "The mouse lag test needs a menu in the picture" into sSay
+      Mk.ShowStatus
+      exit Mk.LagStart
+   end if
+   put empty into sLag
+   put true into sLag["on"]
+   put 0 into sLag["clicks"]
+   put the milliseconds into sLag["start"]
+   put Mk.LagFile() into sLag["file"]
+   put Screens.EffectNow("snow") into sLag["wassnow"]
+   put Screens.EffectNow("sparkles") into sLag["wassparkles"]
+   Screens.EffectMostSet kLagSnow * kLagMax
+   put "# Mouse lag test (LIB_SCREENS s1-33), " & the long date && the long time & return & \
+         "# menu: " & Mk.LagMenuName() & "   game: " & Mk.LagGame() & "   window: " & the width of me & " x " & the height of me & \
+         "   picture: " & Mk.LagPictureSize() & "   engine: " & Mk.LagEngine() & return & \
+         "# level, seconds, flakes, sparkles, drawn as, game points, game fps, game ms a frame, message wait ms (average), message wait ms (most), probes, mark" & return into sLag["rows"]
+   Mk.LagLevel 0
+   send "Mk.LagProbe" to me in kLagProbeMS milliseconds
+   put the result into sLag["msg"]
+end Mk.LagStart
+
+-- the next level: more snow, more sparkles; the measures start again
+command Mk.LagLevel pN
+   local tErr
+   put pN into sLag["level"]
+   put the milliseconds into sLag["levelstart"]
+   put 0 into sLag["n"]
+   put 0 into sLag["sum"]
+   put 0 into sLag["max"]
+   put false into sLag["top"]
+   put empty into sLag["probe"]
+   try
+      if pN < 1 then
+         Screens.Effect "snow", "off"
+         Screens.Effect "sparkles", "off"
+      else
+         Screens.Effect "snow", kLagSnow * pN
+         Screens.Effect "snow", "on"
+         Screens.Effect "sparkles", kLagSparkles * pN
+         Screens.Effect "sparkles", "on"
+      end if
+   catch tErr
+   end try
+   put "LAG TEST level" && pN & ":" && kLagSnow * pN && "flakes," && kLagSparkles * pN && "sparkles. Roll over the menu, top to bottom, for more. Click the picture at the first lag, again when it is too awful" into sSay
+   Mk.ShowStatus
+end Mk.LagLevel
+
+-- every kLagProbeMS: how late it came, and the roll over
+command Mk.LagProbe
+   local tLate, tLit, tLines
+   put empty into sLag["msg"]
+   if sLag["on"] is not true then exit Mk.LagProbe
+   if sLag["probe"] is a number then
+      put max(0, the milliseconds - sLag["probe"]) into tLate
+      add 1 to sLag["n"]
+      add tLate to sLag["sum"]
+      put max(sLag["max"], tLate) into sLag["max"]
+   end if
+   -- a roll over: the top line lit, later the bottom one (the mouse, or the keys)
+   put Screens.MenuPageLines() into tLines
+   put Screens.MenuLitWords() into tLit
+   if tLit is not empty and tLit is line 1 of tLines then put true into sLag["top"]
+   if sLag["top"] is true and tLit is not empty and tLit is line -1 of tLines and the number of lines of tLines > 1 then
+      Mk.LagRow empty
+      if sLag["level"] < kLagMax then Mk.LagLevel sLag["level"] + 1
+   end if
+   put the milliseconds + kLagProbeMS into sLag["probe"]
+   send "Mk.LagProbe" to me in kLagProbeMS milliseconds
+   put the result into sLag["msg"]
+end Mk.LagProbe
+
+-- the owner's click: the first lag, then too awful (that ends it)
+command Mk.LagClick
+   if sLag["on"] is not true then exit Mk.LagClick
+   add 1 to sLag["clicks"]
+   if sLag["clicks"] is 1 then
+      Mk.LagRow "FIRST LAG"
+      put "first lag"  into sLag["first"]
+      put sLag["level"] into sLag["firstlevel"]
+      put "LAG TEST: first lag marked at level" && sLag["level"] & ". Go on; click again when it is too awful" into sSay
+      Mk.ShowStatus
+   else
+      Mk.LagRow "TOO AWFUL"
+      put sLag["level"] into sLag["awfullevel"]
+      Mk.LagStop
+   end if
+end Mk.LagClick
+
+-- a line for the level now (pMark: the click's), measured since the level began
+command Mk.LagRow pMark
+   local tAvg, tFps, tMs
+   if sLag["n"] > 0 then
+      put round(sLag["sum"] / sLag["n"], 1) into tAvg
+   else
+      put "-" into tAvg
+   end if
+   put "-" into tFps
+   put "-" into tMs
+   if sGame is not empty and sGameSays contains "fps," then
+      put sGameSays into tFps
+      replace "," with space in tFps
+      put tFps into tMs
+      put wordOffset("fps", tFps) into tFps
+      if tFps > 1 then put word (tFps - 1) of tMs into tFps
+      put wordOffset("ms", tMs) into tMs
+      if tMs > 1 then put word (tMs - 1) of sGameSays into tMs
+   end if
+   put sLag["level"] & ", " & round((the milliseconds - sLag["start"]) / 1000, 1) & ", " & kLagSnow * sLag["level"] & ", " & kLagSparkles * sLag["level"] & ", " & \
+         Mk.LagDrawnAs() & ", " & Mk.LagGamePoints() & ", " & tFps & ", " & tMs & ", " & tAvg & ", " & sLag["max"] & ", " & sLag["n"] & ", " & pMark & return after sLag["rows"]
+end Mk.LagRow
+
+command Mk.LagStop
+   local tSum, tErr
+   if sLag["on"] is not true then exit Mk.LagStop
+   if sLag["msg"] is not empty then cancel sLag["msg"]
+   put false into sLag["on"]
+   if sLag["clicks"] is 0 then Mk.LagRow "ended"
+   put "# first lag at level: " & Mk.LagOr(sLag["firstlevel"]) & "   too awful at level: " & Mk.LagOr(sLag["awfullevel"]) & return after sLag["rows"]
+   try
+      Mk.LagWrite
+   catch tErr
+      put "LAG TEST: could not write" && sLag["file"] into sSay
+   end try
+   if sSay is empty or sSay begins with "LAG TEST level" or sSay begins with "LAG TEST: first" then put "LAG TEST done: " & sLag["file"] into sSay
+   -- the menu's snow and sparkles as before the test
+   try
+      if sLag["wassnow"] is empty then put "off" into sLag["wassnow"]
+      if sLag["wassparkles"] is empty then put "off" into sLag["wassparkles"]
+      Screens.Effect "snow", sLag["wassnow"]
+      Screens.Effect "sparkles", sLag["wassparkles"]
+   catch tErr
+   end try
+   Screens.EffectMostSet empty
+   Mk.Show
+end Mk.LagStop
+
+function Mk.LagOr pV
+   if pV is empty then return "-"
+   return pV
+end Mk.LagOr
+
+command Mk.LagWrite
+   local tFolder, tPart, tSoFar
+   set the itemDelimiter to "/"
+   put item 1 to -2 of sLag["file"] into tFolder
+   repeat for each item tPart in tFolder
+      put tPart after tSoFar
+      if tSoFar is not empty and there is not a folder tSoFar then create folder tSoFar
+      put "/" after tSoFar
+   end repeat
+   put textEncode(sLag["rows"], "UTF-8") into url ("binfile:" & sLag["file"])
+end Mk.LagWrite
+
+-- Documents/My Games/Vibecode3D/LagTest/lag_<date>_<time>.txt (beside LIB_CONFIG's Config folder, a test's own folder there too)
+function Mk.LagFile
+   local tDir, tErr, tStamp
+   if sLagDir is not empty then put sLagDir & "/x" into tDir
+   if tDir is empty then
+   try
+      if "LIB_CONFIG" is among the lines of the stacksInUse then put Config.Folder() into tDir
+   catch tErr
+   end try
+   if tDir is empty then
+      put specialFolderPath("documents") into tDir
+      if tDir is empty then put $HOME into tDir
+      put "/My Games/Vibecode3D/Config" after tDir
+   end if
+   set the itemDelimiter to "/"
+   put item 1 to -2 of tDir & "/LagTest" into tDir
+   end if
+   if sLagDir is not empty then put sLagDir into tDir
+   set the itemDelimiter to comma
+   put the seconds into tStamp
+   convert tStamp to dateItems
+   return tDir & "/lag_" & item 1 of tStamp & format("%02d%02d_%02d%02d%02d", item 2 of tStamp, item 3 of tStamp, item 4 of tStamp, item 5 of tStamp, item 6 of tStamp) & ".txt"
+end Mk.LagFile
+
+function Mk.LagMenuName
+   set the itemDelimiter to "/"
+   if sFile is empty then return "a new menu"
+   return item -1 of sFile
+end Mk.LagMenuName
+
+function Mk.LagGame
+   if sGame is empty then return "none"
+   return sGame
+end Mk.LagGame
+
+function Mk.LagPictureSize
+   local tR
+   if sC is empty then return "-"
+   put the rect of graphic "Picture" of sC into tR
+   return item 3 of tR - item 1 of tR & " x " & item 4 of tR - item 2 of tR
+end Mk.LagPictureSize
+
+function Mk.LagEngine
+   local tErr
+   try
+      return the environment && the version && the platform
+   catch tErr
+   end try
+   return "Python"
+end Mk.LagEngine
+
+function Mk.LagDrawnAs
+   local tErr
+   try
+      if Screens.FxCanMark() then return "markers"
+   catch tErr
+   end try
+   return "lines"
+end Mk.LagDrawnAs
+
+-- the points the game draws now (its lines' and markers' points, in the picture's group "MkGame")
+function Mk.LagGamePoints
+   local tN, i, tC
+   if sC is empty or there is not a group "MkGame" of sC then return 0
+   put 0 into tN
+   repeat with i = 1 to the number of graphics of group "MkGame" of sC
+      put the long id of graphic i of group "MkGame" of sC into tC
+      if the visible of tC then add the number of lines of the points of tC + the number of lines of the markerPoints of tC to tN
+   end repeat
+   return tN
+end Mk.LagGamePoints
 
 -------------------------------------------------------------------- overlays (s1-21; decided with the owner, 20 Dec)
 -- An overlay is a menu file, drawn see-through over the game and under the menu. A second copy of lib_screens draws it,
@@ -3860,6 +4142,11 @@ function Mk.GameMouse
       end try
    end if
    put the rect of graphic "Picture" of sC into tR
+   -- s1-33: during the mouse lag test a click is a mark, never the game's
+   if sLag["on"] is true then
+      put false into tLeft
+      put false into tRight
+   end if
    if tAt is not empty and tAt is within tR then
       if not tLeft and not tRight then Mk.HoverAt tAt
       if not tLeft and not tRight then
