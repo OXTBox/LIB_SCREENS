@@ -3116,12 +3116,19 @@ end Screens.MenuGrey
 
 -- an item's colour when it is grey: as light as it was, most of the way to the colour behind it
 function Screens.Greyed pColor
-   local tLight, tOut, i
+   local tLight, tOut, tBack, tGot, i
    put (item 1 of pColor * 30 + item 2 of pColor * 59 + item 3 of pColor * 11) div 100 into tLight
    repeat with i = 1 to 3
       put comma & (tLight * 2 + item i of sMenuBackRGB * 3) div 5 after tOut
    end repeat
-   return char 2 to -1 of tOut
+   delete char 1 of tOut
+   -- tg-03 (owner, 22 Dec 2026: "grey letters, no glow"): the keepsake look's black letters greyed on a black background were
+   -- black: too close to the background, a plain grey instead
+   put (item 1 of sMenuBackRGB * 30 + item 2 of sMenuBackRGB * 59 + item 3 of sMenuBackRGB * 11) div 100 into tBack
+   put (item 1 of tOut * 30 + item 2 of tOut * 59 + item 3 of tOut * 11) div 100 into tGot
+   -- (on a light background the faint light grey stays, as t96 wants)
+   if tBack < 128 and abs(tGot - tBack) < 60 then return "110,110,110"
+   return tOut
 end Screens.Greyed
 
 function Screens.MenuShown
