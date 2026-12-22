@@ -34,8 +34,15 @@ try
    Screens.MenuDataRoots tP & "LIB_SCREENS/Data"
    put ck("ours is found", Screens.MenuFile("pause", "T108") ends with "LIB_SCREENS/Data/GUI/Menus/default_pause.txt", true) & return after tLog
    put Screens.LoadMenu(Screens.MenuFile("pause", "T108")) into tNew
-   put ck("the file reads, nothing it does not know", tNew["error"] & "/" & tNew["notes"] & "/" & tNew["title"] & "/" & Screens.ItemPart(tNew["items"][7], "do"), "//PAUSED  size 26/exit") & return after tLog
+   put ck("the file reads, nothing it does not know", tNew["error"] & "/" & tNew["notes"] & "/" & tNew["title"] & "/" & Screens.ItemPart(tNew["items"][7], "do"), "//PAUSED  size 48/exit") & return after tLog
    put ck("written again: the same lines", Screens.MenuText(Screens.ReadMenu(Screens.MenuText(tNew))), Screens.MenuText(tNew)) & return after tLog
+   put ck("ours (21 Dec): the keepsake look, black letters, no boxes, a blue-grey title glow", tNew["color"] & "/" & word -1 of tNew["box"] & word -1 of tNew["line back"] & "/" & tNew["title glow"], "0,0,0/offoff/121,126,180  size 30") & return after tLog
+   -- 21 Dec 2026: the boxes and the comparison with the old built pause screen go on with the look from before (now an example)
+   if there is not a folder (tOut & "/green") then create folder (tOut & "/green")
+   if there is not a folder (tOut & "/green/GUI") then create folder (tOut & "/green/GUI")
+   if there is not a folder (tOut & "/green/GUI/Menus") then create folder (tOut & "/green/GUI/Menus")
+   put url ("binfile:" & tP & "LIB_SCREENS/Data/Default/MyGame/Screens/Green_Boxes_Pause_Example.txt") into url ("binfile:" & tOut & "/green/GUI/Menus/default_pause.txt")
+   Screens.MenuDataRoots tOut & "/green"
    ---------------------------------------------------------------- Escape: the pause screen from the file
    dispatch "rawKeyDown" to tC with 65307
    dispatch "Player.StopTimer" to tS
@@ -92,7 +99,7 @@ try
    if there is not a folder (tOut & "/mine/GUI") then create folder (tOut & "/mine/GUI")
    if there is not a folder (tOut & "/mine/GUI/Menus") then create folder (tOut & "/mine/GUI/Menus")
    put "screen 1" & cr & "item  resume  GO ON  do: continue" & cr & "item  exit  QUIT  do: exit  ask: no" into url ("file:" & tOut & "/mine/GUI/Menus/T108_pause.txt")
-   Screens.MenuDataRoots tOut & "/mine" & cr & tP & "LIB_SCREENS/Data"
+   Screens.MenuDataRoots tOut & "/mine" & cr & tOut & "/green"
    dispatch "rawKeyDown" to tC with 65307
    dispatch "Player.StopTimer" to tS
    put ck("the player's own file for this game wins", T108.Lines(), "GO ON,QUIT") & return after tLog

@@ -45,7 +45,7 @@ try
    dispatch "rawKeyDown" to tC with 65364
    dispatch "rawKeyDown" to tC with 65293
    wait 50 milliseconds with messages
-   put ck("SCREEN: its page over the pause screen, in its look", Screens.PageDepth() & "/" & item 1 of T111.Lines() & "/" & Screens.MenuLook("color") & "/" & bPaused, "1/Full screen   < OFF >/128,255,128/true") & return after tLog
+   put ck("SCREEN: its page over the pause screen, in its look", Screens.PageDepth() & "/" & item 1 of T111.Lines() & "/" & Screens.MenuLook("color") & "/" & bPaused, "1/Full screen   < OFF >/0,0,0/true") & return after tLog
    put ck("Hiding is the engine's: not grey, its words", Screens.MenuCanLight(7) & "/" & item 7 of T111.Lines(), "true/Hiding   < Off >") & return after tLog
    repeat 6 times
       dispatch "rawKeyDown" to tC with 65364

@@ -59,6 +59,10 @@ script "LIB_SCREENS"
 ##   ["color"] r,g,b   ["shadow"] ["glow"] "r,g,b  size n", with "  off" after it when it is not drawn
 ##   ["lit color"] ["lit shadow"] ["lit glow"]   the same three for the lit item: the one the arrows or the mouse are on
 ##   ["title glow"] "r,g,b  size n": the title's own glow (s1-02); none: the title and the hint glow as the lines ("glow")
+##   ["title pulse"] on / off: the title's glow breathes (size 22..35, 2 a step, every 100 ms) and its colour drifts a little,
+##                  as the old Vibecode3D / Defensive Title card's TitleGlow did (s1-02, the owner 21 Dec)
+## A menu with one line only (a title card's PLAY) shows it lit only while the mouse is on it (or after a key): a roll over to see.
+## A click beside every line is the host's: it hears dispatch "Screens.MenuMiss" with the mouseH, the mouseV (its own "..." over the veil).
 ##   ["fade"] 0..100: how strongly a veil lies over the game, under the menu (s1-24; 0: there is none)
 ##   ["lines"] auto: as many lines show as fit, the rest scroll; 1..99: that many show (smaller when they don't fit) (s1-07)
 ##   ["scrollbar"] on / off: the thin bar beside a list that scrolls (off: the keys and the wheel still scroll it)
@@ -1051,7 +1055,7 @@ end Screens.GlowStep
 
 -------------------------------------------------------------------- menu screens from a file (s1-03 step 1)
 
-constant kMenuKeys = "screen,letters,anchor,font,vector style,size,style,align,line height,line width,letter spacing,color,shadow,glow,lit color,lit shadow,lit glow,fade,lines,scrollbar,picture,picture mouseover,title,title glow,hint,box,line back,lit back,snow,sparkles,shots,item,gap"
+constant kMenuKeys = "screen,letters,anchor,font,vector style,size,style,align,line height,line width,letter spacing,color,shadow,glow,lit color,lit shadow,lit glow,fade,lines,scrollbar,picture,picture mouseover,title,title glow,title pulse,hint,box,line back,lit back,snow,sparkles,shots,item,gap"
 constant kMenuEffectMax = 40
 constant kMenuAnchors = "Top Left,Top Center,Top Right,Center Left,Center,Center Right,Bottom Left,Bottom Center,Bottom Right"
 constant kMenuStyles = "bold,italic,underline,3d"
@@ -1100,6 +1104,8 @@ local sScriptLit                                  -- "id|name" of the item last 
 constant kScriptMsgs = "menuPick,mouseEnter,mouseLeave,arrowKey"   -- the messages an item's script can have (the owner, 15 Dec)   -- s1-14: false: picks never run the menu's script (the Maker); the
                                                   -- script in use; the last mistake found; the engine's error words
 local sMenuOwnMouse                               -- s1-16: true: the menu's group takes the mouse itself (the Game Player)
+local sMenuDim                                    -- s1-02: true: the one line of the menu shows unlit (the mouse is not on it)
+local sPulse                                      -- s1-02: the title pulse: ["inc"] ["base"] ["msg"]
 local sPages              -- s1-17: [n] the menus under the page shown: ["menu"] ["lit"] ["top"] ["page"] ["trail"] ["src"] ...
 local sPageGame, sSetDead, sSetPretend, sPageGroup, sPageOwn   -- the game whose pages come first; true: settings only shown (the Maker)
 local sBindRow, sBindKey, sBindTime   -- s1-26: the row waiting for a key (0: none), its "kind:name", when it began
@@ -1142,6 +1148,7 @@ function Screens.NewMenu
    -- s1-16: a title above the lines, a hint under them, a box round it all, a box behind each line (and the lit one's)
    put empty into tA["title"]
    put empty into tA["title glow"]       -- s1-02: the title's own glow; empty: the menu's
+   put "off" into tA["title pulse"]      -- s1-02: on: the title's glow breathes and drifts (the keepsake's TitleGlow)
    put empty into tA["hint"]
    put "0,16,0  edge 128,255,128 2  blend 10  pad 30,14  off" into tA["box"]
    put "0,40,0  edge 128,255,128 1  wide 220  tall 52  off" into tA["line back"]
@@ -1612,10 +1619,83 @@ command Screens.BuildMenu pMenu, pCard, pRect, pBack
          "on mouseUp pButton" & cr & "   if pButton is 1 then Screens.MenuClick the long id of the target" & cr & "end mouseUp" & cr & \
          "on mouseMove" & cr & "   Screens.MenuHover the long id of the target" & cr & "end mouseMove"
    if sMenuOwnMouse is "lines" then set the script of tG to Screens.LinesMouse()
+   -- s1-02: one line alone shows lit only under the mouse; the title's pulse
+   put false into sMenuDim
+   if sMenuLit > 0 and Screens.MenuAlone() then
+      put true into sMenuDim
+      Screens.MenuDress sMenuLit, false
+   end if
+   Screens.PulseStart
    set the lockMessages to tWas
    unlock screen
    Screens.LitSoon
 end Screens.BuildMenu
+
+-- s1-02: true when one line only of the page can be lit
+function Screens.MenuAlone
+   local i, tN
+   put 0 into tN
+   repeat with i = 1 to the number of lines of Screens.MenuPageLines()
+      if Screens.MenuCanLight(i) then add 1 to tN
+      if tN > 1 then return false
+   end repeat
+   return tN is 1
+end Screens.MenuAlone
+
+-- s1-02: the one line lit again (a key, the mouse on it)
+command Screens.MenuUndim
+   if sMenuDim is not true then exit Screens.MenuUndim
+   put false into sMenuDim
+   if sMenuLit > 0 then Screens.MenuDress sMenuLit, true
+end Screens.MenuUndim
+
+function Screens.MenuDimmed
+   return sMenuDim is true
+end Screens.MenuDimmed
+
+-- s1-02 (the owner, 21 Dec): the keepsake title's glow, alive. Its TitleGlow, every 100 ms: the size two up or down between 22 and
+-- 35, the colour a few steps the same way (kept within 40 of the file's colour, so it never wanders off)
+command Screens.PulseStart
+   if sPulse["msg"] is not empty then cancel sPulse["msg"]
+   put empty into sPulse["msg"]
+   if sMenuNow["title pulse"] is not "on" then exit Screens.PulseStart
+   put 2 into sPulse["inc"]
+   put Screens.RGB(Screens.MenuPart(Screens.FrameGlow("ScreensTitle", sMenuNow), "color")) into sPulse["base"]
+   send "Screens.TitlePulse" to me in 100 milliseconds
+   put the result into sPulse["msg"]
+end Screens.PulseStart
+
+command Screens.TitlePulse
+   local tC, tA, tRGB, i, tV
+   put empty into sPulse["msg"]
+   if not Screens.MenuShown() or sMenuNow["title pulse"] is not "on" then exit Screens.TitlePulse
+   put Screens.TitleControl() into tC
+   if tC is empty then exit Screens.TitlePulse
+   put the outerGlow of tC into tA
+   if tA["size"] is not a number then exit Screens.TitlePulse
+   add sPulse["inc"] to tA["size"]
+   if tA["size"] > 35 then put -2 into sPulse["inc"]
+   if tA["size"] < 22 then put 2 into sPulse["inc"]
+   put Screens.RGB(tA["color"]) into tRGB
+   repeat with i = 1 to 3
+      put item i of tRGB + random(4) * sPulse["inc"] into tV
+      put max(0, item i of sPulse["base"] - 40, min(255, item i of sPulse["base"] + 40, tV)) into item i of tRGB
+   end repeat
+   put tRGB into tA["color"]
+   set the outerGlow of tC to tA
+   send "Screens.TitlePulse" to me in 100 milliseconds
+   put the result into sPulse["msg"]
+end Screens.TitlePulse
+
+-- the title's words (a button, or a graphic in vector letters); empty: none
+function Screens.TitleControl
+   local tG
+   if sMenuCard is empty or there is not a group (Screens.LayerName()) of sMenuCard then return empty
+   put the long id of group (Screens.LayerName()) of sMenuCard into tG
+   if there is a button "ScreensTitle" of tG then return the long id of button "ScreensTitle" of tG
+   if there is a graphic "ScreensTitle" of tG then return the long id of graphic "ScreensTitle" of tG
+   return empty
+end Screens.TitleControl
 
 -- s1-31: an overlay over a game that plays: only its lines take the mouse, what lies between them (snow, a box) is the game's
 function Screens.LinesMouse
@@ -3070,7 +3150,13 @@ command Screens.MenuHover pControl
    local tLine
    if not Screens.MenuShown() then exit Screens.MenuHover
    put Screens.MenuMouseLine(pControl) into tLine
+   if tLine > 0 and tLine is sMenuLit then Screens.MenuUndim
    if tLine > 0 and tLine is not sMenuLit then Screens.LightMenu tLine
+   -- s1-02: the mouse off the one line: it shows unlit again
+   if tLine is 0 and sMenuDim is not true and sMenuLit > 0 and Screens.MenuAlone() then
+      put true into sMenuDim
+      Screens.MenuDress sMenuLit, false
+   end if
 end Screens.MenuHover
 
 -------------------------------------------------------------------- a host that paints the menu itself (s1-12, xRay)
@@ -3109,7 +3195,7 @@ function Screens.MenuScene
             break
          case tName is "ScreensTitle" or tName is "ScreensHint"
             if word 1 of tC is "button" then
-               put "text" & tab & tR & tab & Screens.RGB(the foregroundColor of tC) & ",255" & tab & Screens.SceneFrameFx(tName) & tab & the textSize of tC & tab & the textAlign of tC & tab & the label of tC & return after tOut
+               put "text" & tab & tR & tab & Screens.RGB(the foregroundColor of tC) & ",255" & tab & Screens.SceneFrameFx(tC) & tab & the textSize of tC & tab & the textAlign of tC & tab & the label of tC & return after tOut
             else
                put empty into tPts
                repeat for each line tPt in the points of tC
@@ -3119,7 +3205,7 @@ function Screens.MenuScene
                      put tPt & space after tPts
                   end if
                end repeat
-               put "lines" & tab & the lineSize of tC & tab & Screens.RGB(the foregroundColor of tC) & ",255" & tab & Screens.SceneFrameFx(tName) & tab & word 1 to -1 of tPts & return after tOut
+               put "lines" & tab & the lineSize of tC & tab & Screens.RGB(the foregroundColor of tC) & ",255" & tab & Screens.SceneFrameFx(tC) & tab & word 1 to -1 of tPts & return after tOut
             end if
             break
          case tName is "ScreensVeil"
@@ -3195,7 +3281,7 @@ end Screens.SceneFxHere
 function Screens.SceneFx pRow, pOn
    local tLook, tOut, tKind, tValue
    if not pOn or sMenuGrey[pRow] is true then return tab
-   if pRow is sMenuLit then put "lit " into tLook
+   if pRow is sMenuLit and sMenuDim is not true then put "lit " into tLook
    repeat for each item tKind in "shadow,glow"
       put sMenuNow[tLook & tKind] into tValue
       if Screens.MenuPart(tValue, "on") then put Screens.RGB(Screens.MenuPart(tValue, "color")) && max(1, round(Screens.MenuPart(tValue, "size") * sMenuFit)) after tOut
@@ -3359,6 +3445,7 @@ end Screens.MenuNext
 
 function Screens.MenuKey pKey
    if not Screens.MenuShown() then return false
+   Screens.MenuUndim                       -- s1-02: a key lights the one line again
    -- the wheel moves the list, also when nothing can be lit (s1-07)
    switch pKey
       case 65308
@@ -3747,11 +3834,11 @@ function Screens.FrameGlow pName, pMenu
 end Screens.FrameGlow
 
 -- the glow of the title or the hint for a host that paints: as Screens.SceneFx, no shadow
-function Screens.SceneFrameFx pName
-   local tValue
-   put Screens.FrameGlow(pName, sMenuNow) into tValue
-   if not Screens.MenuPart(tValue, "on") then return tab
-   return tab & Screens.RGB(Screens.MenuPart(tValue, "color")) && max(1, round(Screens.MenuPart(tValue, "size") * sMenuFit))
+function Screens.SceneFrameFx pC
+   local tA
+   put the outerGlow of pC into tA
+   if tA["size"] is not a number or tA["size"] < 1 then return tab
+   return tab & Screens.RGB(tA["color"]) && tA["size"]
 end Screens.SceneFrameFx
 
 -- a box for a host that paints (Screens.MenuScene): its inside, then its edge as four thin rects
@@ -3781,6 +3868,8 @@ command Screens.MenuClick pControl
    local tLine
    put Screens.MenuMouseLine(pControl) into tLine
    if tLine > 0 then send "Screens.PickMenu tLine, the mouseH" to me in 0 milliseconds
+   -- s1-02: beside every line: the host's (its "..." lies over the veil, the click reached the veil)
+   if tLine is 0 and sMenuTarget is not empty and exists(sMenuTarget) then dispatch "Screens.MenuMiss" to sMenuTarget with the mouseH, the mouseV
 end Screens.MenuClick
 
 -- a menu file by its name: the game's own (<pGame>_<pName>.txt), else ours (default_<pName>.txt), in GUI/Menus of a Data
@@ -4925,6 +5014,7 @@ function Screens.MenuText pMenu
             break
          case "title"
          case "title glow"
+         case "title pulse"
          case "hint"
          case "box"
          case "line back"
@@ -5117,6 +5207,7 @@ function Screens.MenuCheck pKey, pValue
          if pValue is an integer and pValue >= 0 and pValue <= kMenuSpaceMax then return pValue
          return empty
       case "scrollbar"
+      case "title pulse"
          if pValue is among the items of "on,off" then return toLower(pValue)
          return empty
       case "picture mouseover"

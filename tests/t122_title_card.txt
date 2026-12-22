@@ -2,8 +2,8 @@
 -- (default_title.txt, the game's name, PLAY); Escape does nothing there; PLAY starts the game over. A game with its own
 -- <Game>_title.txt opens on it once the loading screen is gone; PLAY then lets it begin (no start over).
 -- Run: python3 -I ~/projects/OXT-BEYOND/tests/oxt_headless.py --engine both ~/projects/LIB_SCREENS/tests/t122_title_card.txt
-local tP, tS, tC, tG, tGame, tOut, tN, i
-global gNoMouse, bPaused, gT122
+local tP, tS, tC, tG, tGame, tOut, tN, tA, tH, i
+global gNoMouse, bPaused, gT122, gT122Miss
 put true into gNoMouse
 put $HOME & "/projects/" into tP
 put tP & "LIB_SCREENS/tests/_out_t122" into tOut
@@ -49,6 +49,17 @@ try
    put ck("its title is the game's name, big", the label of button "ScreensTitle" of tG & "/" & the textSize of button "ScreensTitle" of tG, "Title Test/64") & return after tLog
    put ck("not started over yet", gT122, empty) & return after tLog
    put ck("the ... stays above it", the layer of graphic "PlayerMenuDots" of tS > the layer of tG, true) & return after tLog
+   ---------------------------------------------------------------- PLAY alone: lit only under the mouse; the title's glow breathes
+   put ck("PLAY shows unlit at first (still the one Return picks)", Screens.MenuDimmed() & "/" & Screens.MenuLitWords() & "/" & the foregroundColor of button "ScreensMenu_1" of tG, "true/PLAY/0,0,0") & return after tLog
+   send "mouseMove" to button "ScreensMenu_1" of tG
+   put ck("the mouse on PLAY: lit", Screens.MenuDimmed() & "/" & the foregroundColor of button "ScreensMenu_1" of tG, "false/0,70,0") & return after tLog
+   send "mouseMove" to graphic "ScreensVeil" of tC
+   put ck("the mouse off it: unlit again", Screens.MenuDimmed() & "/" & the foregroundColor of button "ScreensMenu_1" of tG, "true/0,0,0") & return after tLog
+   put the outerGlow of button "ScreensTitle" of tG into tA
+   put tA["size"] & "/" & tA["color"] into tN
+   wait 450 milliseconds with messages
+   put the outerGlow of button "ScreensTitle" of tG into tA
+   put ck("the title's glow breathes (size 22..35), its colour stays near blue-grey", (tA["size"] & "/" & tA["color"] is not tN) & "/" & (tA["size"] >= 20 and tA["size"] <= 37) & "/" & (abs(item 1 of tA["color"] - 121) <= 40 and abs(item 3 of tA["color"] - 180) <= 40), "true/true/true") & return after tLog
    dispatch "rawKeyDown" to tC with 65307
    dispatch "rawKeyDown" to tC with 65307
    dispatch "Player.StopTimer" to tS
@@ -107,10 +118,32 @@ try
    end repeat
    put ck("Reset: no title card again", gT122 & "/" & T122.Fn(tS, "Player.TitleShown") & "/" & bPaused, "start;start;/false/false") & return after tLog
    delete file (tOut & "/mine/GUI/Menus/OwnTitle_title.txt")
+   ---------------------------------------------------------------- a click on the veil beside every line is the host's (its "...")
+   dispatch "Player.StopTimer" to tS
+   delete stack "Play T122b"
+   create invisible stack "T122Host"
+   set the rect of stack "T122Host" to "0,0,900,600"
+   set the script of stack "T122Host" to "on Screens.MenuMiss pX, pY" & cr & "global gT122Miss" & cr & "put pX & comma & pY into gT122Miss" & cr & "end Screens.MenuMiss"
+   put empty into gT122Miss
+   Screens.MenuDataRoots tP & "LIB_SCREENS/Data"
+   Screens.MenuOwnMouse true
+   Screens.MenuHost the long id of stack "T122Host", "T122.Nothing"
+   Screens.BuildMenu Screens.LoadMenu(Screens.MenuFile("title", "X")), the long id of card 1 of stack "T122Host", "0,0,900,600"
+   -- the title's words: not a line (found by number: the Python runtime finds no grouped control by a name and the card)
+   repeat with i = 1 to the number of controls of card 1 of stack "T122Host"
+      if the short name of control i of card 1 of stack "T122Host" is "ScreensTitle" then put the long id of control i of card 1 of stack "T122Host" into tH
+   end repeat
+   set the defaultStack to "T122Host"        -- as a window clicked in is (the Python runtime needs it for the target)
+   send "mouseUp 1" to tH
+   wait 20 milliseconds with messages
+   put ck("a click beside every line: the host hears Screens.MenuMiss", gT122Miss is not empty, true) & return after tLog
+   Screens.ClearMenu the long id of card 1 of stack "T122Host"
+   Screens.MenuOwnMouse false
+   delete stack "T122Host"
 catch tErr
    put "FAIL threw: " & line 1 to 6 of tErr & return after tLog
 end try
-repeat for each item tN in "Play T122,Play T122b"
+repeat for each item tN in "Play T122,Play T122b,T122Host"
    if there is a stack tN then
       dispatch "Player.StopTimer" to stack tN
       delete stack tN

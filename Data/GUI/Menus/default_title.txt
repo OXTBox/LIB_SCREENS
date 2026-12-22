@@ -27,4 +27,5 @@ picture      off
 picture mouseover  off
 title        *  size 64
 title glow   121,126,180  size 30
+title pulse  on
 item         play                PLAY                do: play

@@ -160,7 +160,7 @@ function Mk.UseScreens
       try
          put Screens.NewMenu() into tMenu
          -- the newest thing in it: an older copy has no such handler
-         if Screens.PageNames("a", "b", empty) is ("a/default_b_page.txt" & return & "a/default_b_card.livecode" & return & "a/default_b_group.livecodescript") and Screens.PageDepth() is an integer and Screens.BindRow() is an integer and Screens.PageKind("credits") is "GUI/Menus|credits" and Screens.MenuGrey(0) is false and tMenu["fade"] is not empty and tMenu["scrollbar"] is not empty and Screens.MenuName(0) is empty and tMenu["picture"] is "off" and Screens.MenuIsPainted() is among the words of "true false" and Screens.MenuPageOf() is an integer and Screens.ScriptHandler("a/b", "arrowKey") is "arrowKey.a.b" and Screens.MenuTyping() is an integer and Screens.MenuFile("x", empty, "/nowhere") is empty and Screens.FrameWords("A  size 9") is "A" and Screens.FxText("snow", "on") is not empty and Screens.FxShape("snow", 4) is not empty and Screens.FrameGlow("ScreensHint", tMenu) is tMenu["glow"] then
+         if Screens.PageNames("a", "b", empty) is ("a/default_b_page.txt" & return & "a/default_b_card.livecode" & return & "a/default_b_group.livecodescript") and Screens.PageDepth() is an integer and Screens.BindRow() is an integer and Screens.PageKind("credits") is "GUI/Menus|credits" and Screens.MenuGrey(0) is false and tMenu["fade"] is not empty and tMenu["scrollbar"] is not empty and Screens.MenuName(0) is empty and tMenu["picture"] is "off" and Screens.MenuIsPainted() is among the words of "true false" and Screens.MenuPageOf() is an integer and Screens.ScriptHandler("a/b", "arrowKey") is "arrowKey.a.b" and Screens.MenuTyping() is an integer and Screens.MenuFile("x", empty, "/nowhere") is empty and Screens.FrameWords("A  size 9") is "A" and Screens.FxText("snow", "on") is not empty and Screens.FxShape("snow", 4) is not empty and Screens.FrameGlow("ScreensHint", tMenu) is tMenu["glow"] and Screens.MenuDimmed() is among the words of "true false" then
             Screens.MenuScriptsRun false       -- nothing an item does happens here (s1-14: its script never runs)
             Screens.SettingsLive false         -- s1-17: a page's settings step only in the picture (the Maker's window stays)
             return empty
@@ -1542,14 +1542,17 @@ command Mk.FramePick pItem
          put Screens.LoadMenu(item 1 to -2 of Mk.Folder() & "/Data/GUI/Menus/default_pause.txt") into tPause
          if tPause["error"] is not empty then put Screens.NewMenu() into tPause
          set the itemDelimiter to comma
-         repeat for each item tKey in "title,hint,box,line back,lit back"
+         -- 21 Dec 2026: and its title's own glow (the keepsake look has no boxes: they come off)
+         repeat for each item tKey in "title,title glow,hint,box,line back,lit back"
             put tPause[tKey] into sMenu[tKey]
          end repeat
-         put "The pause screen's frame: title, hint, a box round it all, a box behind each line" into sSay
+         put "The pause screen's frame: its title (and its glow), its hint, its boxes" into sSay
          Mk.Show
          exit Mk.FramePick
       case "None"
          put empty into sMenu["title"]
+         put empty into sMenu["title glow"]
+         put "off" into sMenu["title pulse"]
          put empty into sMenu["hint"]
          repeat for each item tKey in "box,line back,lit back"
             put Screens.BoxParts(sMenu[tKey], tKey) into tA
