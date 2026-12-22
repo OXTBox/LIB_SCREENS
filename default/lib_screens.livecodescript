@@ -1111,7 +1111,7 @@ local sMenuTyping, sMenuTyped, sMenuNames, sMenuNamesFor   -- s1-15: the item li
 constant kNameMax = 20      -- the longest name (the owner, 15 Dec: 20, spaces yes)
 constant kNameBad = "\/:*?<>|"  -- never in a name (and quote): a name may become a file's name
 constant kNameMeasure = "MMMMMMMMMMMM_"   -- the room a name line is drawn with (an average 20 letters)
-constant kAskFirst = "restart,exit"               -- what asks "Are you sure?" first (and "save game" over a saved game)
+constant kAskFirst = "restart,exit,main"          -- what asks "Are you sure?" first (and "save game" over a saved game; main: s1-02)
 constant kPicWait = 150     -- ms a line stays lit before its GIF is loaded (holding an arrow key loads none)
 constant kPicGap = 12       -- between a picture and its words
 

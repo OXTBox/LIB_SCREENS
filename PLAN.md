@@ -85,7 +85,7 @@ Rules: template colours before every create; popups from mouseUp; open placement
 | 5 old Options card's HIDING + toggles | only if he wants them, as lines under Options |
 | 6 Python | MERGED + pushed 29 Nov, xtalk_py branch `play-pause`: Escape in the play window goes to the game's pause first; the mouse is never grabbed while paused; a script's scaleFactor / fullScreen move the window (8 window rule checks). All 61 games pause and resume hidden in Python (DeadDays: its first Escape turns mouse look off, by design) |
 | 7 V: | DONE, MERGED + pushed 29 Nov (LIB_PUBLIC branch `player-libs`): the Game Player finds libraries in Vibecode3D Common; the install ships the loading screen, LIB_SCREENS and LIB_CONFIG (the copies on V: had no loading screen before). verify: 54 titles start. ComfyGames app not touched |
-| 8 | later: tube s1-02 (title card + MAIN) |
+| 8 title card + MAIN | BUILT 21 Dec on `title-card` (LIB_SCREENS, LIB_DEV, xt3d bridge), waits for the owner's look. See below |
 
 Step 3 as built:
 - `default/lib_screens.livecodescript` (stack LIB_SCREENS): `Screens.Host`, `Screens.ShowPause "RESUME,EXIT"`, `Screens.HidePause`,
@@ -98,3 +98,21 @@ Step 3 as built:
 - No LIB_SCREENS beside the game (the copies on V: until step 7): the plain PAUSED message, exactly as before.
 
 Tube s1-03, the GUI for on-screen menus: its own plan, `MENU_SCREEN_MAKER_PLAN.md` (12 Dec 2026).
+
+## Step 8, the title card (tube s1-02, 21 Dec 2026)
+
+The owner's answers, 21 Dec: **MAIN stops the game, PLAY starts it over**; a game opens on its title card **only if it has its own**
+(`<Game>_title.txt`); the ready-made card is **only the game's name and PLAY** ("keep it simple and elegant ... the other details
+should be in the pause menu and/or three dot menu").
+
+As built:
+- `Data/GUI/Menus/default_title.txt`: the pause screen's look, bigger; title `*` = the game's name ("BatDuel" -> "Bat Duel"), one
+  line PLAY (`do: play`), a darker veil (fade 85). The player's own copy wins, as with every menu file.
+- `default_pause.txt` (and `uDead_pause.txt`): MAIN above EXIT (`do: main`). MAIN asks "Are you sure?" first (lib_screens kAskFirst).
+  Lines 52 high (were 58), boxes 46 (were 52): seven lines fit the xRay bench's 720 x 540 view as six did.
+- `menu_maker/menu_actions.txt`: actions `main` and `play` (player).
+- Game Player (LIB_DEV `game_player.livecodescript`): Player.TitleUp / TitlePlay / TitleMenu / OwnTitle / TitleWords / TitleShown.
+  The game stays paused under the card; Escape does nothing there; the ... menu's Resume is PLAY. A game's own card shows once a
+  window, after the loading screen; Reset and levels never show it.
+- xRay bench: the same (xbTitleUp, painted); a game's own card when it is picked, never on Restart.
+- Tests: `tests/t122_title_card.txt` (20 checks, both engines), bridge `tests/title_card_bench_headless.txt` (12).

@@ -41,7 +41,7 @@ try
    ---------------------------------------------------------------- Escape: the pause file with SCREEN
    dispatch "rawKeyDown" to tC with 65307
    dispatch "Player.StopTimer" to tS
-   put ck("Escape: paused, the player's own pause file", bPaused & "/" & T111.Lines(), "true/RESUME,SCREEN,EFFECTS,SOUND,CONTROLS,EXIT") & return after tLog
+   put ck("Escape: paused, the player's own pause file", bPaused & "/" & T111.Lines(), "true/RESUME,SCREEN,EFFECTS,SOUND,CONTROLS,MAIN,EXIT") & return after tLog
    dispatch "rawKeyDown" to tC with 65364
    dispatch "rawKeyDown" to tC with 65293
    wait 50 milliseconds with messages

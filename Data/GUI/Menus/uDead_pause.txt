@@ -37,4 +37,5 @@ item         screen              SCREEN              do: screen options
 item         effects             EFFECTS             do: entity editor  needs: object effects
 item         sound               SOUND               do: sound options
 item         controls            CONTROLS            do: controls  needs: controls
+item         main                MAIN                do: main
 item         exit                EXIT                do: exit
