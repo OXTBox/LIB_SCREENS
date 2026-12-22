@@ -1,31 +1,29 @@
 # s1-02 (21 Dec 2026): the title card, in every game. MAIN on the pause screen shows it: the game stops, PLAY starts it over.
 # The title * is the game's name (BatDuel: "Bat Duel"). Simple, the owner's word: only PLAY; the rest is on the pause screen
 # and in the three dot menu. A game with its own title card (<Game>_title.txt) opens on it; PLAY then begins the game.
+# 21 Dec, the owner: the keepsake look (the old Vibecode3D Title card): black Ebrima letters, no boxes, the green glow draws them.
 # Your own copy wins: Documents/Data/GUI/Menus/default_title.txt (every game) or <Game>_title.txt (one game).
 screen       1
 letters      font
 anchor       Center
-font         Segoe UI, Arial, DejaVu Sans
+font         Ebrima, Segoe UI, Arial, DejaVu Sans
 vector style  Plain
-size         30
+size         48
 style        bold
 align        center
-line height  64
+line height  72
 line width   2
 letter spacing  0
-color        128,255,128
+color        0,0,0
 shadow       0,80,0  size 6  off
-glow         0,200,0  size 10  off
-lit color    0,40,0
+glow         0,255,0  size 15
+lit color    0,70,0
 lit shadow   110,50,0  size 6  off
-lit glow     255,120,0  size 10  off
+lit glow     160,255,160  size 26
 fade         85
 lines        auto
 scrollbar    off
 picture      off
 picture mouseover  off
-title        *  size 48
-box          0,16,0  edge 128,255,128 2  blend 10  pad 60,30
-line back    0,40,0  edge 128,255,128 1  wide 240  tall 56
-lit back     128,255,128  edge 128,255,128 1
+title        *  size 64
 item         play                PLAY                do: play

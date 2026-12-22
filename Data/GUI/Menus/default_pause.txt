@@ -2,36 +2,34 @@
 # with a green edge, the lit one solid green. EXIT asks "Are you sure?" first (the owner, 15 Dec).
 # s1-17 (the owner, 16 Dec): SCREEN, SOUND and CONTROLS too, their pages from Data/GUI (CONTROLS grey where a game has no keys file).
 # ef-01 (18 Dec): EFFECTS opens the Entity Editor beside the game: glow and the like per object or kind of object (grey in xRay).
-# s1-02 (21 Dec): MAIN shows the title card (default_title.txt); the game stops, PLAY starts it over. Lines 52 high (were 58),
-# their boxes 46 (were 52): seven lines fit the xRay bench view (720 x 540) as six did.
+# s1-02 (21 Dec): MAIN shows the title card (default_title.txt); the game stops, PLAY starts it over. Lines 50 high,
+# so seven lines fit the xRay bench view (720 x 540).
+# 21 Dec, the owner: the keepsake look (the old PauseMenuGroup): black Ebrima letters 36, no boxes, the green glow draws them.
 # Your own copy wins: Documents/Data/GUI/Menus/default_pause.txt (every game) or <Game>_pause.txt (one game).
 screen       1
 letters      font
 anchor       Center
-font         Segoe UI, Arial, DejaVu Sans
+font         Ebrima, Segoe UI, Arial, DejaVu Sans
 vector style  Plain
-size         26
+size         36
 style        bold
 align        center
-line height  52
+line height  50
 line width   2
 letter spacing  0
-color        128,255,128
+color        0,0,0
 shadow       0,80,0  size 6  off
-glow         0,200,0  size 10  off
-lit color    0,40,0
+glow         0,255,0  size 15
+lit color    0,70,0
 lit shadow   110,50,0  size 6  off
-lit glow     255,120,0  size 10  off
+lit glow     160,255,160  size 26
 fade         55
 lines        auto
 scrollbar    off
 picture      off
 picture mouseover  off
-title        PAUSED  size 26
-hint         Escape goes on, Up / Down, Return picks  size 12
-box          0,16,0  edge 128,255,128 2  blend 10  pad 30,14
-line back    0,40,0  edge 128,255,128 1  wide 220  tall 46
-lit back     128,255,128  edge 128,255,128 1
+title        PAUSED  size 48
+hint         Escape goes on, Up / Down, Return picks  size 16
 item         resume              RESUME              do: continue
 item         screen              SCREEN              do: screen options
 item         effects             EFFECTS             do: entity editor  needs: object effects
