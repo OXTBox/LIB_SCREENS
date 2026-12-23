@@ -2367,7 +2367,7 @@ function Screens.FxCanMark
    local tErr
    if sFxLines is true or sMenuPainted is true then return false
    try
-      -- the Python window has no "the version", and draws no markers
+      -- (the Python window draws them too since 23 Dec 2026)
       return the version is not empty
    catch tErr
    end try
