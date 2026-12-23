@@ -3,7 +3,8 @@
 ## Example_Menu_Screen_Maker; the plan is ../MENU_SCREEN_MAKER_PLAN.md, this is its step 1)
 ## Type a game's on-screen menu as a list, pick the look, see it as the game will show it, save it.
 ##
-## LIST   a line is an item, an empty line a gap. ^ v move the line the cursor is in.
+## LIST   a line is an item, an empty line a gap. ^ v move the line the cursor is in. A click picks a line; a right click makes the
+##        list a field to type in, the next right click a list to pick from again (the owner, 23 Dec: Mk.ListMode)
 ##        Tab indents a line (a page of the item above: those pages come in step 3), Shift-Tab takes it back
 ## LOOK   font, size, B I U 3D, align, line height, anchor. Up / Down in a box steps its value
 ##        Normal / Lit: which look Color, Shadow and Glow change. Lit = the item the arrows or the mouse are on (s1-05)
@@ -83,6 +84,7 @@ local sMenu         -- the menu screen (the array lib_screens describes)
 local sFile         -- where it is saved, empty: nowhere yet
 local sSaved        -- its text when it was last saved or loaded: differs = something to save
 local sLine         -- the list line the cursor was in last
+local sListTyping   -- true: the list is typed in; else a click picks a line (Mk.ListMode)
 local sBefore       -- the list as it was before Import or Paste
 local sStart        -- the ready-made screen it began as ("credits"): the name Save proposes
 local sSay          -- the last thing done, shown above the picture
@@ -121,6 +123,7 @@ on preOpenStack
       hide button "MkConClose" of sC
    end if
    Mk.Tab "Menu"
+   Mk.ListMode false
    Mk.New
 end preOpenStack
 
@@ -1934,14 +1937,39 @@ command Mk.FillList
    lock screen
    lock messages
    set the text of field "List" of sC to Screens.MenuList(sMenu)
+   if sListTyping is not true and Mk.Count() > 0 then set the hilitedLine of field "List" of sC to sLine
    unlock messages
    unlock screen
 end Mk.FillList
 
 -- the cursor back in the line a button worked on
 command Mk.SelectLine
-   if Mk.Count() > 0 then select after line sLine of field "List" of sC
+   if Mk.Count() is 0 then exit Mk.SelectLine
+   if sListTyping is true then
+      select after line sLine of field "List" of sC
+   else
+      set the hilitedLine of field "List" of sC to sLine
+   end if
 end Mk.SelectLine
+
+-- the list: picked from (a click lights a line, nothing is typed by mistake) or typed in. A right click on it changes that
+-- (the owner, 23 Dec 2026)
+command Mk.ListMode pTyping
+   if sC is empty or there is not a field "List" of sC then exit Mk.ListMode
+   put pTyping is true into sListTyping
+   lock messages
+   if the focusedObject is the long id of field "List" of sC then focus on nothing
+   set the listBehavior of field "List" of sC to not sListTyping
+   set the lockText of field "List" of sC to not sListTyping
+   set the traversalOn of field "List" of sC to true
+   if sListTyping then
+      set the toolTip of field "List" of sC to "Type here: a line is an item, an empty line a gap. Right click: pick lines again"
+   else
+      set the toolTip of field "List" of sC to "Click a line to work on it. Right click: type in the list"
+   end if
+   unlock messages
+   if sMenu is an array then Mk.SelectLine
+end Mk.ListMode
 
 -------------------------------------------------------------------- showing it all
 
@@ -2901,6 +2929,16 @@ end Mk.ToggleStyle
 
 on mouseUp pButton
    local tName, tBy, tGoes
+   if pButton is 3 and sC is not empty and the short name of the target is "List" then
+      Mk.ListMode not (sListTyping is true)
+      if sListTyping then
+         put "The list is a field now: type. Right click on it: a list to pick from" into sSay
+      else
+         put "A click on the list picks a line. Right click on it: type" into sSay
+      end if
+      Mk.ShowStatus
+      exit mouseUp
+   end if
    if pButton is not 1 then pass mouseUp
    -- s1-33: while the mouse lag test runs a click on the picture is a mark (first lag, then too awful), nothing else
    if sLag["on"] is true and sC is not empty and the mouseLoc is within the rect of graphic "Picture" of sC then
@@ -3103,7 +3141,11 @@ on selectionChanged
    local tLine
    switch the short name of the target
       case "List"
-         put word 2 of the selectedLine into tLine
+         if sListTyping is true then
+            put word 2 of the selectedLine into tLine
+         else
+            put the hilitedLine of field "List" of sC into tLine
+         end if
          if tLine is an integer then
             Mk.GoLine tLine
             Mk.ShowLine

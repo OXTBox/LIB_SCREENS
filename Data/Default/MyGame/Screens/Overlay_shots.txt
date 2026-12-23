@@ -1,0 +1,12 @@
+screen       1
+anchor       Top Left
+font         Arial
+size         20
+style        bold
+align        left
+line height  auto
+color        255,220,120
+shots        on
+item         shots               SHOOT THE WORDS     do: console line  runs: Screens.Effect "shots"
+item         things              HOW MANY THINGS     do: console line  runs: put the number of lines of gSceneObjects
+item         snow                SNOW                do: console line  runs: Screens.Effect "snow"

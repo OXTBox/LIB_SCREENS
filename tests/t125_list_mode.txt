@@ -1,0 +1,29 @@
+-- t125: the Menu Screen Maker's list, picked from or typed in (right click), and the overlay examples in the Data folder (owner, 23 Dec 2026)
+-- python3 -I ~/projects/OXT-BEYOND/tests/oxt_headless.py --engine both ~/projects/LIB_SCREENS/tests/t125_list_mode.txt
+local tP, tC, tF, tS, tM, tLog2
+put "/home/igame3d/projects/LIB_SCREENS" into tP
+go invisible stack (tP & "/menu_maker/Menu_Screen_Maker.livecode")
+put the short name of stack "Menu_Screen_Maker" into tS
+put the long id of card "Maker" of stack tS into tC
+put the long id of field "List" of tC into tF
+put ck("opens as a list to pick from", the listBehavior of tF & the lockText of tF & the hilitedLine of tF, "truetrue1") & return after tLog
+set the hilitedLine of tF to 3
+send "selectionChanged" to tF
+put ck("a picked line is the one worked on", field "LineNow" of tC, "3 of 6") & return after tLog
+send "mouseUp 1" to button "LineDown" of tC
+put ck("v moves it, the light goes along", line 4 of the text of tF && the hilitedLine of tF, "Sound 4") & return after tLog
+send "mouseUp 3" to tF
+put ck("right click: a field to type in", the listBehavior of tF & the lockText of tF, "falsefalse") & return after tLog
+set the text of tF to "Kontinue" & return & line 2 to -1 of the text of tF
+send "textChanged" to tF
+dispatch function "Mk.Menu" to stack tS
+put the result into tM
+put ck("what is typed is the menu's", tM["items"][1]["label"], "Kontinue") & return after tLog
+send "mouseUp 3" to tF
+put ck("right click again: a list, the words kept", the listBehavior of tF & the lockText of tF && line 1 of the text of tF, "truetrue Kontinue") & return after tLog
+send "mouseUp 1" to button "LineUp" of tC
+put ck("the arrows still work", the hilitedLine of tF is a number, true) & return after tLog
+repeat for each item tLog2 in "example,shots,snow"
+   put ck("the overlay" && tLog2 && "is in the Data folder", there is a file (tP & "/Data/Default/MyGame/Screens/Overlay_" & tLog2 & ".txt"), true) & return after tLog
+end repeat
+return tLog

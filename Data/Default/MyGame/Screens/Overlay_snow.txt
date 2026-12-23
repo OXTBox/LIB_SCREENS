@@ -1,0 +1,12 @@
+screen       1
+anchor       Top Left
+font         Arial
+size         20
+style        bold
+align        left
+line height  auto
+color        255,220,120
+snow         220,235,255  amount 40  size 5
+item         snow                SNOW                do: console line  runs: Screens.Effect "snow"
+item         sparkles            SPARKLES            do: console line  runs: Screens.Effect "sparkles"
+item         more                MORE SNOW           do: console line  runs: Screens.Effect "snow", 150
